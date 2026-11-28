@@ -1,0 +1,34 @@
+{
+  "requestedBy": "owner",
+  "verifiedAt": "2026-11-28T16:51:37.544483+00:00",
+  "retirementCommit": "491507a42b7b1edc7e8c358509f8f1902468237b",
+  "room": "gaming/pz-bingops",
+  "uid": "46088baf-1790-4293-8c21-5adfd2b058dd",
+  "gameRoomAbsent": true,
+  "worldPVCsAbsent": [
+    "gaming/gaas-world-pz-bingops-34c51677",
+    "pz-server/pz-server-pz-server-data"
+  ],
+  "worldPVsAbsent": [
+    "pvc-3336dba7-f780-4adf-b7c9-46fa1155c586",
+    "pvc-95cc3039-af28-458c-9b9c-8f30cecd0cf5"
+  ],
+  "initialWorldSnapshotCount": 11,
+  "remainingWorldSnapshotCount": 0,
+  "resticUnreferencedDataPruned": true,
+  "preservationFinalizerBypassed": false,
+  "acceptanceWorldsRetained": [
+    "pz-server/gaas-pz-one",
+    "pz-server/gaas-pz-two"
+  ],
+  "namespacesDeleted": false,
+  "bucketDeleted": false,
+  "otherBackupPrefixesTargeted": false,
+  "transientActions": [
+    "Argo CD hard refresh requested for compared GitOps sources"
+  ],
+  "verificationLimits": [
+    "PVC/PV disappearance verifies Kubernetes storage reclamation; no forensic disk-erasure claim.",
+    "External copies outside the scoped world repository were not inventoried or erased."
+  ]
+}

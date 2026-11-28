@@ -58,3 +58,12 @@ After snapshots/data are purged, this world cannot be recovered from this
 repository. Restoring an old Git manifest must not be treated as rollback.
 Any external archive outside this exact repository needs its own inventory
 and scoped authorization; this procedure makes no claim of erasing such copies.
+
+## Applied result
+
+The retirement was published as `491507a` and executed on 2026-11-28 after
+explicit publication approval. The post-retirement audit finds no room and zero
+world snapshots. Both target PVCs and PVs are absent; the two acceptance worlds
+and volumes remain. See the [non-sensitive receipt](retirement-20261128.json).
+No finalizer was stripped, namespace/bucket removed or other backup prefix
+targeted. Only the consumed Argo refresh annotations were transient actions.
