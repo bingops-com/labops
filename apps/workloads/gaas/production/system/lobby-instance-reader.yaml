@@ -1,0 +1,28 @@
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: lobby-instance-observer
+  namespace: gaming
+rules:
+  - apiGroups: ['']
+    resources: [configmaps]
+    resourceNames: [lobby-provisioning-capabilities]
+    verbs: [get]
+  - apiGroups: [gaming.bingops.com]
+    resources: [gamerooms]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: lobby-instance-observer
+  namespace: gaming
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: lobby-instance-observer
+subjects:
+  - kind: ServiceAccount
+    name: gamingroom
+    namespace: gamingroom

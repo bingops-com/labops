@@ -270,7 +270,17 @@ Restore state matching the selected policy and actual cloud inventory; never
 try to resurrect a released IP from a historical retained-state bundle. The legacy `pz-bingops` instance is retired. Do not restore or recreate its
 world/PVCs from historical handoff files. Follow the
 [retirement procedure](../apps/workloads/gaas/production/retirement-pz-bingops.md);
-new per-user instances are owned by Savepoint.
+new per-user instances are owned by Lobby.
+
+For Lobby, follow the [activation and recovery order](../apps/workloads/gaas/production/lobby-activation.md):
+recover application PostgreSQL, permanent world/game keys or their verified
+archives, and the existing gateway state before enabling creations. Promote
+protocol-2 images/CRD and a new immutable release key, then the typed workflow
+and SYSTEM reader Role. Verify DNS wildcard/zone permissions and the externally
+owned Tailscale NodePort ACL. Only then enable the broker/profile and finally
+the application flags after its dedicated GitHub App is privately restored.
+No legacy shared world is seeded. Keys, the App private key and the correct
+Bitwarden master-password version cannot be reconstructed from Git alone.
 
 Portal publication now pins a full source SHA in `docker/portal/source.txt`.
 `portal-release.yml` uses its own repository token, smoke-tests the image and

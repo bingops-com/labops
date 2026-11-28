@@ -1,0 +1,12 @@
+{
+  "enabled": false,
+  "dnsZone": "play.lab.bingo",
+  "versions": [
+    "pz-steam-26486687-lobby-r1"
+  ],
+  "nodeStart": 31000,
+  "nodeEnd": 31039,
+  "publicStart": 20000,
+  "targetIP": "192.168.10.151",
+  "worldRepositoryBase": "s3:https://4d31056d6b4bf143606ff3ca757e0b8c.r2.cloudflarestorage.com/bingops-pz-labprod/lobby"
+}

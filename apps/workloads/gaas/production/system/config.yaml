@@ -23,29 +23,266 @@ data:
       "variables": {
         "name": "labops-edge-01",
         "public_dns_records": [
-          "pz"
+          "play"
         ],
         "tailscale_ephemeral": true,
         "forwards": {
-          "project-zomboid-game": {
+          "lobby-0": {
             "protocol": "udp",
-            "listen_port": 16261,
+            "listen_port": 20000,
             "target_ip": "192.168.10.151",
-            "target_port": 30261
+            "target_port": 31000
           },
-          "project-zomboid-direct": {
+          "lobby-1": {
             "protocol": "udp",
-            "listen_port": 16262,
+            "listen_port": 20001,
             "target_ip": "192.168.10.151",
-            "target_port": 30262
+            "target_port": 31001
+          },
+          "lobby-2": {
+            "protocol": "udp",
+            "listen_port": 20002,
+            "target_ip": "192.168.10.151",
+            "target_port": 31002
+          },
+          "lobby-3": {
+            "protocol": "udp",
+            "listen_port": 20003,
+            "target_ip": "192.168.10.151",
+            "target_port": 31003
+          },
+          "lobby-4": {
+            "protocol": "udp",
+            "listen_port": 20004,
+            "target_ip": "192.168.10.151",
+            "target_port": 31004
+          },
+          "lobby-5": {
+            "protocol": "udp",
+            "listen_port": 20005,
+            "target_ip": "192.168.10.151",
+            "target_port": 31005
+          },
+          "lobby-6": {
+            "protocol": "udp",
+            "listen_port": 20006,
+            "target_ip": "192.168.10.151",
+            "target_port": 31006
+          },
+          "lobby-7": {
+            "protocol": "udp",
+            "listen_port": 20007,
+            "target_ip": "192.168.10.151",
+            "target_port": 31007
+          },
+          "lobby-8": {
+            "protocol": "udp",
+            "listen_port": 20008,
+            "target_ip": "192.168.10.151",
+            "target_port": 31008
+          },
+          "lobby-9": {
+            "protocol": "udp",
+            "listen_port": 20009,
+            "target_ip": "192.168.10.151",
+            "target_port": 31009
+          },
+          "lobby-10": {
+            "protocol": "udp",
+            "listen_port": 20010,
+            "target_ip": "192.168.10.151",
+            "target_port": 31010
+          },
+          "lobby-11": {
+            "protocol": "udp",
+            "listen_port": 20011,
+            "target_ip": "192.168.10.151",
+            "target_port": 31011
+          },
+          "lobby-12": {
+            "protocol": "udp",
+            "listen_port": 20012,
+            "target_ip": "192.168.10.151",
+            "target_port": 31012
+          },
+          "lobby-13": {
+            "protocol": "udp",
+            "listen_port": 20013,
+            "target_ip": "192.168.10.151",
+            "target_port": 31013
+          },
+          "lobby-14": {
+            "protocol": "udp",
+            "listen_port": 20014,
+            "target_ip": "192.168.10.151",
+            "target_port": 31014
+          },
+          "lobby-15": {
+            "protocol": "udp",
+            "listen_port": 20015,
+            "target_ip": "192.168.10.151",
+            "target_port": 31015
+          },
+          "lobby-16": {
+            "protocol": "udp",
+            "listen_port": 20016,
+            "target_ip": "192.168.10.151",
+            "target_port": 31016
+          },
+          "lobby-17": {
+            "protocol": "udp",
+            "listen_port": 20017,
+            "target_ip": "192.168.10.151",
+            "target_port": 31017
+          },
+          "lobby-18": {
+            "protocol": "udp",
+            "listen_port": 20018,
+            "target_ip": "192.168.10.151",
+            "target_port": 31018
+          },
+          "lobby-19": {
+            "protocol": "udp",
+            "listen_port": 20019,
+            "target_ip": "192.168.10.151",
+            "target_port": 31019
+          },
+          "lobby-20": {
+            "protocol": "udp",
+            "listen_port": 20020,
+            "target_ip": "192.168.10.151",
+            "target_port": 31020
+          },
+          "lobby-21": {
+            "protocol": "udp",
+            "listen_port": 20021,
+            "target_ip": "192.168.10.151",
+            "target_port": 31021
+          },
+          "lobby-22": {
+            "protocol": "udp",
+            "listen_port": 20022,
+            "target_ip": "192.168.10.151",
+            "target_port": 31022
+          },
+          "lobby-23": {
+            "protocol": "udp",
+            "listen_port": 20023,
+            "target_ip": "192.168.10.151",
+            "target_port": 31023
+          },
+          "lobby-24": {
+            "protocol": "udp",
+            "listen_port": 20024,
+            "target_ip": "192.168.10.151",
+            "target_port": 31024
+          },
+          "lobby-25": {
+            "protocol": "udp",
+            "listen_port": 20025,
+            "target_ip": "192.168.10.151",
+            "target_port": 31025
+          },
+          "lobby-26": {
+            "protocol": "udp",
+            "listen_port": 20026,
+            "target_ip": "192.168.10.151",
+            "target_port": 31026
+          },
+          "lobby-27": {
+            "protocol": "udp",
+            "listen_port": 20027,
+            "target_ip": "192.168.10.151",
+            "target_port": 31027
+          },
+          "lobby-28": {
+            "protocol": "udp",
+            "listen_port": 20028,
+            "target_ip": "192.168.10.151",
+            "target_port": 31028
+          },
+          "lobby-29": {
+            "protocol": "udp",
+            "listen_port": 20029,
+            "target_ip": "192.168.10.151",
+            "target_port": 31029
+          },
+          "lobby-30": {
+            "protocol": "udp",
+            "listen_port": 20030,
+            "target_ip": "192.168.10.151",
+            "target_port": 31030
+          },
+          "lobby-31": {
+            "protocol": "udp",
+            "listen_port": 20031,
+            "target_ip": "192.168.10.151",
+            "target_port": 31031
+          },
+          "lobby-32": {
+            "protocol": "udp",
+            "listen_port": 20032,
+            "target_ip": "192.168.10.151",
+            "target_port": 31032
+          },
+          "lobby-33": {
+            "protocol": "udp",
+            "listen_port": 20033,
+            "target_ip": "192.168.10.151",
+            "target_port": 31033
+          },
+          "lobby-34": {
+            "protocol": "udp",
+            "listen_port": 20034,
+            "target_ip": "192.168.10.151",
+            "target_port": 31034
+          },
+          "lobby-35": {
+            "protocol": "udp",
+            "listen_port": 20035,
+            "target_ip": "192.168.10.151",
+            "target_port": 31035
+          },
+          "lobby-36": {
+            "protocol": "udp",
+            "listen_port": 20036,
+            "target_ip": "192.168.10.151",
+            "target_port": 31036
+          },
+          "lobby-37": {
+            "protocol": "udp",
+            "listen_port": 20037,
+            "target_ip": "192.168.10.151",
+            "target_port": 31037
+          },
+          "lobby-38": {
+            "protocol": "udp",
+            "listen_port": 20038,
+            "target_ip": "192.168.10.151",
+            "target_port": 31038
+          },
+          "lobby-39": {
+            "protocol": "udp",
+            "listen_port": 20039,
+            "target_ip": "192.168.10.151",
+            "target_port": 31039
           }
         },
         "retain_gateway_resources": false,
-        "public_dns_ttl": 60
+        "public_dns_ttl": 60,
+        "public_dns_zone": "lab.bingo"
       },
       "retryNonce": "production-adoption-20261122",
       "resourcePolicy": "ephemeral",
-      "dnsDrainSeconds": 60
+      "dnsDrainSeconds": 60,
+      "lobby": {
+        "enabled": false,
+        "parentSecretRef": "pz-r2-credentials",
+        "worldRepositoryBase": "s3:https://4d31056d6b4bf143606ff3ca757e0b8c.r2.cloudflarestorage.com/bingops-pz-labprod/lobby",
+        "keyRepositoryBase": "s3:https://4d31056d6b4bf143606ff3ca757e0b8c.r2.cloudflarestorage.com/bingops-pz-labprod/lobby-control-keys",
+        "workerProtocol": 2,
+        "release": "pz-steam-26486687-lobby-r1"
+      }
     }
 ---
 apiVersion: v1

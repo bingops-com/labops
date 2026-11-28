@@ -10,3 +10,4 @@ resources:
   - controller.yaml
   - state-backup.yaml
   - portal-access.yaml
+  - lobby-instance-reader.yaml

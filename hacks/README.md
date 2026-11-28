@@ -158,3 +158,15 @@ is reserved for the owner-requested destruction of the historical instance,
 two identified world PVCs and the dedicated world Restic repository. It checks
 published GitOps intent and lets the operator finalize before data removal.
 See [the exact scope and verification order](../apps/workloads/gaas/production/retirement-pz-bingops.md).
+
+## Lobby instance intent
+
+`lobby-instance-intent.py` is the typed helper for `lobby-instance.yml`. It
+validates UUID, owner, DNS and paired ports against the disabled-by-default
+profile, then updates only the instance manifest, rooms kustomization and named
+connection-Secret reader policy in the SYSTEM overlay. It has no cloud credential
+and does not apply Kubernetes. Run its offline checks with
+`python3 -m unittest discover -s hacks/tests -p test_lobby_intent.py`. Publication,
+immutable images, the dedicated GitHub App, external Tailscale ACL, recovery
+inputs and activation order are owned by the
+[Lobby runbook](../apps/workloads/gaas/production/lobby-activation.md).

@@ -1,0 +1,62 @@
+---
+name: Lobby instance intent
+run-name: "Lobby ${{ inputs.instance_id }} [${{ inputs.request_id }}]"
+'on':
+  workflow_dispatch:
+    inputs:
+      instance_id: {required: true, type: string}
+      request_id: {required: true, type: string}
+      action:
+        required: true
+        type: choice
+        options: [create, start, suspend]
+      owner_id: {required: false, type: string}
+      name: {required: false, type: string}
+      hostname: {required: false, type: string}
+      version: {required: false, type: string}
+      node_game: {required: false, type: string}
+      node_direct: {required: false, type: string}
+      public_game: {required: false, type: string}
+      public_direct: {required: false, type: string}
+permissions:
+  contents: write
+concurrency:
+  group: lobby-instance-${{ inputs.instance_id }}
+  cancel-in-progress: false
+jobs:
+  intent:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with: {ref: master}
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with: {python-version: '3.12'}
+      - run: python3 -m pip install --disable-pip-version-check PyYAML==6.0.2
+      - name: Validate and record the typed instance intent
+        env:
+          LOBBY_INSTANCE_ID: ${{ inputs.instance_id }}
+          LOBBY_REQUEST_ID: ${{ inputs.request_id }}
+          LOBBY_ACTION: ${{ inputs.action }}
+          LOBBY_OWNER_ID: ${{ inputs.owner_id }}
+          LOBBY_NAME: ${{ inputs.name }}
+          LOBBY_HOSTNAME: ${{ inputs.hostname }}
+          LOBBY_VERSION: ${{ inputs.version }}
+          LOBBY_NODE_GAME: ${{ inputs.node_game }}
+          LOBBY_NODE_DIRECT: ${{ inputs.node_direct }}
+          LOBBY_PUBLIC_GAME: ${{ inputs.public_game }}
+          LOBBY_PUBLIC_DIRECT: ${{ inputs.public_direct }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          for attempt in 1 2 3 4 5; do
+            git fetch origin master
+            git reset --hard origin/master
+            python3 hacks/lobby-instance-intent.py > /tmp/lobby-changed-paths
+            while IFS= read -r path; do git add -- "$path"; done < /tmp/lobby-changed-paths
+            git commit --allow-empty -m 'lobby: record instance intent' \
+              -m "Lobby-Request: ${LOBBY_REQUEST_ID}" \
+              -m "Lobby-Instance: ${LOBBY_INSTANCE_ID}"
+            if git push origin HEAD:master; then exit 0; fi
+          done
+          exit 1

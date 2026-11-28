@@ -3,14 +3,17 @@
 > [the explicit retirement procedure](retirement-pz-bingops.md) before deleting
 > the retained world volumes or its backups. The acceptance receipts below are
 > historical and do not authorize recreating this world. New instances belong
-> to Savepoint and require its per-user provisioning contract.
+> to Lobby and require its per-user provisioning contract.
 
 # Production Gaming as a Service
 
 This component owns the GameRoom controller in `gaming`, the protected
-Kubernetes Terraform backend in `gaming-state` (suffix `edge-gateway`), and the
-GitOps intent in `rooms/pz-bingops.yaml`. The stable connection name is
-`pz.bingops.com`. Initial ownership adoption preserved IPv4 `188.245.252.46`
+Kubernetes Terraform backend in `gaming-state` (suffix `edge-gateway`), and future
+GitOps intents in `rooms/`. The historical world is retired; the overlay is
+currently empty. For prepared per-user hosting, use the disabled
+[Lobby activation and recovery runbook](lobby-activation.md). The following
+legacy acceptance details describe the retired world, not a current endpoint.
+Initial ownership adoption preserved IPv4 `188.245.252.46`
 (primary IP `154062800`) and gateway `labops-edge-01`; those are historical
 adoption identities when the ephemeral address policy is enabled. Its initial
 VM ID is `169230729`; later suspend/resume cycles intentionally change that ID.

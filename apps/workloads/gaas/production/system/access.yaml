@@ -98,6 +98,9 @@ metadata:
   name: gaas-runtime
   namespace: gaming
 rules:
+  - apiGroups: ['']
+    resources: [secrets]
+    verbs: [get, create, update]
   - apiGroups:
       - ''
     resources:
