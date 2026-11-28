@@ -5,9 +5,7 @@
   "catalogue": "apps/workloads/gaas/production/system/config.yaml",
   "namespace": "gaming",
   "gateway": "shared",
-  "rooms": [
-    "pz-bingops"
-  ],
+  "rooms": [],
   "argoNamespace": "argocd-system",
   "argoApplication": "gaming-rooms",
   "endpointHost": "pz.bingops.com",

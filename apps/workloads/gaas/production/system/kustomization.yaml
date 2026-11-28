@@ -7,7 +7,6 @@ resources:
   - secrets.yaml
   - config.yaml
   - operator-key.yaml
-  - world-pvc.yaml
   - controller.yaml
   - state-backup.yaml
   - portal-access.yaml

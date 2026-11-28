@@ -150,3 +150,11 @@ a fresh completed canonical Backup; rehearse first, then explicitly select
 production. Its SQL transaction preserves users and learning state and never
 runs the progress reset. The [CKA runbook](../apps/workloads/cka/README.md) owns
 full recovery, source paths, authorization and release order.
+
+## Retired pz-bingops world
+
+`retire-pz-bingops.py` defaults to a read-only inventory. Its explicit apply mode
+is reserved for the owner-requested destruction of the historical instance,
+two identified world PVCs and the dedicated world Restic repository. It checks
+published GitOps intent and lets the operator finalize before data removal.
+See [the exact scope and verification order](../apps/workloads/gaas/production/retirement-pz-bingops.md).

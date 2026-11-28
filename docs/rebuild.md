@@ -264,7 +264,10 @@ server removal. Public IPv4 survives only in retained mode; ephemeral mode
 withdraws DNS, drains its cache and removes all gateway cloud resources. A
 subsequent start allocates a fresh address and updates the stable hostname.
 Restore state matching the selected policy and actual cloud inventory; never
-try to resurrect a released IP from a historical retained-state bundle. The legacy PZ PVC is retained during the ownership handoff.
+try to resurrect a released IP from a historical retained-state bundle. The legacy `pz-bingops` instance is retired. Do not restore or recreate its
+world/PVCs from historical handoff files. Follow the
+[retirement procedure](../apps/workloads/gaas/production/retirement-pz-bingops.md);
+new per-user instances are owned by Savepoint.
 
 Portal publication now pins a full source SHA in `docker/portal/source.txt`.
 `portal-release.yml` uses its own repository token, smoke-tests the image and

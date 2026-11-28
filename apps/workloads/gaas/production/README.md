@@ -1,3 +1,10 @@
+> Retirement requested 2026-11-28: `pz-bingops` is no longer a desired
+> GameRoom. The rooms overlay is intentionally empty. Follow
+> [the explicit retirement procedure](retirement-pz-bingops.md) before deleting
+> the retained world volumes or its backups. The acceptance receipts below are
+> historical and do not authorize recreating this world. New instances belong
+> to Savepoint and require its per-user provisioning contract.
+
 # Production Gaming as a Service
 
 This component owns the GameRoom controller in `gaming`, the protected
