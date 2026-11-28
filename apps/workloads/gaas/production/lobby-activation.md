@@ -20,9 +20,16 @@ the creation approval request, not platform capacity or instance ownership.
   the Bitwarden mappings in `system/`. The controller alone receives the parent
   R2 key. Pods receive temporary prefix-scoped leases. Never print a Secret,
   key archive, token, Terraform state or credential file.
+- The application source lives independently in the private repository
+  `bingops-com/lobby`; this infrastructure repository owns the deployed intent.
 - Manual prerequisite: the owner must create/install a dedicated GitHub App for
   Lobby on `bingops-com/labops` only. Minimum repository permissions: Actions
   read/write and Contents read. No webhook or organization permission is needed.
+  The application repository owns `docs/github-app-setup.md` and its temporary
+  owner-protected manifest-flow companion; it captures the key server-side and
+  verifies the complete installation repository list. GitHub requires owner
+  confirmation. The existing Bitwarden machine account is read-only, so an
+  authorized vault writer must retain the generated key before production.
   Store its App ID, installation ID and private key in the existing Bitwarden
   project using a clearly named Lobby entry; reference its location in the
   application's private runtime configuration. Do not invent an existing vault
