@@ -66,6 +66,9 @@ configs are sensitive generated state, not documentation.
    and wait for mappings. Workload token synchronizers, including Project
    Zomboid, then create their namespace-local copy automatically.
 6. Apply reviewed Cloudflare DNS, tunnel and the production R2 buckets.
+   For `www.corentinguyon.com` and the apex redirect, reconcile the portfolio's
+   Caddy configuration and tunnel routes before publishing its two DNS records;
+   follow the [portfolio runbook](../apps/workloads/portfolio/README.md).
 7. Reconcile storage, CloudNativePG and Barman Cloud; verify backup and restore.
 8. Reconcile Authentik, observability and workloads; verify Synced/Healthy.
    After an empty Authentik database initialization, use the bootstrap account

@@ -46,6 +46,16 @@ the tests themselves perform only mocked plans. CI runs this regression check.
 
 ## Recover missing public DNS
 
+The personal portfolio zone `corentinguyon.com` is discovered by name in
+`terraform/cloudflare/portfolio.tf`. Its two proxied CNAME records use the same
+existing tunnel as LabOps. The operator token needs Zone Read and DNS Edit on
+that zone. Cloudflare supplies public TLS; Argo CD owns tunnel routing and Caddy
+owns the permanent apex/HTTP redirects. Follow the
+[portfolio runbook](../../apps/workloads/portfolio/README.md) for prerequisites,
+rebuild order and non-sensitive verification. The domain owner's registrar
+delegation and existing protected operator inputs are external prerequisites;
+no new credential is introduced.
+
 Terraform owns the public lab CNAME records through
 `cloudflare_record.lab_tunnel_routes` and the hostname set in
 `terraform/cloudflare/locals.tf`. The tunnel ingress routes in Kubernetes do

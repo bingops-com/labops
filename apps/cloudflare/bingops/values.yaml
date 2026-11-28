@@ -3,6 +3,10 @@ cloudflare:
   secretName: "cloudflare-tunnel-secret"
 
   ingress:
+    - hostname: www.corentinguyon.com
+      service: http://portfolio.portfolio.svc.cluster.local:80
+    - hostname: corentinguyon.com
+      service: http://portfolio.portfolio.svc.cluster.local:80
     - hostname: cka.lab.bingo
       service: http://cka.cka.svc.cluster.local:80
     - hostname: lab.bingo

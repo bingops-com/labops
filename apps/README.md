@@ -26,7 +26,9 @@ Production names under `lab.bingo` are explicit. Cloudflare Tunnel publishes
 `lab.bingo`, `auth.lab.bingo`, `notes.lab.bingo`, `portfolio.lab.bingo`, `rom-requests.lab.bingo`,
 `rom.lab.bingo`, `slots.lab.bingo`, `games.lab.bingo`
 and `status.lab.bingo`; `bingops.com` and
-`www.bingops.com` reach the portfolio. `blog.bingops.com` reaches the
+`www.bingops.com` reach the portfolio. `www.corentinguyon.com` serves the same
+portfolio over HTTPS; `corentinguyon.com` redirects permanently to that address.
+See the [portfolio runbook](workloads/portfolio/README.md). `blog.bingops.com` reaches the
 [static blog](workloads/blog/README.md) in namespace `bingops`. Argo CD and Grafana remain private
 through exact-name Tailscale split-DNS routes. The native development VM and
 its previews use the private `dev.lab.bingo` split route to `100.65.212.7`;
