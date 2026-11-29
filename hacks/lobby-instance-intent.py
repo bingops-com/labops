@@ -55,7 +55,7 @@ def intent(root,values):
  names=[]
  for manifest in rooms.glob('i-*.yaml'):
   item=yaml.safe_load(manifest.read_text());value=item.get('metadata',{}).get('labels',{}).get('lobby.bingo/instance-id')
-  if value and UUID.fullmatch(value) and item['metadata'].get('namespace')=='gaming':names.append('lobby-game-'+value.replace('-',''))
+  if value and UUID.fullmatch(value) and item['metadata'].get('namespace')=='gaming':names.append('lobby-connection-'+value.replace('-',''))
  if not names:raise ValueError('Refusing an unrestricted credentials-reader policy')
  role={'apiVersion':'rbac.authorization.k8s.io/v1','kind':'Role','metadata':{'name':'lobby-instance-observer','namespace':'gaming'},'rules':[{'apiGroups':[''],'resources':['configmaps'],'resourceNames':['lobby-provisioning-capabilities'],'verbs':['get']},{'apiGroups':['gaming.bingops.com'],'resources':['gamerooms'],'verbs':['get']},{'apiGroups':[''],'resources':['secrets'],'resourceNames':sorted(names),'verbs':['get']}]}
  binding={'apiVersion':'rbac.authorization.k8s.io/v1','kind':'RoleBinding','metadata':{'name':'lobby-instance-observer','namespace':'gaming'},'roleRef':{'apiGroup':'rbac.authorization.k8s.io','kind':'Role','name':'lobby-instance-observer'},'subjects':[{'kind':'ServiceAccount','name':'gamingroom','namespace':'gamingroom'}]}

@@ -279,7 +279,9 @@ protocol-2 images/CRD and a new immutable release key, then the typed workflow
 and SYSTEM reader Role. Verify DNS wildcard/zone permissions and the externally
 owned Tailscale NodePort ACL. Only then enable the broker/profile and finally
 the application flags after its dedicated GitHub App is privately restored.
-No legacy shared world is seeded. Keys, the App private key and the correct
+No legacy shared world is seeded. The [Cloudflare stack runbook](../terraform/cloudflare/README.md)
+retains canonical local-state ownership for the wildcard CNAME; GaaS alone owns
+the root A record and its ephemeral release. Keys, the App private key and the correct
 Bitwarden master-password version cannot be reconstructed from Git alone.
 
 Portal publication now pins a full source SHA in `docker/portal/source.txt`.

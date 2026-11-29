@@ -10,7 +10,9 @@
 This component owns the GameRoom controller in `gaming`, the protected
 Kubernetes Terraform backend in `gaming-state` (suffix `edge-gateway`), and future
 GitOps intents in `rooms/`. The historical world is retired; the overlay is
-currently empty. For prepared per-user hosting, use the disabled
+currently empty. The [Lobby promotion receipt](lobby-promotion-20261129.json)
+records the built images, DNS and deliberately disabled creation gates.
+For prepared per-user hosting, use the disabled
 [Lobby activation and recovery runbook](lobby-activation.md). The following
 legacy acceptance details describe the retired world, not a current endpoint.
 Initial ownership adoption preserved IPv4 `188.245.252.46`

@@ -112,7 +112,8 @@ cleanly and checks SQLite before publishing. A failed Restore never becomes New.
 Each UUID retains one unique hostname and two UDP ports (public20000–20039 to
 NodePorts31000–31039). The static pool keeps gateway boot inputs unchanged for
 concurrent rooms. RCON is private. The application reader gets only named game
-connection Secrets, not world-key/lease/provider Secrets. The helper adds those
+one-field `lobby-connection-*` Secrets, not game-admin/RCON, world-key, lease
+or provider Secrets. The helper adds those
 names to the SYSTEM Role; it does not expose all Secrets.
 
 Ready requires the current request's receipt, synchronized Git revision,

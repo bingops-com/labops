@@ -10,7 +10,7 @@ data:
       "name": "shared",
       "approved": true,
       "productionAdoptionApproved": true,
-      "workerImage": "ghcr.io/bingops-com/pz-server@sha256:eebb826453e1d2e6a3b0678a85dcfab911d1a04f2ae1480d0e4da7e5486defb7",
+      "workerImage": "ghcr.io/bingops-com/pz-server@sha256:7461ff021785c71278b7a6ff7a7f437a3075c824fbc286febb438a9a3e9cd8f6",
       "credentialsSecretRef": "gaas-terraform-credentials",
       "publicKeyConfigMap": "gaas-operator-key",
       "sourceRepository": "https://github.com/bingops-com/labops.git",
@@ -311,5 +311,25 @@ data:
             }
           }
         }
+      },
+      "pz-steam-26486687-lobby-r1": {
+        "steamBuildId": "26486687",
+        "binaryRepository": "s3:https://4d31056d6b4bf143606ff3ca757e0b8c.r2.cloudflarestorage.com/bingops-pz-labprod/gaas-releases-20261122",
+        "binarySnapshot": "d238fa72ae31f746704fb049a7a959a3eecd8d15e3b366acd5a33e8ca6d58ba7",
+        "runtimeImage": "ghcr.io/bingops-com/pz-server@sha256:cedace820df70b3ab4f9900d39f80dd5f809ce4f7ff14ed8346eea02ad0dc7ea",
+        "operationProtocol": 1,
+        "chartValues": {
+          "resources": {
+            "requests": {
+              "cpu": "1",
+              "memory": "8Gi"
+            },
+            "limits": {
+              "cpu": "4",
+              "memory": "16Gi"
+            }
+          }
+        },
+        "healthProtocol": 1
       }
     }

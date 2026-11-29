@@ -29,7 +29,7 @@ spec:
   project: labops-labprod
   sources:
     - repoURL: https://github.com/bingops-com/pz-server.git
-      targetRevision: 2f7313640eccf72d4680712d341e614f1457465c
+      targetRevision: 9c26bb0b63812d29691bd6e803953e06758f8cd6
       path: gaas/config
     - repoURL: https://github.com/bingops-com/labops.git
       targetRevision: master

@@ -17,7 +17,7 @@ class LobbyIntentTests(unittest.TestCase):
   self.id=str(uuid.uuid4());self.request=str(uuid.uuid4());self.values={'instance_id':self.id,'request_id':self.request,'action':'create','owner_id':str(uuid.uuid4()),'name':'Owned instance','hostname':'s-'+self.id.replace('-','')+'.play.lab.bingo','version':'test-release','node_game':'31000','node_direct':'31001','public_game':'20000','public_direct':'20001'}
   self.path=self.rooms/('i-'+self.id.replace('-','')+'.yaml')
  def test_create_suspend_and_replay_preserve_identity(self):
-  intent(self.root,self.values);first=json.loads(self.path.read_text());self.assertEqual(first['spec']['world']['bootstrap'],'New');self.assertEqual(first['metadata']['labels']['lobby.bingo/owner-id'],self.values['owner_id'])
+  intent(self.root,self.values);first=json.loads(self.path.read_text());reader=list(yaml.safe_load_all((self.production/'system/lobby-instance-reader.yaml').read_text()))[0];self.assertEqual(reader['rules'][-1]['resourceNames'],['lobby-connection-'+self.id.replace('-','')]);self.assertEqual(first['spec']['world']['bootstrap'],'New');self.assertEqual(first['metadata']['labels']['lobby.bingo/owner-id'],self.values['owner_id'])
   intent(self.root,dict(self.values,action='suspend',request_id=str(uuid.uuid4())));intent(self.root,self.values)
   current=json.loads(self.path.read_text());self.assertEqual(current['spec']['state'],'Suspended');self.assertEqual(current['spec']['world']['repository'],first['spec']['world']['repository']);self.assertEqual(yaml.safe_load((self.rooms/'kustomization.yaml').read_text())['resources'],[self.path.name])
  def test_unapproved_ports_names_and_path_traversal_are_rejected(self):
