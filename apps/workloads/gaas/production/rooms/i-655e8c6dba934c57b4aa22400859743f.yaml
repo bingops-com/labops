@@ -12,13 +12,13 @@
     "annotations": {
       "lobby.bingo/display-name": "Lobby validation",
       "lobby.bingo/provision-request": "679db9f0-5748-4eca-b6b5-33afb95a0f94",
-      "lobby.bingo/last-request": "eb860214-d79a-4c15-ab73-d9aa624bc0f7"
+      "lobby.bingo/last-request": "d8e1f219-741b-4650-8f7b-307c971455c4"
     }
   },
   "spec": {
     "game": "project-zomboid",
     "version": "pz-steam-26486687-lobby-r1",
-    "state": "Suspended",
+    "state": "Running",
     "gatewayRef": "shared",
     "world": {
       "id": "i-655e8c6dba934c57b4aa22400859743f",
