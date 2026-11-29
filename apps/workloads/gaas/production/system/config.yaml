@@ -276,7 +276,7 @@ data:
       "resourcePolicy": "ephemeral",
       "dnsDrainSeconds": 60,
       "lobby": {
-        "enabled": false,
+        "enabled": true,
         "parentSecretRef": "pz-r2-credentials",
         "worldRepositoryBase": "s3:https://4d31056d6b4bf143606ff3ca757e0b8c.r2.cloudflarestorage.com/bingops-pz-labprod/lobby",
         "keyRepositoryBase": "s3:https://4d31056d6b4bf143606ff3ca757e0b8c.r2.cloudflarestorage.com/bingops-pz-labprod/lobby-control-keys",

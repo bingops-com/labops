@@ -1,6 +1,8 @@
 # Lobby instance activation and recovery
 
-The images/CRD and typed workflow are promoted; creation remains **disabled**.
+The images/CRD and typed workflow are promoted. The broker and workflow profile
+are enabled for the owner’s bounded private acceptance; application controls
+remain gated until that acceptance succeeds.
 The [dated receipt](lobby-promotion-20261129.json) records exact validation and
 remaining gates. Publishing the workflow alone does
 not activate hosting. The retired `pz-bingops` world must never be recreated.
@@ -14,7 +16,7 @@ the creation approval request, not platform capacity or instance ownership.
 
 - Declarative: typed workflow/helper, `lobby-profile.json`, system configuration,
   RBAC, immutable catalogue, and Cloudflare wildcard in Terraform. The profile
-  and broker stay disabled until promotion is accepted.
+  and broker are enabled together after promotion, before the application gate.
 - Generated retained state: application PostgreSQL, per-instance GameRooms and
   port reservations, PVCs, generated permanent world/game-key Secrets and their
   encrypted key archives. These are not disposable when a Pod is replaced.
@@ -179,13 +181,22 @@ namespace, PVC/PV and payload snapshots were cleaned. The bounded receipt is in
 Lobby's `validation/published-runtime-cycle-20261129.json`. This did not test a
 public client, App dispatch or recovery onto a new PVC.
 
-The dedicated App registration exists, but installation 187071353 currently
-selects `bingops-com/lobby` instead of `bingops-com/labops`. The available API
-identity received 403 when correcting that selection. An organization owner
-must save **Only select repositories → labops only** in
-https://github.com/organizations/bingops-com/settings/installations/187071353,
-then run Lobby's scope verifier. Do not grant the backend a personal/runner token.
+The owner corrected installation 187071353 to only `bingops-com/labops`. Lobby’s
+verifier confirmed the entire selected repository list, exact permissions and
+active workflow on 2026-11-29. Dedicated installation-token access also passed.
+The native backend loads the verified private configuration; the temporary setup
+companion is stopped. No personal/runner identity is used.
 The private App key is retained locally on the backed-up home volume; an
 independent vault copy still requires write-capable owner access, as documented
-in Lobby's `docs/github-app-setup.md`. Broker/profile and application controls
-remain disabled. No managed public gateway was allocated by this promotion.
+in Lobby's `docs/github-app-setup.md`. Broker/profile are enabled for private acceptance, with no world-volume release.
+The application gate is a separate final step. No gateway was allocated by the
+image/DNS promotion itself. The accepted test may allocate one through GaaS.
+
+The first real instance is an explicitly named owner-owned validation instance.
+An operator may invoke the same backend services for this delegated acceptance,
+with the initiating operator context recorded separately in audit. This does not
+claim an Authentik browser login or a real Steam client test. Preserve its UUID,
+world and backups after the test and finish Suspended; do not recreate the retired
+world or purge a retained world to make the test pass. Native user controls stay
+disabled during the initial backend acceptance. External ACL behavior is proved
+by the bounded real route probe; no tailnet-policy expansion is authorized.
