@@ -6,6 +6,18 @@ including 108 operator tests and a networkless Restic world/catalogue roundtrip
 using the actual published runtime. These are isolated executable/contract
 checks, not a live game reassembly or provider deletion receipt.
 
+The initial staged operator could not use in-cluster authentication because
+`--request-timeout` changes kubectl's default-config detection. It was rolled
+back declaratively to the previous operator while corrected source
+`b3481fda64e2a437701504f30910331d18874a69` passed
+[CI 46320319652](https://github.com/bingops-com/pz-server/actions/runs/46320319652).
+The new 109-test operator suite includes real packaged kubectl against a local
+TLS API and synthetic service-account tmpfs without external networking. The
+subprocess deadline remains; the cluster override flag was removed. Promote the
+corrected operator/worker only. The original r2 runtime descriptor and CRD pin
+remain unchanged. Readiness must include successful reconciliation/capability
+publication, not only a Ready container or Healthy Argo status.
+
 ## Declarative rollout boundary
 
 The system overlay pins the new operator/worker and CRD. A **new** immutable

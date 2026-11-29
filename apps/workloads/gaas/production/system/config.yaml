@@ -10,7 +10,7 @@ data:
       "name": "shared",
       "approved": true,
       "productionAdoptionApproved": true,
-      "workerImage": "ghcr.io/bingops-com/pz-server@sha256:f8491afd45e22ac4ee332daee89af9830efd0dc5b46d8aa446d8068a6a286671",
+      "workerImage": "ghcr.io/bingops-com/pz-server@sha256:dce50c4ee42f92e79b4abb53ff1b3503431c219d231f1f94913f550aab8953be",
       "credentialsSecretRef": "gaas-terraform-credentials",
       "publicKeyConfigMap": "gaas-operator-key",
       "sourceRepository": "https://github.com/bingops-com/labops.git",
