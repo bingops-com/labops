@@ -1,6 +1,8 @@
 # Lobby instance activation and recovery
 
-This is a **prepared, disabled** integration. Publishing the workflow alone does
+The images/CRD and typed workflow are promoted; creation remains **disabled**.
+The [dated receipt](lobby-promotion-20261129.json) records exact validation and
+remaining gates. Publishing the workflow alone does
 not activate hosting. The retired `pz-bingops` world must never be recreated.
 The independent Lobby application owns accounts, permissions, quotas and the
 outbox. Git/Argo owns GameRoom intent. GaaS owns workloads, per-instance world

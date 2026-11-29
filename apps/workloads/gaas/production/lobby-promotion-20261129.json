@@ -18,9 +18,16 @@
   "unrelatedDNSResourcesApplied": false,
   "gatewayStateBackupRestoredAndCompared": true,
   "nodePortPoolConflicts": [],
-  "operatorRolloutVerified": false,
+  "operatorRolloutVerified": true,
   "githubAppRepositoryScopeVerified": false,
   "publicJoinValidated": false,
   "worldVolumeReleaseEnabled": false,
-  "retiredWorldRecreated": false
+  "retiredWorldRecreated": false,
+  "argoSystemSync": "Synced",
+  "argoSystemHealth": "Healthy",
+  "capabilityReady": false,
+  "appReaderCanGetCapabilities": true,
+  "appReaderCanGetCloudCredentials": false,
+  "appReaderCanGetGameAdminCredentials": false,
+  "managedGatewayResourcesAfterRollout": 0
 }
