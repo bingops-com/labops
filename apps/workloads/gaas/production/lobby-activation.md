@@ -49,7 +49,9 @@ the creation approval request, not platform capacity or instance ownership.
    runtime and operator/worker images. The runtime must contain the new
    `gaas-operation` initialization and `lobby-key-backup` scripts. Add a new
    catalogue key `pz-steam-26486687-lobby-r1` with these image digests and matching
-   protocol. Keep the existing `pz-steam-26486687-r1` entry immutable. Mounting
+   protocol and `healthProtocol: 1`. The matching runtime includes
+   `game-readiness`; the operator emits room/generation/pod-bound health evidence.
+   Keep the existing `pz-steam-26486687-r1` entry immutable. Mounting
    scripts during a private acceptance does not validate the published image.
 2. Pin the matching CRD source and controller/worker digests together. Recover
    the protected gateway Terraform backend before enabling workers. Publish the
@@ -78,7 +80,9 @@ the creation approval request, not platform capacity or instance ownership.
 6. Enable `lobby.enabled` in the reviewed system config and `enabled` in the
    profile only after images, protocol 2 and the new release are present.
    Confirm `lobby-provisioning-capabilities` reports ready with the exact DNS,
-   release and port pool. The capability is published by the elected controller.
+   release and port pool, with `healthProtocol: 1`. M0 reports
+   `recoveryPointsPersisted: false`: no world-volume cleanup is enabled. The
+   capability is published by the elected controller.
    Install the dedicated App credentials privately, then enable Lobby's
    `CONTROLS_ENABLED` and `PROVISIONING_ENABLED` as the final application step.
    Missing or mismatched capabilities must reject creation before reserving rows.
