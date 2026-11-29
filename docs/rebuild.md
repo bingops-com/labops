@@ -272,6 +272,14 @@ world/PVCs from historical handoff files. Follow the
 [retirement procedure](../apps/workloads/gaas/production/retirement-pz-bingops.md);
 new per-user instances are owned by Lobby.
 
+For Lobby deletion/independent recovery, follow the [staged protocol runbook](../apps/workloads/gaas/production/lobby-independent-recovery.md).
+Keep both recovery/deletion gates disabled during bootstrap. Preserve prior immutable
+release descriptors and retained worlds; r2 is a new opt-in protocol. Recover the
+parent storage key/password version, instance key archives, external manifests and
+gateway state before authorizing any workload removal. A Running or unknown previous
+writer requires explicit exclusion; missing archives never authorize a new empty world.
+The runbook defines idempotency, exact disposable acceptance and safe verification.
+
 For Lobby, follow the [activation and recovery order](../apps/workloads/gaas/production/lobby-activation.md):
 recover application PostgreSQL, permanent world/game keys or their verified
 archives, and the existing gateway state before enabling creations. Promote

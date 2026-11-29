@@ -7,6 +7,10 @@
 
 # Production Gaming as a Service
 
+The [staged independent-recovery rollout](lobby-independent-recovery.md) owns
+the new deletion/reassembly gates and exact disposable rehearsal. Both gates
+remain disabled; existing release descriptors and retained worlds are preserved.
+
 This component owns the GameRoom controller in `gaming`, the protected
 Kubernetes Terraform backend in `gaming-state` (suffix `edge-gateway`), and future
 GitOps intents in `rooms/`. The historical world is retired; the overlay now contains the owner’s UUID

@@ -34,6 +34,9 @@ kind: ClusterRole
 metadata:
   name: gaming-gaas-controller-games
 rules:
+  - apiGroups: ['']
+    resources: [nodes, persistentvolumes]
+    verbs: [get, list]
   - apiGroups:
       - gaming.bingops.com
     resources:
@@ -100,7 +103,7 @@ metadata:
 rules:
   - apiGroups: ['']
     resources: [secrets]
-    verbs: [get, create, update]
+    verbs: [get, create, update, delete]
   - apiGroups:
       - ''
     resources:
@@ -111,6 +114,7 @@ rules:
       - list
       - create
       - patch
+      - delete
   - apiGroups:
       - ''
     resources:
@@ -119,6 +123,7 @@ rules:
       - get
       - list
       - create
+      - delete
   - apiGroups:
       - ''
     resources:
@@ -136,6 +141,7 @@ rules:
       - list
       - create
       - patch
+      - delete
   - apiGroups:
       - batch
     resources:
@@ -146,6 +152,7 @@ rules:
       - list
       - create
       - patch
+      - delete
   - apiGroups:
       - coordination.k8s.io
     resources:

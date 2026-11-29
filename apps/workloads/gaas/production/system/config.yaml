@@ -10,7 +10,7 @@ data:
       "name": "shared",
       "approved": true,
       "productionAdoptionApproved": true,
-      "workerImage": "ghcr.io/bingops-com/pz-server@sha256:f8491afd45e22ac4ee332daee89af9830efd0dc5b46d8aa446d8068a6a286671",
+      "workerImage": "ghcr.io/bingops-com/pz-server@sha256:3cae2e8df3c15c9c4afbb3e953ef159cadfbd6a61c83dd2c222b20c6a2cf1d82",
       "credentialsSecretRef": "gaas-terraform-credentials",
       "publicKeyConfigMap": "gaas-operator-key",
       "sourceRepository": "https://github.com/bingops-com/labops.git",
@@ -281,6 +281,8 @@ data:
         "worldRepositoryBase": "s3:https://4d31056d6b4bf143606ff3ca757e0b8c.r2.cloudflarestorage.com/bingops-pz-labprod/lobby",
         "keyRepositoryBase": "s3:https://4d31056d6b4bf143606ff3ca757e0b8c.r2.cloudflarestorage.com/bingops-pz-labprod/lobby-control-keys",
         "workerProtocol": 2,
+        "recoveryEnabled": false,
+        "deletionEnabled": false,
         "release": "pz-steam-26486687-lobby-r1"
       }
     }
@@ -331,5 +333,26 @@ data:
           }
         },
         "healthProtocol": 1
+      },
+      "pz-steam-26486687-lobby-r2": {
+        "steamBuildId": "26486687",
+        "binaryRepository": "s3:https://4d31056d6b4bf143606ff3ca757e0b8c.r2.cloudflarestorage.com/bingops-pz-labprod/gaas-releases-20261122",
+        "binarySnapshot": "d238fa72ae31f746704fb049a7a959a3eecd8d15e3b366acd5a33e8ca6d58ba7",
+        "runtimeImage": "ghcr.io/bingops-com/pz-server@sha256:674934af1e5c01a12f730be54d98eaa679b86da1582989da6834422949941ed2",
+        "operationProtocol": 1,
+        "chartValues": {
+          "resources": {
+            "requests": {
+              "cpu": "1",
+              "memory": "8Gi"
+            },
+            "limits": {
+              "cpu": "4",
+              "memory": "16Gi"
+            }
+          }
+        },
+        "healthProtocol": 1,
+        "recoveryProtocol": 1
       }
     }

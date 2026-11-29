@@ -38,4 +38,25 @@ class LobbyIntentTests(unittest.TestCase):
   obj=json.loads(self.path.read_text());obj['metadata']['namespace']='unrelated';self.path.write_text(json.dumps(obj))
   with self.assertRaises(ValueError):intent(self.root,dict(self.values,action='start'))
 
+ def test_delete_is_owner_bound_and_keeps_an_idempotent_nonreactivatable_tombstone(self):
+  intent(self.root,self.values);uid=str(uuid.uuid4());request=str(uuid.uuid4());deletion=dict(self.values,action='delete',request_id=request,room_uid=uid)
+  with self.assertRaises(ValueError):intent(self.root,dict(deletion,owner_id=str(uuid.uuid4())))
+  intent(self.root,deletion);before=self.path.read_bytes();intent(self.root,deletion);self.assertEqual(self.path.read_bytes(),before)
+  current=json.loads(before);self.assertEqual(current['spec']['state'],'Suspended');self.assertEqual(current['metadata']['annotations']['lobby.bingo/delete-room-uid'],uid)
+  for action in ['start','suspend','create','authorize','establish']:
+   with self.assertRaises(ValueError):intent(self.root,dict(self.values,action=action,request_id=str(uuid.uuid4())))
+  reader=list(yaml.safe_load_all((self.production/'system/lobby-instance-reader.yaml').read_text()))[0]
+  self.assertFalse(any('secrets' in r['resources'] for r in reader['rules']),'No instance names must never mean unrestricted Secret access')
+
+ def test_new_protocol_uses_scoped_child_intents_without_changing_parent_request_or_state(self):
+  self.profile.update(recoveryVersions=['test-release'],ephemeralVersions=['test-release']);self.profile_path.write_text(json.dumps(self.profile));intent(self.root,self.values)
+  obj=json.loads(self.path.read_text());self.assertEqual(obj['spec']['world']['bootstrapProtocol'],1);self.assertEqual(obj['spec']['world']['workloadPolicy'],'Ephemeral')
+  uid=str(uuid.uuid4());child=dict(self.values,action='authorize',request_id=str(uuid.uuid4()),parent_request=self.request,room_uid=uid)
+  intent(self.root,child);intent(self.root,dict(child,action='establish',request_id=str(uuid.uuid4())))
+  obj=json.loads(self.path.read_text());annotations=obj['metadata']['annotations'];self.assertEqual(annotations['lobby.bingo/last-request'],self.request);self.assertEqual(annotations['lobby.bingo/world-established'],self.request);self.assertEqual(obj['spec']['state'],'Running')
+  with self.assertRaises(ValueError):intent(self.root,dict(child,room_uid=str(uuid.uuid4())))
+  with self.assertRaises(ValueError):intent(self.root,dict(child,parent_request=str(uuid.uuid4())))
+  intent(self.root,dict(self.values,action='suspend',request_id=str(uuid.uuid4())))
+  with self.assertRaises(ValueError):intent(self.root,child)
+
 if __name__=='__main__':unittest.main()

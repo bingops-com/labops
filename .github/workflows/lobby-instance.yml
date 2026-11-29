@@ -9,7 +9,9 @@ run-name: "Lobby ${{ inputs.instance_id }} [${{ inputs.request_id }}]"
       action:
         required: true
         type: choice
-        options: [create, start, suspend]
+        options: [create, start, suspend, delete, authorize, establish]
+      room_uid: {required: false, type: string}
+      parent_request: {required: false, type: string}
       owner_id: {required: false, type: string}
       name: {required: false, type: string}
       hostname: {required: false, type: string}
@@ -38,6 +40,8 @@ jobs:
           LOBBY_INSTANCE_ID: ${{ inputs.instance_id }}
           LOBBY_REQUEST_ID: ${{ inputs.request_id }}
           LOBBY_ACTION: ${{ inputs.action }}
+          LOBBY_ROOM_UID: ${{ inputs.room_uid }}
+          LOBBY_PARENT_REQUEST: ${{ inputs.parent_request }}
           LOBBY_OWNER_ID: ${{ inputs.owner_id }}
           LOBBY_NAME: ${{ inputs.name }}
           LOBBY_HOSTNAME: ${{ inputs.hostname }}

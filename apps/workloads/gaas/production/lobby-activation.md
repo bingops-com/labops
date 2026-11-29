@@ -255,9 +255,10 @@ Reproducibility answers:
 - Verification uses bounded receipts, capabilities, exact reader permissions,
   game protocol responses and independent cloud counts without secret output.
 
-A real Steam client and two-instance coexistence still need validation. Work
-volumes remain retained. Full external recovery-manifest publication, PVC/new-node
-reassembly, enforced storage retention/quotas and tenant isolation are open items;
+A real Steam client and two-instance coexistence still need validation. Existing work volumes remain retained. The [staged recovery rollout](lobby-independent-recovery.md)
+adds tested source for external manifests and disposable volumes, with activation
+gates still disabled. Real PVC/new-node reassembly, enforced storage retention/quotas
+and tenant isolation remain open items;
 private Dev activation does not mark those complete.
 
 

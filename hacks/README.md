@@ -170,3 +170,9 @@ and does not apply Kubernetes. Run its offline checks with
 immutable images, the dedicated GitHub App, external Tailscale ACL, recovery
 inputs and activation order are owned by the
 [Lobby runbook](../apps/workloads/gaas/production/lobby-activation.md).
+
+`lobby-instance-intent.py` records owner/UID-bound delete tombstones and scoped
+bootstrap authorization/establishment as well as power/create intents. It never
+changes a parent creation request during a child delivery and never broadens
+an empty Secret allowlist. See [staged recovery](../apps/workloads/gaas/production/lobby-independent-recovery.md)
+for activation, recovery inputs and exact disposable acceptance scope.
