@@ -1,0 +1,44 @@
+{
+  "apiVersion": "gaming.bingops.com/v1alpha1",
+  "kind": "GameRoom",
+  "metadata": {
+    "name": "i-655e8c6dba934c57b4aa22400859743f",
+    "namespace": "gaming",
+    "labels": {
+      "app.kubernetes.io/managed-by": "lobby",
+      "lobby.bingo/instance-id": "655e8c6d-ba93-4c57-b4aa-22400859743f",
+      "lobby.bingo/owner-id": "4ea35801-f093-4817-bf90-dc8eda97b4d3"
+    },
+    "annotations": {
+      "lobby.bingo/display-name": "Lobby validation",
+      "lobby.bingo/provision-request": "679db9f0-5748-4eca-b6b5-33afb95a0f94",
+      "lobby.bingo/last-request": "679db9f0-5748-4eca-b6b5-33afb95a0f94"
+    }
+  },
+  "spec": {
+    "game": "project-zomboid",
+    "version": "pz-steam-26486687-lobby-r1",
+    "state": "Running",
+    "gatewayRef": "shared",
+    "world": {
+      "id": "i-655e8c6dba934c57b4aa22400859743f",
+      "serverName": "i-655e8c6dba934c57b4aa22400859743f",
+      "bootstrap": "New",
+      "repository": "s3:https://4d31056d6b4bf143606ff3ca757e0b8c.r2.cloudflarestorage.com/bingops-pz-labprod/lobby/655e8c6d-ba93-4c57-b4aa-22400859743f/world",
+      "credentialsSecretRef": "lobby-world-655e8c6dba934c57b4aa22400859743f"
+    },
+    "serverCredentialsSecretRef": "lobby-game-655e8c6dba934c57b4aa22400859743f",
+    "network": {
+      "targetIP": "192.168.10.151",
+      "nodePorts": {
+        "game": 31000,
+        "direct": 31001
+      },
+      "publicPorts": {
+        "game": 20000,
+        "direct": 20001
+      },
+      "hostname": "s-655e8c6dba934c57b4aa22400859743f.play.lab.bingo"
+    }
+  }
+}
