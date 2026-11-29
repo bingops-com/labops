@@ -29,5 +29,13 @@
   "appReaderCanGetCapabilities": true,
   "appReaderCanGetCloudCredentials": false,
   "appReaderCanGetGameAdminCredentials": false,
-  "managedGatewayResourcesAfterRollout": 0
+  "managedGatewayResourcesAfterRollout": 0,
+  "publishedRuntimeRecoveryCyclePassed": true,
+  "packagedReadinessPassed": true,
+  "acceptanceSourceScriptsOverridden": false,
+  "acceptanceNamespaceDeleted": true,
+  "acceptanceVolumeReclaimed": true,
+  "acceptanceSnapshotsRemaining": 0,
+  "githubScopeCorrectionRequiresOrganizationOwner": true,
+  "githubScopeCorrectionAPIStatus": 403
 }

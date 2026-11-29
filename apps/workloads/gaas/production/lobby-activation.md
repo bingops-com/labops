@@ -113,7 +113,7 @@ cleanly and checks SQLite before publishing. A failed Restore never becomes New.
 
 Each UUID retains one unique hostname and two UDP ports (public20000–20039 to
 NodePorts31000–31039). The static pool keeps gateway boot inputs unchanged for
-concurrent rooms. RCON is private. The application reader gets only named game
+concurrent rooms. RCON is private. The application reader gets only named
 one-field `lobby-connection-*` Secrets, not game-admin/RCON, world-key, lease
 or provider Secrets. The helper adds those
 names to the SYSTEM Role; it does not expose all Secrets.
@@ -168,3 +168,24 @@ worlds, key archives and Terraform backend, then reconcile pending intents.
 Do not roll back the CRD or runtime to versions that cannot read protocol 2 while
 new instances exist. Source-only rollback is safe before activation; after
 activation recovery must account for the established worlds and new schema.
+
+
+## Published-image receipt, 2026-11-29
+
+The disposable private cycle succeeded using the published runtime's packaged
+operation/startup executables and game-readiness probe, with no script override:
+new world, saved marker, verified backup/restore and restarted engine. Its exact
+namespace, PVC/PV and payload snapshots were cleaned. The bounded receipt is in
+Lobby's `validation/published-runtime-cycle-20261129.json`. This did not test a
+public client, App dispatch or recovery onto a new PVC.
+
+The dedicated App registration exists, but installation 187071353 currently
+selects `bingops-com/lobby` instead of `bingops-com/labops`. The available API
+identity received 403 when correcting that selection. An organization owner
+must save **Only select repositories → labops only** in
+https://github.com/organizations/bingops-com/settings/installations/187071353,
+then run Lobby's scope verifier. Do not grant the backend a personal/runner token.
+The private App key is retained locally on the backed-up home volume; an
+independent vault copy still requires write-capable owner access, as documented
+in Lobby's `docs/github-app-setup.md`. Broker/profile and application controls
+remain disabled. No managed public gateway was allocated by this promotion.
