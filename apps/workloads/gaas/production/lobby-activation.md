@@ -200,3 +200,21 @@ world and backups after the test and finish Suspended; do not recreate the retir
 world or purge a retained world to make the test pass. Native user controls stay
 disabled during the initial backend acceptance. External ACL behavior is proved
 by the bounded real route probe; no tailnet-policy expansion is authorized.
+
+
+The first live UUID instance exposed a CronJob naming limit before game startup.
+The corrected operator from PZ source 6629fcf bounds backup names to 52 characters
+and uses that identity consistently for observe/suspend/resume. CI run
+46272343333 passed published-image health/lifecycle and provider-mirror checks.
+Only the operator/worker digest changes; the existing runtime catalogue stays
+immutable. The partial instance keeps its existing PVC, Service and StatefulSet
+identities. Kubernetes server-side validation of the corrected CronJob passed.
+
+
+The subsequent operator source d3253a4 (CI 46273371030) corrects direct-port
+health: Steam A2S probes the game port, and a nonce-bound RakNet offline ping
+probes the direct port. Both actual public paths responded from Dev; the prior
+A2S-only direct-port check was invalid. The new published operator passed 82
+GaaS tests including real loopback protocol checks. Runtime catalogue and CRD
+schema are unchanged. The [upstream RakNet implementation](https://github.com/facebookarchive/RakNet/blob/master/Source/RakPeer.cpp#L4496-L4530)
+documents the offline reply; no game session is opened by this check.
