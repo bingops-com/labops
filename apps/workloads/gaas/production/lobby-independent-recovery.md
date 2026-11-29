@@ -18,6 +18,10 @@ corrected operator/worker only. The original r2 runtime descriptor and CRD pin
 remain unchanged. Readiness must include successful reconciliation/capability
 publication, not only a Ready container or Healthy Argo status.
 
+The [staging receipt](lobby-staged-recovery-20261129.json) records the corrected
+live API access, reconciliation and capability publication with both new gates
+disabled. Argo is synced/healthy and both existing worlds remain retained.
+
 ## Declarative rollout boundary
 
 The system overlay pins the new operator/worker and CRD. A **new** immutable
