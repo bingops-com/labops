@@ -1,0 +1,132 @@
+{
+  "date": "2026-11-29",
+  "checkedAt": "2026-11-29T14:56:57.979Z",
+  "instanceId": "655e8c6d-ba93-4c57-b4aa-22400859743f",
+  "hostname": "s-655e8c6dba934c57b4aa22400859743f.play.lab.bingo",
+  "actorFlow": "owner-delegated operator acceptance through normal backend services",
+  "ownerBrowserSSOLoginValidated": false,
+  "realSteamClientJoinValidated": false,
+  "twoInstanceCoexistenceValidated": false,
+  "fullWorldReassemblyOnNewPVCValidated": false,
+  "firstCreationIncludedLiveDefectCorrections": true,
+  "operatorSource": "d3253a4b9a962946a29f61e18b069a99e8e24072",
+  "operatorBuildRun": "https://github.com/bingops-com/pz-server/actions/runs/46273371030",
+  "operatorImage": "ghcr.io/bingops-com/pz-server@sha256:f8491afd45e22ac4ee332daee89af9830efd0dc5b46d8aa446d8068a6a286671",
+  "runtimeImage": "ghcr.io/bingops-com/pz-server@sha256:cedace820df70b3ab4f9900d39f80dd5f809ce4f7ff14ed8346eea02ad0dc7ea",
+  "appTestsPassed": 44,
+  "gaasTestsPassed": 82,
+  "githubAppScopeVerified": true,
+  "githubAppRepository": "bingops-com/labops",
+  "repeatedRequestCoalesced": true,
+  "contradictoryRequestRejected": true,
+  "publicUDPProtocolsValidatedFromDev": [
+    "Steam A2S",
+    "nonce-bound RakNet offline ping"
+  ],
+  "publicPorts": {
+    "direct": 20001,
+    "game": 20000
+  },
+  "connectionView": {
+    "observedAt": "2026-11-29T14:36:02.530Z",
+    "state": "ready",
+    "connectionHostCorrect": true,
+    "gamePort": 20000,
+    "directPort": 20001,
+    "connectionPasswordAvailable": true,
+    "canSuspend": true,
+    "noSteamClientLoginClaimed": true
+  },
+  "backupMarkerMatches": true,
+  "markerReadFromRemoteBackupWithoutWorldVolume": true,
+  "restartProof": {
+    "markerPreserved": true,
+    "runtimeRecreated": true,
+    "worldVolumePreserved": true,
+    "gameRoomPreserved": true,
+    "generation": 3
+  },
+  "restartObservedSeconds": 260.353,
+  "restartMeasurementSamples": 1,
+  "normalStopAndRestartUsedAutomaticArgoSync": true,
+  "nativeWorkerCompletedServerStopAfterRestart": true,
+  "earlyGatewayCompletionRaceObserved": true,
+  "gatewayCompletionRaceFix": {
+    "soloReadyWaitAndHealthySharedPeerRegressionPassed": true,
+    "thirdFullLiveCycleAfterFixValidated": false
+  },
+  "nativeControlsEnabled": true,
+  "nativeProvisioningEnabled": true,
+  "privateDevOuterAccessGateRetained": true,
+  "appReaderCanReadInstanceConnection": true,
+  "appReaderCanReadCloudCredentials": false,
+  "appReaderCanReadGameAdminRCONCredentials": false,
+  "worldVolumeReleaseEnabled": false,
+  "durableRecoveryManifestsPublished": false,
+  "backupLimitsPhysicallyEnforced": false,
+  "untrustedTenantNetworkIsolationValidated": false,
+  "appKeyIndependentVaultBackupConfirmed": false,
+  "finalState": "Suspended",
+  "finalGateway": "Released",
+  "finalRuntimePresent": false,
+  "finalVolumePresent": true,
+  "finalBackupVerified": true,
+  "temporaryBackupReadJobAbsent": true,
+  "cloudRelease": {
+    "servers": 0,
+    "primary_ips": 0,
+    "firewalls": 0,
+    "ssh_keys": 0,
+    "rootARecords": 0,
+    "instanceWildcardPreserved": true,
+    "verified": true
+  },
+  "counts": {
+    "accounts": 1,
+    "instances": 1,
+    "activeCommands": 0,
+    "activeReservations": 0
+  },
+  "operations": [
+    {
+      "id": "679db9f0-5748-4eca-b6b5-33afb95a0f94",
+      "kind": "create",
+      "target": "Running",
+      "result": "succeeded",
+      "workflowRun": "https://github.com/bingops-com/labops/actions/runs/46271992355",
+      "requestRevision": "49a71a7523c880279da8d523636f72b6c3b8ef87",
+      "createdAt": "2026-11-29T14:17:17.852Z",
+      "completedAt": "2026-11-29T14:35:30.807Z"
+    },
+    {
+      "id": "eb860214-d79a-4c15-ab73-d9aa624bc0f7",
+      "kind": "state",
+      "target": "Suspended",
+      "result": "succeeded",
+      "workflowRun": "https://github.com/bingops-com/labops/actions/runs/46273726010",
+      "requestRevision": "7dfd81e1c41d84ab211e2bf5c0c6def381c4114e",
+      "createdAt": "2026-11-29T14:36:03.052Z",
+      "completedAt": "2026-11-29T14:41:28.603Z"
+    },
+    {
+      "id": "d8e1f219-741b-4650-8f7b-307c971455c4",
+      "kind": "state",
+      "target": "Running",
+      "result": "succeeded",
+      "workflowRun": "https://github.com/bingops-com/labops/actions/runs/46274257549",
+      "requestRevision": "1ed3e85c86f7b7a57171f12239407bce14f50b7c",
+      "createdAt": "2026-11-29T14:41:56.506Z",
+      "completedAt": "2026-11-29T14:46:16.859Z"
+    },
+    {
+      "id": "aa2f1e2c-35e1-462d-957d-81634b8605b8",
+      "kind": "state",
+      "target": "Suspended",
+      "result": "succeeded",
+      "workflowRun": "https://github.com/bingops-com/labops/actions/runs/46274701619",
+      "requestRevision": "cad1e028c5e5b40a1ef063b72c7f194060c4a50b",
+      "createdAt": "2026-11-29T14:46:46.285Z",
+      "completedAt": "2026-11-29T14:51:48.498Z"
+    }
+  ]
+}

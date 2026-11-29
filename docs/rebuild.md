@@ -283,6 +283,11 @@ No legacy shared world is seeded. The [Cloudflare stack runbook](../terraform/cl
 retains canonical local-state ownership for the wildcard CNAME; GaaS alone owns
 the root A record and its ephemeral release. Keys, the App private key and the correct
 Bitwarden master-password version cannot be reconstructed from Git alone.
+Native Lobby Dev loads its private activation override last from `.runtime/app.env`.
+Restore that file only with its corresponding reviewed environment, or leave the
+default-false flags until App/capabilities/world recovery are revalidated. The
+[dated private-cycle receipt](../apps/workloads/gaas/production/lobby-acceptance-20261129.json)
+records live evidence and the remaining App-key vault/isolation/quota/reassembly gaps.
 
 Portal publication now pins a full source SHA in `docker/portal/source.txt`.
 `portal-release.yml` uses its own repository token, smoke-tests the image and

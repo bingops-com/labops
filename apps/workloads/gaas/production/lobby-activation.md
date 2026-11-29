@@ -1,8 +1,9 @@
 # Lobby instance activation and recovery
 
 The images/CRD and typed workflow are promoted. The broker and workflow profile
-are enabled for the owner’s bounded private acceptance; application controls
-remain gated until that acceptance succeeds.
+are enabled, and native application controls are active on the owner-private
+Dev route after the backend create/stop/restart cycle succeeded. Full multi-user
+production remains gated by the outstanding isolation/quota/recovery checks.
 The [dated receipt](lobby-promotion-20261129.json) records exact validation and
 remaining gates. Publishing the workflow alone does
 not activate hosting. The retired `pz-bingops` world must never be recreated.
@@ -197,8 +198,8 @@ An operator may invoke the same backend services for this delegated acceptance,
 with the initiating operator context recorded separately in audit. This does not
 claim an Authentik browser login or a real Steam client test. Preserve its UUID,
 world and backups after the test and finish Suspended; do not recreate the retired
-world or purge a retained world to make the test pass. Native user controls stay
-disabled during the initial backend acceptance. External ACL behavior is proved
+world or purge a retained world to make the test pass. Native user controls stayed
+disabled during the initial backend acceptance, then were activated on private Dev. External ACL behavior is proved
 by the bounded real route probe; no tailnet-policy expansion is authorized.
 
 
@@ -218,3 +219,54 @@ A2S-only direct-port check was invalid. The new published operator passed 82
 GaaS tests including real loopback protocol checks. Runtime catalogue and CRD
 schema are unchanged. The [upstream RakNet implementation](https://github.com/facebookarchive/RakNet/blob/master/Source/RakPeer.cpp#L4496-L4530)
 documents the offline reply; no game session is opened by this check.
+
+
+## Live private cycle and reconstruction status
+
+The dedicated App dispatched typed intents, Argo applied them automatically,
+and GaaS confirmed game/world/release and public Steam/RakNet routes. The first
+protected stop saved and restored-verified the world. A separate read-only Restic
+Job read the marker from that exact remote snapshot without a work-volume mount.
+After cloud release, a new runtime pod reached Ready with the same world marker,
+GameRoom identity, retained volume and hostname. The owner validation instance
+is retained; no historical world is recreated. Lobby's
+`validation/live-instance-cycle-20261129.json` records the final native-worker
+completion, exact workflow receipts, independent cloud checks and limits.
+
+Native Dev activation is the two non-secret flags in private `.runtime/app.env`,
+loaded after verified App inputs by the declared service. Other private inputs
+are preserved. A new rebuild defaults to disabled; restore the retained inputs
+and revalidate before explicit activation. Status polling in the acceptance CLI
+becomes read-only after native activation. The temporary setup companion is off.
+
+Reproducibility answers:
+
+- Rebuild from Git is documented with input recovery and dependency order in
+  this runbook and `docs/rebuild.md`; no chat history is required.
+- Inputs outside Git are PostgreSQL, world/gateway state, world keys and App/SSO
+  keys. Their owning recovery procedures are linked above. The independent
+  App-key vault copy is still unconfirmed and remains a precise production gap;
+  the local protected key is retained on the backed-up home volume.
+- Replayed UUID/request-bound intents and gateway operations are idempotent after
+  partial failure or already-absent cloud resources. Unknown dispatches stay
+  locked; operators preserve their receipts and retained volumes.
+- Ownership remains application accounts/outbox, Git/Argo intent, GaaS world and
+  workload, and Terraform gateway/DNS. Dependency order is explicit above.
+- Verification uses bounded receipts, capabilities, exact reader permissions,
+  game protocol responses and independent cloud counts without secret output.
+
+A real Steam client and two-instance coexistence still need validation. Work
+volumes remain retained. Full external recovery-manifest publication, PVC/new-node
+reassembly, enforced storage retention/quotas and tenant isolation are open items;
+private Dev activation does not mark those complete.
+
+
+The final native-worker stop exposed a short early-completion window while the
+gateway still reported its preceding Ready state. Its historical receipt remains
+unchanged. Lobby now requires Released or positive fresh healthy-peer proof,
+including its active reservation and Running intent; missing/starting/degraded
+peers do not count. The 44-test backend suite reproduces that window and the
+shared-consumer case. A third complete live cycle after this app-only correction
+was not run; the actual final cloud absence was independently verified and the
+corrected native application reports the protected instance sleeping. No command
+history was rewritten. See the [live receipt](lobby-acceptance-20261129.json).
