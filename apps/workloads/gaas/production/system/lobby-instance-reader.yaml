@@ -23,6 +23,7 @@ rules:
   resources:
   - secrets
   resourceNames:
+  - lobby-connection-4181e901f97945d0b5e7b609f49b9782
   - lobby-connection-655e8c6dba934c57b4aa22400859743f
   verbs:
   - get

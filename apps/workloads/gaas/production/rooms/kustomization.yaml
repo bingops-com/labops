@@ -2,3 +2,4 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
 - i-655e8c6dba934c57b4aa22400859743f.yaml
+- i-4181e901f97945d0b5e7b609f49b9782.yaml
