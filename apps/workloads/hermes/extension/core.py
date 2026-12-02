@@ -66,6 +66,12 @@ def load_config(path):
     if not isinstance(config.get("channels"), dict) or not 1 <= len(config["channels"]) <= 20:
         raise ValueError("configure between 1 and 20 channels")
     categories = category_names(config)
+    production = config.get("production", {})
+    if production.get("enabled", False):
+        if set(production.get("channels", {})) != {"critical", "infrastructure", "applications"}:
+            raise ValueError("configure all three production notification routes")
+        if any(not re.fullmatch(r"[0-9]{15,22}", str(ident)) for ident in [production.get("category_id", ""), *production["channels"].values()]):
+            raise ValueError("invalid production category/channel IDs")
     for key, channel in config["channels"].items():
         if not KEY.fullmatch(key) or not isinstance(channel.get("instructions"), str):
             raise ValueError("invalid channel key or missing instructions")

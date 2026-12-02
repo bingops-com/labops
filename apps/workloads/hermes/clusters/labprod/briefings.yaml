@@ -10,6 +10,13 @@ discord:
   category: 〔📰〕 daily briefing
   categories:
     labops: 〔🛟〕 labops
+production:
+  enabled: true
+  category_id: '1340144815068938240'
+  channels:
+    critical: '1340149419852697722'
+    infrastructure: '1340152721533308988'
+    applications: '1340152752000729109'
 channels:
   weather:
     heading: Antibes, aujourd’hui

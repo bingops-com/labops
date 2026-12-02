@@ -25,6 +25,7 @@ config:
     discord:
       - daily_briefing
       - memory
+      - production_agent
   discord:
     require_mention: true
     auto_thread: true
@@ -57,6 +58,11 @@ auth:
 extraEnvFrom:
   - secretRef:
       name: hermes-discord
+  - secretRef:
+      name: hermes-alerts
+  - secretRef:
+      name: hermes-github
+      optional: true
 extraEnv:
   - name: TZ
     value: Europe/Paris
@@ -95,6 +101,17 @@ networkPolicy:
   enabled: true
   allowDns: true
   blockPrivateEgress: true
+  extraIngress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: alertmanager
+      ports:
+        - protocol: TCP
+          port: 8788
   extraEgress:
     - to:
         - ipBlock:

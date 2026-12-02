@@ -110,3 +110,6 @@ def register(ctx):
         # Keep adapter read-only; use the documented native platform-handler API.
         attach(bot, config, store)
     ctx.register_platform_handler("discord", wire)
+    if config.get("production", {}).get("enabled", False):
+        from .production_ui import register as register_production
+        register_production(ctx, config, store)

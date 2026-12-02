@@ -6,6 +6,10 @@ service déclare un réplica et active la sauvegarde quotidienne.** Le premier
 démarrage attend l'approbation OAuth du propriétaire ; les tests locaux ne
 prouvent pas la connexion du compte ni l'acceptation d'une sauvegarde réelle.
 
+Les notifications de `production` et leur bouton de diagnostic/correctif utilisent
+le même bot. Leur transport interne, leurs limites et l'accès GitHub optionnel
+sont décrits dans [PRODUCTION.md](PRODUCTION.md).
+
 Le modèle initial `gpt-6-sol` suit le défaut Codex de Hermes `v0.23.5`.
 Vérifier sa disponibilité avec le compte après l'approbation, puis conserver
 tout changement de modèle dans les valeurs Git.

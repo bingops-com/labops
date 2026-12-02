@@ -5,6 +5,7 @@ resources:
   - ../base
   - namespaces.yaml
   - bitwarden-secrets.yaml
+  - hermes-secret.yaml
   - elasticsearch.yaml
   - elasticsearch-bootstrap.yaml
   - grafana-allowlist.yaml

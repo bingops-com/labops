@@ -29,8 +29,8 @@ def main():
         manager._load_plugin(manifest)
         loaded = manager._plugins[manifest.name]
         assert loaded.enabled and not loaded.error, loaded.error
-        assert len(manager._platform_handler_factories["discord"]) == 1
-        assert len(manager._plugin_tool_names) == 4
+        assert len(manager._platform_handler_factories["discord"]) == 2
+        assert len(manager._plugin_tool_names) == 7
         assert "labops.daily-briefing" in manager._system_prompt_sections
         from cron import jobs
         core = sys.modules[loaded.module.__name__ + ".core"]

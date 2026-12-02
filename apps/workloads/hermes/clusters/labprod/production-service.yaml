@@ -1,0 +1,16 @@
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: hermes-alerts
+  namespace: hermes
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: hermes-agent
+    app.kubernetes.io/instance: hermes-agent
+  ports:
+    - name: alerts
+      port: 8788
+      targetPort: 8788
+      protocol: TCP
