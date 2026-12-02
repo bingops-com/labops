@@ -180,7 +180,7 @@ class ProductionRuntime:
                       "Si la cause n'est pas réparable par ces actions, explique précisément le blocage. Aucune étape PR n'est demandée.")
             job = await asyncio.to_thread(jobs.create_job, prompt=prompt, schedule=(datetime.now(timezone.utc)+timedelta(seconds=5)).isoformat(),
                                           name=name, repeat=1, deliver="discord:"+str(thread.id), enabled_toolsets=["production_agent"],
-                                          timezone="Europe/Paris", catch_up=True)
+                                          timezone="Europe/Paris", catch_up=True, wrap_response=False)
         self.incidents.attach_agent(incident["id"], incident["cycle"], thread.id, job["id"])
         self.store.put("repair-job:"+grant_id, job["id"])
         scope = dict(incident_id=incident["id"], cycle=incident["cycle"], grant_id=grant_id)

@@ -104,6 +104,8 @@ base temporaire ; il vérifie un unique Job ponctuel, sa destination et son scop
 
 Les logs d'échec contiennent uniquement la classe d'exception, les noms de
 fonctions et les lignes, sans message d'exception, données locales ou credential.
+Le compte rendu ponctuel utilise `wrap_response=False` : aucun bandeau Cronjob,
+identifiant de tâche ou conseil de gestion de rappel n'est ajouté au texte.
 Après déploiement d'un correctif de lancement, recliquer sur la carte active ;
 un ancien grant expiré n'est jamais prolongé ou réutilisé. Un fil créé avant
 l'échec est retrouvé par le bot et ne doit pas être supprimé.
@@ -197,3 +199,24 @@ décrits dans SETUP.md ; aucun secret d'exécution supplémentaire n'est requis.
 Les intentions sont persistées avant mutation et les noms/UID permettent la
 reprise après accusé perdu. Les rôles, la politique et l'ordre de restauration
 restent déclaratifs ; l'essai ci-dessus ne laisse aucune configuration hors Git.
+
+### Vérification du lancement réel et de la météo
+
+Après le correctif `49c9f618f13c8c9e06d065964bf03a519bd29975`, la demande du second
+clic réel (`1577770256926113883`) a été reprise à 20:44 Paris dans son créneau
+initial, sans fabriquer de clic, créer de grant, prolonger l'autorisation ou
+ouvrir de seconde connexion gateway. Le fil existant `1577770153876127815` a été
+retrouvé par son parent, son nom exact et son propriétaire bot ; le vrai lancement
+`2741c9f97495` s'est achevé avec livraison vérifiée du rapport par Discord à 20:46.
+Le scheduler et le parcours de lancement fonctionnent désormais réellement.
+
+La reprise unique `hermes-repair-2f90c37d4de8d4fc04606360` de
+`gaming/gaas-state-backup` a échoué (`BackoffLimitExceeded`). L'exécuteur a enregistré
+`failed`, conservé les anciens Jobs et laissé l'alerte source active. Aucun succès
+ni cause racine n'est déduit de l'état Healthy d'Argo. Le diagnostic plus profond
+des sauvegardes dépasse les outils transitoires exposés et reste à réaliser.
+
+L'actualisation native de weather `8d18134f2ac4` a réussi à 20:45 Paris. La carte
+compacte affiche des valeurs Open-Meteo fraîches dans le message existant
+`1577710788783644694`, salon `1577708374483796130`, édition 11. Les 37 applications
+Argo sont restées Synced/Healthy après ces actions.
