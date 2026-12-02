@@ -150,9 +150,9 @@ class RepairTests(unittest.TestCase):
         cron["spec"]["suspend"]=False;self.config["production"]["remediation"]["backup_cronjobs"]["example"]=[]
         self.assertEqual(self.repair.candidates(params),{})
 
-    def test_bound_short_lived_execution_identity_is_cached_without_fallback(self):
+    def test_short_lived_execution_identity_uses_pod_bound_issuer_and_is_cached(self):
         directory=Path(self.temp.name)/"identity";directory.mkdir()
-        claims=base64.urlsafe_b64encode(json.dumps(dict(aud=["TEST_ONLY_AUDIENCE"])).encode()).decode().rstrip("=")
+        claims=base64.urlsafe_b64encode(json.dumps(dict(aud=["TEST_ONLY_AUDIENCE"], sub="system:serviceaccount:hermes:hermes-agent", **{"kubernetes.io":dict(namespace="hermes",pod=dict(name="test-pod",uid="test-pod-uid"))})).encode()).decode().rstrip("=")
         (directory/"token").write_text("TEST_ONLY."+claims+".NOT_A_REAL_SIGNATURE")
         client=KubeClient("https://example.invalid",str(directory))
         expiry=(datetime.now(timezone.utc)+timedelta(seconds=900)).isoformat()
@@ -161,9 +161,18 @@ class RepairTests(unittest.TestCase):
             client.request("GET","/test");client.request("GET","/test")
         issue=client._request.call_args_list[0]
         self.assertTrue(issue.args[1].endswith("/serviceaccounts/hermes-remediator/token"))
-        self.assertEqual(issue.args[2]["spec"]["boundObjectRef"]["uid"],"test-pod-uid")
+        self.assertNotIn("boundObjectRef",issue.args[2]["spec"])
         self.assertEqual(issue.args[2]["spec"]["expirationSeconds"],900)
         self.assertEqual(client._request.call_count,3)
+
+    def test_execution_identity_rejects_a_different_issuer_pod(self):
+        directory=Path(self.temp.name)/"wrong-identity";directory.mkdir()
+        claims=base64.urlsafe_b64encode(json.dumps(dict(aud=["TEST_ONLY"],sub="system:serviceaccount:hermes:hermes-agent", **{"kubernetes.io":dict(namespace="hermes",pod=dict(name="old-pod",uid="old-uid"))})).encode()).decode().rstrip("=")
+        (directory/"token").write_text("TEST_ONLY."+claims+".NOT_A_REAL_SIGNATURE")
+        client=KubeClient("https://example.invalid",str(directory));client._request=Mock()
+        with patch.dict(os.environ,dict(POD_UID="current-uid",POD_NAME="current-pod",POD_NAMESPACE="hermes")):
+            with self.assertRaises(PermissionError):client.request("GET","/test")
+        client._request.assert_not_called()
 
     def test_owner_grant_freezes_alert_members_and_limits_actions(self):
         payload=alert();payload["alerts"]=[]

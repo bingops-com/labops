@@ -32,7 +32,7 @@ LabOps master → Argo CD hermes-labprod → Kustomize --enable-helm
   ├─ ConfigMaps avec empreinte → code et configuration → redémarrage déclaratif
   ├─ PVC hermes-agent /opt/data → configuration, mémoire, sessions, skills, SQLite
   ├─ observateur Kubernetes → lecture seule, sans accès aux Secrets
-  ├─ correcteur après clic → token lié au Pod, rôles bornés par namespace et audit
+  ├─ correcteur après clic → token temporaire en mémoire, rôles bornés par namespace et audit
   └─ sauvegarde quotidienne → snapshot SQLite → rclone crypt → R2
 ```
 

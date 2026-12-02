@@ -95,10 +95,13 @@ périmètre est expliquée précisément dans le diagnostic.
 ## Identité et droits effectifs
 
 Les observations utilisent le compte Hermes existant. Un rôle distinct lui
-permet de demander un TokenRequest **uniquement pour `hermes-remediator`**, lié au
-Pod courant et valable quinze minutes. Ce token est conservé en mémoire et relu
-si nécessaire ; aucune valeur n'est écrite sur le PVC ou dans les logs.
-Les champs d'identité du Pod proviennent de la Downward API.
+permet de demander un TokenRequest **uniquement pour `hermes-remediator`**, valable
+quinze minutes. L'identité émettrice est liée au Pod Hermes ; ses claims sont
+comparés à la Downward API avant émission. Le token d'exécution distinct n'est
+pas lié au Pod : Kubernetes interdit de lier le token d'un autre ServiceAccount
+à ce Pod. Il est conservé uniquement en mémoire et renouvelé si nécessaire ;
+aucune valeur n'est écrite sur le PVC ou dans les logs. Sa révocation anticipée
+passe par le retrait des RoleBindings ou du ServiceAccount d'exécution.
 
 Les Roles de `hermes-remediator` sont nommément liés aux namespaces de la politique :
 lecture des ressources nécessaires, création de pods/eviction ; dans les trois

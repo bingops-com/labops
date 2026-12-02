@@ -38,7 +38,7 @@ if "--permissions" in sys.argv:
     body = dict(apiVersion="batch/v1", kind="Job", metadata=dict(name=name, namespace="gaming"), spec=copy.deepcopy(cron["spec"]["jobTemplate"]["spec"]))
     client.request("POST", "/apis/batch/v1/namespaces/gaming/jobs?dryRun=All", body)
     assert client.request("GET", "/apis/batch/v1/namespaces/gaming/jobs/"+name) is None
-    print(json.dumps(dict(bound_identity_permissions_verified=True, backup_job_server_dry_run=True, backup_job_not_created=True)))
+    print(json.dumps(dict(scoped_identity_permissions_verified=True, backup_job_server_dry_run=True, backup_job_not_created=True)))
     raise SystemExit(0)
 
 pods = client.request("GET", "/api/v1/namespaces/gatus/pods")["items"]
@@ -67,4 +67,4 @@ with tempfile.TemporaryDirectory(prefix="hermes-repair-acceptance-") as temporar
     assert result["state"] == "succeeded", "isolated fixture replacement was not verified"
     assert not result["verified_incident_resolved"], "the executor must not fabricate a source resolution"
     print(json.dumps(dict(fixture_repair_succeeded=True, replacement_ready=result["result"]["ready"],
-                          used_bound_identity=True, source_resolution_not_fabricated=True, no_discord_publication=True)))
+                          used_short_lived_scoped_identity=True, source_resolution_not_fabricated=True, no_discord_publication=True)))

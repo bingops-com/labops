@@ -52,13 +52,17 @@ class KubeClient:
         if time.time() >= self.expires-60:
             uid, pod, namespace = (os.environ.get(name) for name in ("POD_UID", "POD_NAME", "POD_NAMESPACE"))
             if not uid or not pod or namespace != "hermes":
-                raise PermissionError("bound execution identity unavailable")
+                raise PermissionError("Pod-bound issuer identity unavailable")
             observer = (self.observer_dir/"token").read_text().strip()
             claims = json.loads(base64.urlsafe_b64decode(observer.split(".")[1]+"==="))
+            identity = claims.get("kubernetes.io", {})
+            if identity.get("namespace") != namespace or identity.get("pod", {}).get("uid") != uid or identity.get("pod", {}).get("name") != pod or claims.get("sub") != "system:serviceaccount:hermes:hermes-agent":
+                raise PermissionError("issuer identity differs from the current Hermes Pod")
+            # Kubernetes forbids binding another ServiceAccount's token to this Pod.
+            # Keep the separate executor token short-lived and only in memory.
             result = self._request("POST", "/api/v1/namespaces/hermes/serviceaccounts/hermes-remediator/token",
                                    dict(apiVersion="authentication.k8s.io/v1", kind="TokenRequest", spec=dict(
-                                       audiences=claims["aud"], expirationSeconds=900,
-                                       boundObjectRef=dict(apiVersion="v1", kind="Pod", name=pod, uid=uid))), observer)
+                                       audiences=claims["aud"], expirationSeconds=900)), observer)
             self.token = result["status"]["token"]
             self.expires = datetime.fromisoformat(result["status"]["expirationTimestamp"].replace("Z", "+00:00")).timestamp()
         return self._request(method, path, body, self.token)
