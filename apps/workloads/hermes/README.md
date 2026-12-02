@@ -127,6 +127,14 @@ existante doit adopter immédiatement le nouveau contexte. Les outils de chat
 sont limités aux briefings et à la mémoire ; aucun shell/kubectl n'est donné au
 modèle pour les opérations ordinaires.
 
+La vérification de mise en service a identifié `kube-flannel` seul comme CNI,
+sans conteneur de contrôle des NetworkPolicies dans son DaemonSet. La policy
+Hermes reste déclarée dans Git, mais son application réseau n'est pas garantie
+sur ce cluster : [Flannel nécessite un contrôleur de policy complémentaire](https://github.com/flannel-io/flannel/blob/master/Documentation/netpol.md).
+Le RBAC a été vérifié séparément : lecture des Pods et Applications autorisée,
+lecture des Secrets et création de Deployments refusées au compte Hermes.
+Une évolution du réseau du cluster doit suivre son propre cycle de changement.
+
 Commandes sans mention, dans un salon géré : `!briefing refresh`, `!briefing
 status`, `!briefing history`, `!briefing saved`. Les deux dernières livrent un
 index en DM ; les boutons donnent accès aux fiches complètes. Pour la CKA,
