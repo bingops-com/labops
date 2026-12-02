@@ -92,6 +92,22 @@ Les modifications durables de configuration continuent d'appartenir à GitOps ;
 cette version ne modifie pas Git ni les spécifications en place. Une cause hors
 périmètre est expliquée précisément dans le diagnostic.
 
+## Échec du lancement ponctuel
+
+Une autorisation enregistrée sans `job_id` ni réparation peut correspondre à un
+lancement refusé. Les deux clics du 2 décembre à 20:35 Paris ont créé le fil mais
+le moteur natif a rejeté `grace_minutes=10`, option réservée aux schedules cron,
+sur un schedule `once`. Aucune opération Kubernetes n'a été exécutée par ces clics.
+Le lancement ponctuel ne passe désormais plus cette option. Le contrat CI
+exerce le callback propriétaire complet avec le vrai scheduler Hermes dans une
+base temporaire ; il vérifie un unique Job ponctuel, sa destination et son scope.
+
+Les logs d'échec contiennent uniquement la classe d'exception, les noms de
+fonctions et les lignes, sans message d'exception, données locales ou credential.
+Après déploiement d'un correctif de lancement, recliquer sur la carte active ;
+un ancien grant expiré n'est jamais prolongé ou réutilisé. Un fil créé avant
+l'échec est retrouvé par le bot et ne doit pas être supprimé.
+
 ## Identité et droits effectifs
 
 Les observations utilisent le compte Hermes existant. Un rôle distinct lui

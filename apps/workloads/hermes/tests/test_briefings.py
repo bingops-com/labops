@@ -171,6 +171,16 @@ class CollectorTests(unittest.TestCase):
             collectors.feed(dict(name="bad", url="https://example.com/rss"))
 
     @patch.object(collectors, "fetch")
+    def test_weather_current_and_hourly_snapshot_cross_midnight_without_guessing(self, fetch):
+        fetch.return_value=dict(current=dict(time="2026-12-02T22:15",temperature_2m=10.6,is_day=0),hourly=dict(time=["2026-12-02T22:00","2026-12-02T23:00","2026-12-03T00:00","2026-12-03T01:00","2026-12-03T02:00","2026-12-03T03:00"],temperature_2m=[11,10,9,8,7,6],weather_code=[0]*6,is_day=[0]*6),daily=dict(time=["2026-12-02","2026-12-03"],temperature_2m_max=[15,14]))
+        result=collectors.weather(dict(latitude=43.5804,longitude=7.1251))
+        today,tomorrow=[json.loads(row["excerpt"]) for row in result]
+        self.assertEqual([x["temperature_2m"] for x in today["hourly"]],[10,9,8,7])
+        self.assertNotIn("current",tomorrow);self.assertEqual(today["current"]["temperature_2m"],10.6)
+        self.assertLessEqual(len(result[0]["url"]),512)
+        self.assertIn("collected_at",today)
+
+    @patch.object(collectors, "fetch")
     def test_failed_source_is_explicit_not_a_fake_healthy_result(self, fetch):
         fetch.side_effect = TimeoutError("sensitive upstream message")
         rows, errors = collectors.collect(dict(feeds=[dict(name="feed", url="https://example.com/feed")]))
@@ -238,9 +248,30 @@ class DiscordTests(unittest.IsolatedAsyncioTestCase):
         source = self.store.sources("weather", [dict(url="https://example.com/weather", excerpt=json.dumps(dict(time="2026-12-02", temperature_2m_min=6.8, temperature_2m_max=14.6, precipitation_probability_max=0, wind_speed_10m_max=11, weather_code=0)))])[0]
         ident = self.store.enqueue("weather", "A misleading model claim", [dict(source_id=source["source_id"], title="Forecast", summary="999 degrees", why="Take a jacket")])
         card = embed_for(self.store.briefing(ident), dict(title="Weather", layout="weather"), store=self.store)
-        self.assertIn("14,6", card.fields[0].value)
+        self.assertIn("15°", card.description)
+        self.assertNotIn("Antibes · 15°", card.title) # Daily maximum is never a current temperature.
         self.assertNotIn("999", str(card.to_dict()))
         self.assertTrue(all(len(f.value) <= 1024 for f in card.fields))
+
+    async def test_weather_compact_card_sorts_days_and_keeps_snapshot_time(self):
+        days=[]
+        for date, code in [("2026-12-03",61),("2026-12-02",0),("2026-12-04",3),("2026-12-05",95)]:
+            facts=dict(time=date,weather_code=code,temperature_2m_min=7.1,temperature_2m_max=14.6,precipitation_probability_max=20,wind_speed_10m_max=19,collected_at="2026-12-02T20:00:00+00:00")
+            if date=="2026-12-02":
+                facts.update(current=dict(temperature_2m=10.6,apparent_temperature=9.7,weather_code=0,is_day=0,wind_speed_10m=8),hourly=[dict(time="2026-12-02T22:00",temperature_2m=9.2,weather_code=3,is_day=0)])
+            days.append(dict(url="https://example.com/weather/"+date,excerpt=json.dumps(facts)))
+        sources=self.store.sources("weather",days)
+        items=[dict(source_id=x["source_id"],title="Long model title",summary="Do not print this weather essay",why="Unwanted paragraph") for x in sources]
+        ident=self.store.enqueue("weather","Unwanted summary",items)
+        card=embed_for(self.store.briefing(ident),dict(title="Weather",layout="weather"),store=self.store)
+        self.assertEqual(card.title,"Antibes · 11°")
+        self.assertIn("🌙",card.description);self.assertIn("Ressenti 10°",card.description)
+        self.assertEqual(len(card.fields),2);self.assertEqual(card.fields[0].name,"Prochaines heures")
+        self.assertIn("🌧️",card.fields[1].value);self.assertIn("⛈️",card.fields[1].value)
+        self.assertIn("02/12 21:00 Paris",card.footer.text)
+        self.assertTrue(self.runtime.owned(Mock(author=self.bot.user,embeds=[card]),"weather"))
+        self.assertNotIn("Unwanted",str(card.to_dict()));self.assertNotIn("essay",str(card.to_dict()))
+        self.assertLess(len(card),450)
 
     async def test_presentation_refresh_retains_message_and_dismissal(self):
         self.store.put("channels", dict(weather=777))

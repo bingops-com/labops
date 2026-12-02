@@ -139,7 +139,7 @@ class ProductionUiTests(unittest.IsolatedAsyncioTestCase):
         await self.runtime.on_interaction(interaction)
         self.runtime.start_agent.assert_not_awaited()
 
-    async def test_agent_is_a_single_native_owner_requested_readonly_job(self):
+    async def test_agent_is_a_single_native_owner_requested_repair_job(self):
         incident = self.runtime.incidents.get(self.ident)
         self.runtime.incidents.delivered(incident, 777, 888)
         thread = Mock(id=333, archived=False, send=AsyncMock())
@@ -156,6 +156,7 @@ class ProductionUiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(kwargs["enabled_toolsets"], ["production_agent"])
         self.assertEqual(kwargs["deliver"], "discord:333")
         self.assertEqual(kwargs["repeat"], 1)
+        self.assertNotIn("grace_minutes",kwargs)
         self.assertEqual(self.store.get("incident-thread:333"), dict(incident_id=self.ident, cycle=1, grant_id="test-click"))
 
     async def test_bot_reuses_only_its_own_incident_message(self):

@@ -3,7 +3,9 @@
 Run with HERMES_SOURCE_DIR pointing to the pinned v0.23.5 source checkout.
 Only temporary local state is created; no provider, bot or cluster connection.
 """
+import asyncio
 import os
+from unittest.mock import AsyncMock, Mock
 import shutil
 import sys
 import tempfile
@@ -43,8 +45,33 @@ def main():
         assert slots == {job["id"]: job["next_run_at"] for job in jobs.list_jobs(include_disabled=True)}
         assert all(job["timezone"] == "Europe/Paris" for job in first)
         assert all(job["deliver"] == "local" for job in first)
+        # Exercise the actual owner callback with real native job validation.
+        # Only Discord transport is mocked, and all state lives in this temporary home.
+        from types import SimpleNamespace
+        production = sys.modules[loaded.module.__name__ + ".production_ui"]
+        async def owner_callback():
+            store = core.Store(home/"acceptance.sqlite3")
+            thread = Mock(id=333, archived=False, send=AsyncMock())
+            channel = Mock(threads=[], create_thread=AsyncMock(return_value=thread))
+            bot = Mock(user=Mock(id=42), get_channel=Mock(side_effect=lambda ident: {777:channel,333:thread}.get(ident)))
+            runtime = production.ProductionRuntime(bot, config, store)
+            runtime.recover = AsyncMock(return_value=None)
+            ident = runtime.incidents.accept("infrastructure", dict(status="firing",groupLabels=dict(alertname="OfflineNativeContract",namespace="gatus"),alerts=[dict(status="firing",labels={})]))
+            runtime.incidents.delivered(runtime.incidents.get(ident),777,888)
+            click = SimpleNamespace(id="offline-contract-click",data=dict(custom_id=f"lpi:repair:{ident}:1"),user=SimpleNamespace(id=int(config["discord"]["owner_id"])),guild_id=int(config["discord"]["guild_id"]),response=SimpleNamespace(defer=AsyncMock()),followup=SimpleNamespace(send=AsyncMock()))
+            await runtime.on_interaction(click)
+            incident = runtime.incidents.get(ident)
+            assert incident["job_id"], "real native scheduler rejected the owner callback"
+            created = next(job for job in jobs.list_jobs(True) if job["id"]==incident["job_id"])
+            assert created["schedule"]["kind"]=="once" and created["repeat"]["times"]==1
+            assert created["deliver"]=="discord:333" and created["enabled_toolsets"]==["production_agent"]
+            assert "grace_minutes" not in created
+            assert store.get("incident-thread:333")["grant_id"]=="offline-contract-click"
+            await runtime.on_interaction(click)
+            assert len(jobs.list_jobs(True))==9, "repeat callback created a second repair job"
+        asyncio.run(owner_callback())
         manager.unload()
-        print("PASS: native plugin registration and 8 idempotent Europe/Paris cron jobs.")
+        print("PASS: native plugin registration and 8 idempotent Europe/Paris cron jobs and owner callback through native one-shot scheduling.")
 
 
 if __name__ == "__main__":

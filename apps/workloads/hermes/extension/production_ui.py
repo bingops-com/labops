@@ -180,7 +180,7 @@ class ProductionRuntime:
                       "Si la cause n'est pas réparable par ces actions, explique précisément le blocage. Aucune étape PR n'est demandée.")
             job = await asyncio.to_thread(jobs.create_job, prompt=prompt, schedule=(datetime.now(timezone.utc)+timedelta(seconds=5)).isoformat(),
                                           name=name, repeat=1, deliver="discord:"+str(thread.id), enabled_toolsets=["production_agent"],
-                                          timezone="Europe/Paris", catch_up=True, grace_minutes=10)
+                                          timezone="Europe/Paris", catch_up=True)
         self.incidents.attach_agent(incident["id"], incident["cycle"], thread.id, job["id"])
         self.store.put("repair-job:"+grant_id, job["id"])
         scope = dict(incident_id=incident["id"], cycle=incident["cycle"], grant_id=grant_id)
@@ -223,7 +223,13 @@ class ProductionRuntime:
                 ident = await self.start_agent(incident, grant)
                 await interaction.followup.send(f"Correction lancée dans <#{ident}>. L’agent y publiera l’action exécutée et son résultat vérifié.", ephemeral=True, allowed_mentions=NONE)
         except Exception as error:
-            log.warning("Production interaction failed: %s", type(error).__name__)
+            frames = []
+            trace = error.__traceback__
+            while trace:
+                frames.append(f"{trace.tb_frame.f_code.co_name}:{trace.tb_lineno}")
+                trace = trace.tb_next
+            # Function names and line numbers only: never exception messages or locals.
+            log.warning("Production interaction failed: %s at %s", type(error).__name__, " > ".join(frames))
             await interaction.followup.send("Correction indisponible. L’incident est conservé ; vérifie l’état du bot avant de réessayer.", ephemeral=True, allowed_mentions=NONE)
 
 
