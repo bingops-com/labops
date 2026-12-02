@@ -20,7 +20,7 @@ class GitHub:
     def __init__(self,config):self.config=config;self.token=None;self.expires=0
 
     def _request(self,method,path,body=None,token=None):
-        headers={'User-Agent':'Hubertnetes-LabOps/1.0','Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'}
+        headers={'Content-Type':'application/json','User-Agent':'Hubertnetes-LabOps/1.0','Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'}
         if token:headers['Authorization']='Bearer '+token
         request=urllib.request.Request('https://api.github.com'+path,headers=headers,
                                        data=json.dumps(body).encode() if body is not None else None,method=method)

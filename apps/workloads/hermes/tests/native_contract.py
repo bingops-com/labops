@@ -5,7 +5,7 @@ Only temporary local state is created; no provider, bot or cluster connection.
 """
 import asyncio
 import os
-from unittest.mock import AsyncMock, Mock
+from unittest.mock import AsyncMock, Mock, patch
 import shutil
 import sys
 import tempfile
@@ -70,7 +70,31 @@ def main():
             assert store.get("incident-thread:333")["grant_id"]=="offline-contract-click"
             await runtime.on_interaction(click)
             assert len(jobs.list_jobs(True))==9, "repeat callback created a second repair job"
+        async def software_owner_callback():
+            import json,time
+            software=sys.modules[loaded.module.__name__+".software_updates"]
+            store=core.Store(home/"software-acceptance.sqlite3")
+            thread=Mock(id=333,send=AsyncMock(return_value=Mock(id=444)))
+            channel=Mock(threads=[],create_thread=AsyncMock(return_value=thread))
+            bot=Mock(user=Mock(id=42),get_channel=Mock(return_value=channel))
+            runtime=software.Runtime(bot,config,store)
+            item=dict(component="cert-manager",before="v1.20.0",after="v1.21.3",application="cert-manager-labprod")
+            ident="0123456789abcdef"
+            source=store.sources("software-updates",[dict(url="https://example.com/release")])[0]
+            briefing=store.enqueue("software-updates","Test",[dict(source_id=source["source_id"],title="Release",summary="Test",why="")])
+            store.delivered(briefing,777,888)
+            with store.db() as db:
+                db.execute("INSERT INTO software_updates VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",(ident,str(config['discord']['owner_id']),'a'*40,json.dumps([item]),json.dumps([item]),'choosing',time.time(),time.time()+3600,None,None,None,None,None,None))
+            click=SimpleNamespace(data=dict(custom_id="lsu:start:"+ident),user=SimpleNamespace(id=int(config['discord']['owner_id'])),guild_id=int(config['discord']['guild_id']),response=SimpleNamespace(defer=AsyncMock()),followup=SimpleNamespace(send=AsyncMock()))
+            with patch(software.__name__+".available",return_value=True):await runtime.on_interaction(click)
+            request=runtime.updates.get(ident)
+            assert request['job_id'], 'real scheduler rejected update launch'
+            created=next(j for j in jobs.list_jobs(True) if j['id']==request['job_id'])
+            assert created['schedule']['kind']=='once' and created['enabled_toolsets']==['software_updates']
+            assert created['wrap_response'] is False and 'grace_minutes' not in created
+            assert store.get('software-thread:333')==ident
         asyncio.run(owner_callback())
+        asyncio.run(software_owner_callback())
         manager.unload()
         print("PASS: native plugin registration and 8 idempotent Europe/Paris cron jobs and owner callback through native one-shot scheduling.")
 
