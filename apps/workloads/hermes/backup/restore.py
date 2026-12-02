@@ -34,7 +34,14 @@ def restore(archive, target, scratch):
                         raise ValueError("restored SQLite failed integrity check")
         # Failure during copy leaves partial state visible; it is deliberately not
         # auto-cleared on retry. Inspect/recover that target with explicit approval.
-        shutil.copytree(home, target, dirs_exist_ok=True)
+        # A non-root fsGroup member can write into a root-owned PVC directory,
+        # but cannot copy its mode/timestamps. Preserve the mount root metadata.
+        for entry in home.iterdir():
+            destination = target / entry.name
+            if entry.is_dir():
+                shutil.copytree(entry, destination)
+            else:
+                shutil.copy2(entry, destination)
     print("Hermes restore complete; SQLite integrity verified. No credentials printed.")
 
 

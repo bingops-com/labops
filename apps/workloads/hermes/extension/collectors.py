@@ -11,6 +11,7 @@ import ssl
 import time
 import urllib.request
 import xml.etree.ElementTree as ET
+from collections import Counter
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
@@ -119,6 +120,24 @@ def releases(repositories):
     return result
 
 
+def sponsorship_evidence(description):
+    description = re.sub(r"\s+", " ", text(description, 30000))
+    negative = (r"\b(?:no|without)\s+(?:visa\s+|work\s+pass\s+|employer\s+)?sponsorship\b|"
+                r"\b(?:visa|work pass|employment pass|s pass)\s+sponsorship\s+(?:is\s+)?(?:not|unavailable)\b|"
+                r"\b(?:not|cannot|unable|won't)\b[^.!?]{0,60}\b(?:sponsor|sponsorship)\b|"
+                r"\b(?:singaporeans?|citizens?|permanent residents?|prs?)\s+(?:(?:and|or)\s+(?:singaporeans?|citizens?|permanent residents?|prs?)\s+)?only\b|"
+                r"\bonly\s+(?:singaporeans?|citizens?|permanent residents?|prs?)\b|"
+                r"\b(?:must|required to)\b[^.!?]{0,60}\b(?:existing|valid|current)\s+(?:work pass|work visa|right to work)\b|"
+                r"\b(?:must|required to)\b[^.!?]{0,60}\b(?:already|have|hold)\b[^.!?]{0,30}\bright to work\b")
+    if re.search(negative, description, re.I):
+        return None
+    positive = (r"\b(?:visa|work visa|work pass|employment pass|s pass)\s+sponsorship\s+(?:is\s+)?(?:available|provided|offered|supported)\b|"
+                r"\b(?:we|company|employer)\s+(?:will\s+|can\s+|may\s+)?(?:provide|offer|support)\s+(?:visa|work pass|employment pass|s pass)\s+sponsorship\b|"
+                r"\b(?:we|company|employer)\s+(?:will|can)\s+sponsor\s+(?:your|a|an|the)\s+(?:visa|work pass|employment pass|s pass)\b")
+    match = re.search(positive, description, re.I)
+    return description[max(0, match.start()-40):match.end()+100] if match else None
+
+
 def jobs(config):
     result = []
     for query in config.get("queries", ["devops", "site reliability engineer", "platform engineer"]):
@@ -133,12 +152,17 @@ def jobs(config):
             title = text(job.get("title"), 180)
             if not any(term in title.lower() for term in ("devops", "cloud", "platform", "reliability", "sre", "kubernetes")):
                 continue
+            evidence = sponsorship_evidence(job.get("description", ""))
+            if config.get("require_explicit_sponsorship", False) and not evidence:
+                continue
             result.append(dict(title=title, url=metadata["jobDetailsUrl"], published=metadata.get("newPostingDate"),
                                source="MyCareersFuture", tags=["Singapour", query],
                                excerpt=json.dumps(dict(company=job.get("postedCompany", {}).get("name"),
                                                        salary=job.get("salary"), experience=job.get("minimumYearsExperience"),
                                                        description=text(job.get("description"), 900),
-                                                       work_pass="Éligibilité et sponsoring non vérifiés"), ensure_ascii=False)))
+                                                       sponsorship_evidence=evidence,
+                                                       work_pass="Sponsoring mentionné dans l'annonce; pass et éligibilité à confirmer par l'employeur et le MOM" if evidence else "Éligibilité et sponsoring non vérifiés",
+                                                       application_route="MyCareersFuture est une source de veille publique; la candidature sur ce portail exige Singpass et est réservée aux citoyens/PR. Retrouver le poste sur le site carrière employeur, sans inventer d'URL"), ensure_ascii=False)))
     return result
 
 
@@ -151,6 +175,21 @@ def discovery(config):
                  excerpt=json.dumps(dict(description=item.get("description"), stars=item["stargazers_count"],
                                          license=(item.get("license") or {}).get("spdx_id"), updated=item["updated_at"])),
                  tags=(item.get("topics") or ["self-hosted"])[:8], source="GitHub repository search") for item in data.get("items", []) if not item.get("archived")]
+
+
+def compact_observation(result):
+    """Keep complete counters and each source; never truncate JSON after Pods."""
+    pods, apps, events = result["pods"], result["applications"], result["events"]
+    attention = [p for p in pods if p["phase"] not in {"Running", "Succeeded"} or (p["phase"] == "Running" and not p.get("ready", True))]
+    unhealthy = [a for a in apps if a["health"] != "Healthy" or a["sync"] != "Synced"]
+    return dict(format="labops-observation-v2", collected_at=datetime.now(timezone.utc).isoformat(),
+                pods=dict(total=len(pods), phases=dict(Counter(p["phase"] for p in pods)),
+                          attention=attention[:12], attention_omitted=max(0, len(attention)-12),
+                          highest_restarts=sorted((p for p in pods if p["restarts"]), key=lambda p: p["restarts"], reverse=True)[:5],
+                          restart_semantics="Compteurs cumulés, pas une hausse récente démontrée"),
+                applications=dict(total=len(apps), healthy=len(apps)-len(unhealthy), attention=unhealthy[:12],
+                                  attention_omitted=max(0, len(unhealthy)-12)),
+                events=dict(total=len(events), recent=sorted(events, key=lambda e: e.get("last_observed") or "", reverse=True)[:12]))
 
 
 def cluster_status(config):
@@ -166,17 +205,19 @@ def cluster_status(config):
         if label == "pods":
             result[label] = [dict(namespace=p["metadata"]["namespace"], name=p["metadata"]["name"],
                                   phase=p.get("status", {}).get("phase"),
+                                  ready=any(c.get("type") == "Ready" and c.get("status") == "True" for c in p.get("status", {}).get("conditions", [])),
+                                  workload_kind=next((o.get("kind") for o in p["metadata"].get("ownerReferences", []) if o.get("controller")), None),
                                   restarts=sum(c.get("restartCount", 0) for c in p.get("status", {}).get("containerStatuses", []))) for p in data["items"]]
         elif label == "events":
             # Never include event.message or Pod env/spec: those may disclose credentials.
             result[label] = [dict(reason=e.get("reason"), count=e.get("count"), namespace=e["metadata"]["namespace"],
                                   last_observed=e.get("lastTimestamp") or e.get("eventTime") or e["metadata"].get("creationTimestamp"),
-                                  object=e.get("involvedObject", {}).get("name")) for e in data["items"] if e.get("type") == "Warning"][-30:]
+                                  object=e.get("involvedObject", {}).get("name")) for e in data["items"] if e.get("type") == "Warning"]
         else:
             result[label] = [dict(name=a["metadata"]["name"], health=a.get("status", {}).get("health", {}).get("status"),
                                   sync=a.get("status", {}).get("sync", {}).get("status")) for a in data["items"]]
     return [dict(title="LabOps · état observé", url="https://status.lab.bingo/?snapshot=" + str(int(time.time()//3600)),
-                 published=datetime.now(timezone.utc).isoformat(), excerpt=json.dumps(result)[:18000], tags=["labprod"], source="Kubernetes observer (read-only)")]
+                 published=datetime.now(timezone.utc).isoformat(), excerpt=json.dumps(compact_observation(result)), tags=["labprod"], source="Kubernetes observer (read-only)")]
 
 
 def collect(channel):

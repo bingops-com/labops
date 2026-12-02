@@ -4,19 +4,26 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 import time
 from datetime import datetime
+from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
 import discord
 
-from .core import ACTIONS, PREFIX, channel_name, reconcile_jobs
+from .core import ACTIONS, PREFIX, category_names, channel_name, reconcile_jobs
 
 log = logging.getLogger(__name__)
-LABELS = dict(zip(ACTIONS, ("Read more", "Save", "Dismiss", "More like this", "Less like this", "Refresh", "Ask Hermes")))
+LABELS = dict(zip(ACTIONS, ("Détails", "Enregistrer", "Ignorer", "Plus", "Moins", "Actualiser", "Discuter")))
 # Discord rejects text-only Unicode symbols such as ✕ and ↻ as button emoji.
 ICONS = dict(zip(ACTIONS, ("🔎", "🔖", "❌", "👍", "👎", "🔄", "💬")))
 NONE = discord.AllowedMentions.none()
+SIGNATURES = {"weather": "météo", "devops-news": "veille DevOps", "ai-news": "veille IA",
+              "labops-status": "LabOps", "software-updates": "versions", "singapore-jobs": "Singapour",
+              "cka-training": "pratique CKA", "tech-discovery": "découvertes"}
+MONTHS = ("", "janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc.")
+DAYS = ("Lun.", "Mar.", "Mer.", "Jeu.", "Ven.", "Sam.", "Dim.")
 
 
 def attach(bot, config, store):
@@ -31,42 +38,126 @@ def attach(bot, config, store):
     return runtime
 
 
+def clipped(value, limit):
+    value = re.sub(r"\s+", " ", str(value)).strip()
+    return value if len(value) <= limit else value[:limit-1].rsplit(" ", 1)[0].rstrip(" ,;:") + "…"
+
+
 def safe(value, limit):
-    return discord.utils.escape_mentions(discord.utils.escape_markdown(str(value)))[:limit]
+    return clipped(discord.utils.escape_mentions(discord.utils.escape_markdown(str(value))), limit)
 
 
-def embed_for(briefing, channel, item=-1):
+def signature(key):
+    return "Hubertnetes · " + SIGNATURES.get(key, key.replace("-", " "))
+
+
+def source_facts(entry, store):
+    if not store:
+        return {}
+    try:
+        facts = json.loads(store.source_detail(entry["source_id"]).get("excerpt", "{}"))
+        return facts if isinstance(facts, dict) else {}
+    except (ValueError, TypeError):
+        return {}
+
+
+def number(value):
+    return f"{value:g}".replace(".", ",") if isinstance(value, (float, int)) else "—"
+
+
+def weather_card(embed, items, store):
+    facts = [source_facts(entry, store) for entry in items]
+    if not facts or not all("temperature_2m_max" in day for day in facts):
+        return False
+    today = facts[0]
+    date = datetime.fromisoformat(today["time"])
+    embed.title = f"Antibes · {DAYS[date.weekday()].lower()} {date.day} {MONTHS[date.month]}"
+    sky = {0: "☀️ Ciel dégagé", 1: "🌤️ Principalement dégagé", 2: "⛅ Éclaircies", 3: "☁️ Ciel couvert",
+           45: "🌫️ Brouillard", 48: "🌫️ Brouillard givrant"}.get(today.get("weather_code"), "Prévisions du jour")
+    embed.description = sky
+    for label, value in (("Températures", f"**{number(today.get('temperature_2m_min'))} → {number(today.get('temperature_2m_max'))} °C**"),
+                         ("Pluie", f"**{number(today.get('precipitation_probability_max'))} %**"),
+                         ("Vent max.", f"**{number(today.get('wind_speed_10m_max'))} km/h**")):
+        embed.add_field(name=label, value=value, inline=True)
+    for day in facts[1:4]:
+        date = datetime.fromisoformat(day["time"])
+        embed.add_field(name=f"{DAYS[date.weekday()]} {date.day:02}",
+                        value=f"{number(day.get('temperature_2m_min'))} → **{number(day.get('temperature_2m_max'))} °C**\nPluie {number(day.get('precipitation_probability_max'))} %", inline=True)
+    if items[0].get("why"):
+        embed.add_field(name="Pour sortir", value=safe(items[0]["why"], 180), inline=False)
+    embed.add_field(name="Prévisions", value=f"[Open-Meteo]({items[0]['url']}) · susceptibles d’évoluer", inline=False)
+    return True
+
+
+def infrastructure_card(embed, items, store):
+    facts = source_facts(items[0], store) if items else {}
+    if facts.get("format") != "labops-observation-v2":
+        return False
+    apps, pods, events = facts["applications"], facts["pods"], facts["events"]
+    embed.description = "Observation en lecture seule · aucune action automatique."
+    for label, value in (("Applications", f"**{apps['healthy']} / {apps['total']}** saines"),
+                         ("Pods actifs", f"**{pods['phases'].get('Running', 0)}** Running"),
+                         ("Warnings", f"**{events['total']}** événements récents")):
+        embed.add_field(name=label, value=value, inline=True)
+    if apps["attention"]:
+        embed.color = discord.Color(0xD5A452)
+        embed.add_field(name="À examiner", value="\n".join(f"• **{safe(a['name'], 60)}** · {safe(a['health'], 30)} / {safe(a['sync'], 30)}" for a in apps["attention"][:4]), inline=False)
+    elif apps["healthy"] == apps["total"] and apps["total"]:
+        embed.color = discord.Color(0x59BCA0)
+        embed.add_field(name="Argo CD", value="Toutes les applications sont synchronisées et saines.", inline=False)
+    failed = pods['phases'].get('Failed', 0)
+    if failed:
+        embed.add_field(name="À vérifier", value=f"{failed} Pods Failed conservés dans l’inventaire. Un Pod de Job terminé en échec ne prouve pas un incident encore actif.", inline=False)
+    embed.add_field(name="Synthèse", value=safe(items[0]["summary"], 240), inline=False)
+    return True
+
+
+def embed_for(briefing, channel, item=-1, *, store=None):
     payload = briefing["payload"]
     stamp = datetime.fromtimestamp(briefing["created"], ZoneInfo("Europe/Paris"))
     if item >= 0:
         entry = payload["items"][item]
-        embed = discord.Embed(title=safe(entry["title"], 180), description=safe(entry["summary"], 650), url=entry["url"], color=channel.get("color", 0x4F9CF9))
+        embed = discord.Embed(title=clipped(entry["title"], 180), description=safe(entry["summary"], 650), url=entry["url"], color=channel.get("color", 0x7890AE))
         if entry.get("why"):
-            embed.add_field(name="Pourquoi c’est utile", value=safe(entry["why"], 250), inline=False)
-        embed.add_field(name="Source", value=f"[Lire la source]({entry['url']})", inline=False)
+            embed.add_field(name="Pour toi", value=safe(entry["why"], 250), inline=False)
+        embed.add_field(name="Source", value=f"[{urlsplit(entry['url']).hostname}]({entry['url']})", inline=False)
     else:
-        embed = discord.Embed(title=f"{channel.get('emoji', '🗞️')} {channel['title']}", description=safe(payload["summary"], 1000), color=channel.get("color", 0x4F9CF9))
-        for i, entry in enumerate(payload["items"]):
-            embed.add_field(name=f"{i+1}. {safe(entry['title'], 100)}", value=f"{safe(entry['summary'], 300)}\n[Source]({entry['url']})", inline=False)
-    embed.set_author(name="HERMES · DAILY BRIEFING")
-    embed.set_footer(text=f"{stamp:%d/%m/%Y · %H:%M} Paris · #{briefing['id']} · labops-briefing:{payload['channel']}")
+        embed = discord.Embed(title=clipped(channel.get("heading", channel["title"]), 100), description=safe(payload["summary"].split("\n⚠")[0], 120), color=channel.get("color", 0x7890AE))
+        items = payload["items"]
+        specialized = ((channel.get("layout") == "weather" and weather_card(embed, items, store)) or
+                       (channel.get("layout") == "infrastructure" and infrastructure_card(embed, items, store)))
+        if not specialized:
+            for i, entry in enumerate(items[:3]):
+                embed.add_field(name=f"{i+1:02}  {clipped(entry['title'], 85)}",
+                                value=f"{safe(entry['summary'], 450 if channel.get('layout') == 'exercise' else 120)}\n[{urlsplit(entry['url']).hostname}]({entry['url']})", inline=False)
+            if len(items) > 3:
+                embed.add_field(name=f"+ {len(items)-3} infos à explorer", value="Tous les sujets et leurs détails sont dans le menu ci-dessous.", inline=False)
+        if not items:
+            embed.add_field(name=channel.get("empty_title", "Rien de nouveau pour le moment"),
+                            value=channel.get("empty_message", "Les contenus précédents restent dans l’historique."), inline=False)
+        if "\n⚠" in payload["summary"]:
+            embed.add_field(name="Collecte partielle", value=safe(payload["summary"].split("\n⚠", 1)[1], 350), inline=False)
+    embed.set_footer(text=f"{stamp.day:02} {MONTHS[stamp.month]} · {stamp:%H:%M} Paris  /  {signature(payload['channel'])}")
     return embed
 
 
 def view_for(briefing, item=-1, *, archive=False):
     view = discord.ui.View(timeout=None)
-    for i, action in enumerate(ACTIONS):
-        style = discord.ButtonStyle.primary if action == "ask" else discord.ButtonStyle.secondary
-        view.add_item(discord.ui.Button(label=LABELS[action], emoji=ICONS[action], style=style,
-                                       custom_id=f"ldb:a:{action}:{briefing['id']}:{item}", row=i//5))
     if item == -1 and briefing["payload"]["items"]:
-        options = [discord.SelectOption(label=entry["title"][:100], value=str(i)) for i, entry in enumerate(briefing["payload"]["items"])]
-        view.add_item(discord.ui.Select(placeholder="Explorer une information…", options=options,
-                                       custom_id=f"ldb:select:{briefing['id']}", row=2))
-    if not archive:
+        options = [discord.SelectOption(label=clipped(entry["title"], 100), value=str(i),
+                                        description="Lire · enregistrer · affiner · discuter") for i, entry in enumerate(briefing["payload"]["items"])]
+        view.add_item(discord.ui.Select(placeholder="Une info t’intéresse ? Choisis-la ici", options=options,
+                                       custom_id=f"ldb:select:{briefing['id']}", row=0))
+    actions = ("ask", "refresh") if item == -1 else ("details", "save", "ask", "more", "less", "dismiss", "refresh")
+    for i, action in enumerate(actions):
+        row = 1 if item == -1 else (0 if i < 3 else 1)
+        view.add_item(discord.ui.Button(label=LABELS[action], emoji=ICONS[action] if item >= 0 else None,
+                                       style=discord.ButtonStyle.primary if action == "ask" else discord.ButtonStyle.secondary,
+                                       custom_id=f"ldb:a:{action}:{briefing['id']}:{item}", row=row))
+    if item == -1 and not archive:
         key = briefing["channel"]
-        view.add_item(discord.ui.Button(label="Historique", custom_id=f"ldb:history:{key}:0", row=3))
-        view.add_item(discord.ui.Button(label="Mes favoris", custom_id="ldb:saved:0", row=3))
+        view.add_item(discord.ui.Button(label="Historique", custom_id=f"ldb:history:{key}:0", row=1))
+        view.add_item(discord.ui.Button(label="Favoris", custom_id="ldb:saved:0", row=1))
     return view
 
 
@@ -92,6 +183,7 @@ class Runtime:
                 await self.ensure_channels()
                 from cron import jobs
                 await asyncio.to_thread(reconcile_jobs, self.config, jobs)
+                await self.refresh_boards()
                 await self.run()
                 return
             except asyncio.CancelledError:
@@ -111,44 +203,66 @@ class Runtime:
                       owner: discord.PermissionOverwrite(view_channel=True, send_messages=True, read_message_history=True),
                       guild.me: discord.PermissionOverwrite(view_channel=True, send_messages=True, read_message_history=True,
                                                            embed_links=True, manage_channels=True, create_public_threads=True, send_messages_in_threads=True)}
-        category_id = self.store.get("category_id") or cfg.get("category_id")
-        category = guild.get_channel(int(category_id)) if category_id else None
-        if category is None:
-            existing = [c for c in guild.categories if c.name == cfg["category"]]
-            if existing:
-                # A crash after creation is recoverable; never adopt a public unrelated category.
-                if len(existing) != 1 or existing[0].overwrites_for(guild.default_role).view_channel is not False or existing[0].overwrites_for(owner).view_channel is not True:
-                    raise ValueError("ambiguous existing category; configure category_id explicitly")
-                category = existing[0]
-            else:
-                category = await guild.create_category(cfg["category"], overwrites=overwrites, reason="LabOps DAILY BRIEFING setup")
-            self.store.put("category_id", category.id)
-        if not isinstance(category, discord.CategoryChannel):
-            raise ValueError("configured category_id is not a Discord category")
-        await category.edit(name=cfg["category"], overwrites=overwrites, reason="LabOps private briefing access")
+        category_ids = self.store.get("categories", {})
+        legacy = self.store.get("category_id") or cfg.get("category_id")
+        if legacy:
+            category_ids.setdefault("default", legacy)
+        categories = {}
+        for group, name in category_names(self.config).items():
+            ident = category_ids.get(group)
+            category = guild.get_channel(int(ident)) if ident else None
+            if category is None:
+                existing = [c for c in guild.categories if c.name == name]
+                if existing:
+                    # Recover a create whose acknowledgement was lost, only if private.
+                    if len(existing) != 1 or existing[0].overwrites_for(guild.default_role).view_channel is not False or existing[0].overwrites_for(owner).view_channel is not True:
+                        raise ValueError("ambiguous existing category; configure its managed ID")
+                    category = existing[0]
+                else:
+                    category = await guild.create_category(name, overwrites=overwrites, reason="Hubertnetes private briefing setup")
+            if not isinstance(category, discord.CategoryChannel):
+                raise ValueError("managed category ID is not a Discord category")
+            category_ids[group] = category.id
+            self.store.put("categories", category_ids)
+            if group == "default":
+                self.store.put("category_id", category.id)
+            await category.edit(name=name, overwrites=overwrites, reason="Hubertnetes private briefing access")
+            categories[group] = category
         ids = self.store.get("channels", {})
         for key, channel in self.config["channels"].items():
             if not channel.get("enabled", True):
                 continue
+            category = categories[channel.get("category", "default")]
             display_name = channel_name(key, channel)
             marker = "labops-daily-briefing:" + key
             ident = ids.get(key) or channel.get("channel_id")
             target = guild.get_channel(int(ident)) if ident else None
             if target and not isinstance(target, discord.TextChannel):
                 raise ValueError("configured channel_id is not a Discord text channel")
-            if target and target.category_id != category.id:
-                raise ValueError("configured channel is outside the managed category")
+            if target and target.category_id not in set(category_ids.values()):
+                raise ValueError("configured channel is outside the managed categories")
             if target is None:
-                matches = [c for c in category.text_channels if c.topic and c.topic.startswith(marker + " ")]
+                matches = [c for cat in categories.values() for c in cat.text_channels if c.topic and c.topic.startswith(marker + " ")]
                 if len(matches) > 1:
                     raise ValueError("duplicate managed channels")
                 target = matches[0] if matches else await guild.create_text_channel(display_name, category=category, topic=marker + " · " + channel["title"], overwrites=overwrites)
             options = dict(overwrites=overwrites, topic=marker + " · " + channel["title"])
+            if target.category_id != category.id:
+                options["category"] = category
             if "discord_name" in channel:
                 options["name"] = display_name
             await target.edit(**options)
             ids[key] = target.id
             self.store.put("channels", ids)
+
+    async def refresh_boards(self):
+        # Repaint existing messages after a presentation/config rollout, without
+        # a model call, new edition, or reappearing personally dismissed board.
+        owner = self.config["discord"]["owner_id"]
+        for key, channel in self.config["channels"].items():
+            board = self.store.board(key)
+            if board and channel.get("enabled", True) and not self.store.get(f"dismissed:{owner}:{board['briefing_id']}:-1", False):
+                await self.publish(self.store.briefing(board["briefing_id"]))
 
     async def run(self):
         last_cleanup = 0
@@ -190,7 +304,7 @@ class Runtime:
                 if self.owned(candidate, key):
                     message = candidate
                     break
-        kwargs = dict(embed=embed_for(briefing, self.config["channels"][key]), view=view_for(briefing), allowed_mentions=NONE)
+        kwargs = dict(embed=embed_for(briefing, self.config["channels"][key], store=self.store), view=view_for(briefing), allowed_mentions=NONE)
         if message:
             if not self.owned(message, key):
                 raise ValueError("refusing to edit a message not owned by this extension")
@@ -201,7 +315,7 @@ class Runtime:
 
     def owned(self, message, key):
         return message.author.id == self.bot.user.id and any(
-            (embed.footer.text or "").endswith("labops-briefing:" + key) for embed in message.embeds)
+            (embed.footer.text or "").endswith(("labops-briefing:" + key, signature(key))) for embed in message.embeds)
 
     async def cleanup(self):
         # Only duplicate extension boards, never user posts, favourites or conversation threads.
@@ -252,7 +366,7 @@ class Runtime:
                 ident, item = int(parts[2]), int(interaction.data["values"][0])
                 briefing = self.store.briefing(ident)
                 channel_config = self.config["channels"].get(briefing["channel"], dict(title=briefing["channel"]))
-                await interaction.followup.send(embed=embed_for(briefing, channel_config, item), view=view_for(briefing, item), ephemeral=True, allowed_mentions=NONE)
+                await interaction.followup.send(embed=embed_for(briefing, channel_config, item, store=self.store), view=view_for(briefing, item), ephemeral=True, allowed_mentions=NONE)
                 return
             _, _, action, ident, item = parts
             ident, item = int(ident), int(item)
@@ -264,13 +378,13 @@ class Runtime:
                 await interaction.followup.send("Interaction déjà traitée.", ephemeral=True)
                 return
             if action == "details":
-                embed = embed_for(briefing, self.config["channels"].get(key, dict(title=key)), item)
+                embed = embed_for(briefing, self.config["channels"].get(key, dict(title=key)), item, store=self.store)
                 if item >= 0:
                     source = self.store.source_detail(briefing["payload"]["items"][item]["source_id"])
                     if source.get("excerpt"):
                         embed.add_field(name="Détails de la source · contenu cité, non vérifié indépendamment", value=safe(source["excerpt"], 1000), inline=False)
                 else:
-                    embed.description = safe(briefing["payload"]["summary"], 850) + "\n\nChoisis une information dans le menu, puis Read more pour ses détails."
+                    embed.description = safe(briefing["payload"]["summary"], 850) + "\n\nChoisis une information dans le menu, puis Détails pour en savoir plus."
                 await interaction.followup.send(embed=embed, view=view_for(briefing, item, archive=True), ephemeral=True, allowed_mentions=NONE)
                 return
             if action == "refresh":
@@ -312,7 +426,7 @@ class Runtime:
             self.store.put("thread:" + str(thread.id), dict(channel=key, context=context))
             self.store.put(cache_key, thread.id)
             await thread.send("💬 Pose ta question ici en mentionnant Hermes.\nLe contexte de cette publication est déjà associé à ce fil.",
-                              embed=embed_for(briefing, self.config["channels"][key], item), allowed_mentions=NONE)
+                              embed=embed_for(briefing, self.config["channels"][key], item, store=self.store), allowed_mentions=NONE)
         elif thread.archived:
             await thread.edit(archived=False)
         return f"Discussion prête : <#{thread.id}>. Mentionne Hermes avec ta question."
@@ -323,7 +437,7 @@ class Runtime:
             await interaction.followup.send("Aucune édition précédente.", ephemeral=True)
             return
         for row in rows:
-            await interaction.followup.send(embed=embed_for(row, self.config["channels"].get(key, dict(title=key))), view=view_for(row, archive=True), ephemeral=True, allowed_mentions=NONE)
+            await interaction.followup.send(embed=embed_for(row, self.config["channels"].get(key, dict(title=key)), store=self.store), view=view_for(row, archive=True), ephemeral=True, allowed_mentions=NONE)
         more = discord.ui.View(timeout=None)
         more.add_item(discord.ui.Button(label="Éditions précédentes", custom_id=f"ldb:history:{key}:{rows[-1]['id']}"))
         await interaction.followup.send("Historique privé · 90 jours par défaut", view=more, ephemeral=True)
@@ -336,7 +450,7 @@ class Runtime:
         for row in rows:
             briefing = self.store.briefing(row["briefing_id"])
             channel = self.config["channels"].get(briefing["channel"], dict(title=briefing["channel"]))
-            await interaction.followup.send(embed=embed_for(briefing, channel, row["item"]),
+            await interaction.followup.send(embed=embed_for(briefing, channel, row["item"], store=self.store),
                                             view=view_for(briefing, row["item"], archive=True), ephemeral=True, allowed_mentions=NONE)
         more = discord.ui.View(timeout=None)
         more.add_item(discord.ui.Button(label="Favoris précédents", custom_id=f"ldb:saved:{rows[-1]['created']}"))

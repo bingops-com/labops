@@ -51,6 +51,14 @@ ou salon créé par le bot n'a besoin d'être recopié dans Git : ils sont conse
 dans SQLite et récupérés après redémarrage. `configure.py` ne demande que les
 IDs Discord et les UUID Bitwarden, jamais les valeurs des secrets.
 
+Les six salons personnels restent dans **〔📰〕 daily briefing**. Les deux salons
+propres au dépôt, `labops-status` et `software-updates`, sont dans
+**〔🛟〕 labops**. `discord.categories` déclare les catégories supplémentaires ;
+le champ `category` d'un salon référence leur clé. Sans ce champ, le salon utilise
+`discord.category`. Changer cette affectation déplace le salon existant entre
+catégories gérées, sans recréer son ID, ses messages, ses fils ou ses favoris.
+Le bot refuse de récupérer un salon placé dans une catégorie extérieure.
+
 | Salon Discord | Heure Europe/Paris | Sources par défaut |
 | --- | --- | --- |
 | `「🌤️」weather` | 07:30 | Open-Meteo, Antibes, quatre jours |
@@ -97,31 +105,56 @@ le briefing, jamais être transformée en annonce inventée. L'API publique de
 MyCareersFuture est une dépendance externe sans garantie de stabilité ; ni
 éligibilité au travail ni sponsoring ne sont déduits d'une annonce.
 
+Pour Singapour, `jobs.require_explicit_sponsorship: true` limite la sélection
+aux annonces contenant une mention positive explicite de sponsoring. Les
+mentions négatives et restrictions aux citoyens/PR ou à un pass déjà détenu sont
+écartées. Une aide à la relocation seule ne suffit pas. Ce filtre textuel prudent
+peut manquer des offres : la veille n'est pas exhaustive. Une preuve citée reste
+à confirmer avec l'employeur et ne constitue pas une décision d'éligibilité MOM.
+Les [candidatures MyCareersFuture exigent Singpass et sont réservées aux citoyens/PR](https://static.mycareersfuture.gov.sg/docs/mycareersfuture_sg_user_faqs.pdf) ;
+les annonces publiques servent de source et le candidat doit retrouver le poste
+sur le site carrière employeur. Ne pas inventer d'URL de candidature.
+Un [employeur peut demander un Employment Pass pour un candidat encore à l'étranger](https://www.mom.gov.sg/passes-and-permits/employment-pass/apply-for-a-pass).
+
 ## Utilisation dans Discord
 
-Le plugin crée la catégorie **〔📰〕 daily briefing** et les huit salons privés pour
+Le plugin crée les deux catégories et leurs huit salons privés pour
 le propriétaire et le bot. Les administrateurs du serveur conservent leurs
 privilèges Discord habituels. Les callbacks vérifient explicitement l'ID du
 serveur et l'ID du propriétaire, même si les permissions du serveur changent.
 
 Un seul message permanent par salon présente le briefing courant avec ses
-sources. Le menu sélectionne une information et ouvre une fiche privée. Les
-boutons agissent sur cette fiche ou sur l'ensemble du briefing :
+sources. Le message principal affiche un titre court, trois informations à la
+une au maximum, le nombre de sujets supplémentaires et une barre de quatre
+actions : Discuter, Actualiser, Historique, Favoris. Tous les sujets sont dans
+le menu, qui ouvre une fiche privée avec les sept actions détaillées.
+La météo présente les chiffres collectés, les trois jours suivants et un conseil ;
+LabOps affiche les compteurs complets de Pods, applications Argo et événements.
+Les compteurs cumulés et Jobs échoués ne sont pas assimilés à un incident actif.
+La collecte agrège les grands inventaires sans tronquer le JSON ni perdre Argo
+et les événements après une longue liste de Pods.
+
+Les champs `heading`, `layout` (`weather`, `infrastructure`, `exercise`, liste
+par défaut), `color`, `empty_title` et `empty_message` personnalisent la
+présentation. Un déploiement réaffiche les éditions existantes sur leurs mêmes
+messages, sans appel au modèle ni nouveau briefing. Les éditions masquées
+personnellement restent masquées. Les anciennes signatures et boutons restent
+reconnus après une mise à jour.
 
 | Action | Résultat |
 | --- | --- |
-| Read more | Détails conservés de la source et lien ; le menu permet de choisir l'information. |
-| Save | Favori persistant, y compris les détails collectés, sans expiration. |
-| Dismiss | Ignore l'information pour les sélections futures ; un briefing complet peut être masqué sans effacer l'archive. |
-| More / Less like this | Ajuste un score par sujet, utilisé dans le tri et le contexte du modèle. |
-| Refresh | Demande une nouvelle exécution native pour ce salon. |
-| Ask Hermes | Ouvre ou retrouve un fil associé à cette édition ; mentionner Hermes avec sa question y continue une vraie session native. |
+| Détails | Détails conservés de la source et lien, pour l'information sélectionnée. |
+| Enregistrer | Favori persistant, y compris les détails collectés, sans expiration. |
+| Ignorer | Ignore l'information pour les sélections futures, sans effacer l'archive. |
+| Plus / Moins | Ajuste un score par sujet, utilisé dans le tri et le contexte du modèle. |
+| Actualiser | Demande une nouvelle exécution native pour ce salon. |
+| Discuter | Ouvre ou retrouve un fil associé à cette édition ; mentionner Hermes avec sa question y continue une vraie session native. |
 | Historique | Éditions précédentes, privées, paginées, 90 jours par défaut. |
-| Mes favoris | Favoris privés, paginés, sans expiration. |
+| Favoris | Favoris privés, paginés, sans expiration. |
 
 On peut aussi mentionner le bot pour discuter normalement. Les instructions et
-préférences du salon sont injectées dans sa session, et les fils créés par Ask
-Hermes conservent le contexte de la publication d'origine. Après un changement
+préférences du salon sont injectées dans sa session, et les fils créés par
+Discuter conservent le contexte de la publication d'origine. Après un changement
 d'instructions, utiliser `/new` dans la conversation concernée si sa session
 existante doit adopter immédiatement le nouveau contexte. Les outils de chat
 sont limités aux briefings et à la mémoire ; aucun shell/kubectl n'est donné au

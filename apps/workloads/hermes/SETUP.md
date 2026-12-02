@@ -9,7 +9,7 @@ Ne transmets jamais un token, mot de passe, auth.json ou kubeconfig dans le chat
 ## 1. Créer et inviter l'unique bot Discord
 
 Dans le [portail développeur Discord](https://discord.com/developers/applications),
-créer une application `Hermes LabOps`, puis son bot. La garder privée et activer
+créer une application `Hubertnetes`, puis son bot. La garder privée et activer
 **Message Content Intent**. Avec des IDs utilisateurs numériques, Server Members
 Intent n'est pas nécessaire. Aucun bot supplémentaire ni webhook par salon
 n'est requis.
@@ -35,12 +35,12 @@ Ne pas donner Administrator ni Manage Server. Le masque correspondant est
 https://discord.com/oauth2/authorize?client_id=APPLICATION_ID&scope=bot%20applications.commands&permissions=309506165776
 ```
 
-Inviter le bot sur le serveur choisi. L'extension créera la catégorie privée et
+Inviter le bot sur le serveur choisi. L'extension créera les catégories privées et
 ses salons ; ne pas créer huit bots ni huit connexions OAuth. Si une catégorie
 homonyme existe déjà, utiliser une catégorie réservée ou renseigner son
 `category_id` explicitement dans `briefings.yaml`. Le bot refuse d'adopter une
 catégorie ambiguë ou publique par simple nom. Un canal explicitement fourni doit
-appartenir à cette catégorie. Réserver ces ressources à cette application.
+appartenir à une catégorie gérée. Réserver ces ressources à cette application.
 
 Activer le mode développeur dans les paramètres avancés Discord, puis copier :
 
@@ -157,17 +157,18 @@ kubectl --context labprod auth can-i get secrets --as=system:serviceaccount:herm
 ```
 
 Résultats attendus : application Synced/Healthy après login, un replica prêt,
-PVC Bound, dernier `can-i` à `no`, huit salons dans la catégorie privée. Le bot
-reste non public et n'a aucun accès Kubernetes d'écriture. L'API est jointe par
+PVC Bound, dernier `can-i` à `no`, huit salons répartis dans les deux catégories
+privées. Le bot n'a aucun accès Kubernetes d'écriture. Vérifier séparément la
+visibilité de l'application dans son portail. L'API est jointe par
 le endpoint CAPI `192.168.10.160:6443`, autorisé explicitement en egress ; ajuster
 la configuration et la policy ensemble si l'endpoint change.
 
 Dans Discord, pour chaque salon :
 
-1. `!briefing refresh`, puis constater un embed sourcé et les sept boutons.
-2. Sélectionner une information, lire ses détails, sauvegarder et retrouver le favori.
-3. Cliquer More/Less et vérifier que Hermes retrouve la préférence en discussion.
-4. Ask Hermes, puis poser une question en le mentionnant dans le fil créé.
+1. `!briefing refresh`, puis constater une carte sourcée, son menu et quatre actions.
+2. Sélectionner une information, retrouver les sept actions de sa fiche, lire ses détails, enregistrer et retrouver le favori.
+3. Cliquer Plus/Moins et vérifier que Hermes retrouve la préférence en discussion.
+4. Discuter, puis poser une question en le mentionnant dans le fil créé.
 5. Vérifier qu'un autre utilisateur ne peut pas actionner les boutons.
 6. Laisser passer une seconde édition et vérifier que le même message est édité,
    que l'historique reste consultable et que le favori n'a pas disparu.
@@ -215,18 +216,46 @@ archives déchiffrées et volumes de restauration privés, puis supprimer seulem
 les artefacts jetables explicitement approuvés. Ne pas publier les dumps ou logs
 contenant des données de session.
 
+Le helper conserve les permissions et dates du répertoire racine du PVC : le
+groupe `fsGroup` peut y écrire sans être propriétaire de cette racine. Il copie
+les fichiers et sous-répertoires restaurés avec leurs métadonnées, sans tenter un
+`chmod`/`utime` interdit sur le point de montage.
+
 ## État des preuves
 
-Mise en service du 2 décembre 2026 : [PR #251](https://github.com/bingops-com/labops/pull/251)
-fusionnée et application réconciliée par Argo CD ; PVC Bound, mappings Bitwarden
-présents, permissions Discord et RBAC observateur vérifiés. Les 23 tests hors
-ligne et le contrôle dans l'image Hermes publiée passent. Les sources publiques
-ont été interrogées sans compte. Le Message Content Intent a été activé via le
-helper déclaré. Le Pod attend l'approbation OAuth du propriétaire.
+Mise en service du 2 décembre 2026 : [PR #251](https://github.com/bingops-com/labops/pull/251),
+[PR #252](https://github.com/bingops-com/labops/pull/252) et
+[PR #253](https://github.com/bingops-com/labops/pull/253) fusionnées et application
+réconciliée par Argo CD ; PVC Bound, mappings Bitwarden, permissions Discord et
+RBAC observateur vérifiés. OAuth a été approuvé par le propriétaire ; huit tâches
+natives ont répondu avec `gpt-6-sol` via `openai-codex`, puis les huit embeds ont
+été publiés. Le remplacement de Pod a réutilisé l'authentification sans nouvelle
+approbation. Les prochaines occurrences restent le lendemain, 07:30–07:58 Paris.
+Les tests hors ligne, le rendu et le contrôle dans l'image Hermes publiée passent.
 
-**Acceptation encore à terminer :** connexion OAuth réelle, création des salons
-au démarrage du gateway, réponse du modèle, interactions après redémarrage et
-sauvegarde/restauration sur R2. Le réseau actuel utilise Flannel sans contrôleur
+Le Job `hermes-backup-acceptance2-20261202` a envoyé une vraie archive sur R2 et
+vérifié sa relecture chiffrée par SHA-256. L'archive `2026-12-02T15-37-14Z` a été
+téléchargée/déchiffrée et restaurée sur le PVC distinct
+`hermes-restore-acceptance2-20261202` : toutes les bases sont intègres, huit éditions
+et huit références de salons, configuration, crons et présence du fichier OAuth
+vérifiés, sans démarrer un deuxième gateway ni utiliser le grant cloné.
+
+Les essais de validation sont des actions transitoires, pas de nouveaux services
+Argo. Deux PVC de test sont conservés dans `hermes` :
+`hermes-restore-acceptance-20261202` (premier essai, arrêté sur les métadonnées de
+racine du montage) et `hermes-restore-acceptance2-20261202` (essai réussi). Ils
+contiennent des données privées ; aucune suppression n'est faite sans accord
+explicite sur ces noms. Ne jamais les monter dans le Deployment Hermes.
+Le ConfigMap `hermes-restore-validation-scripts-20261202` et les Jobs
+`hermes-snapshot-diagnostic-20261202`, `hermes-backup-acceptance-20261202`,
+`hermes-backup-acceptance2-20261202`, `hermes-restore-acceptance-20261202` et
+`hermes-restore-acceptance2-20261202` sont uniquement les artefacts de ces essais.
+Le diagnostic n'a pas téléchargé de données privées ni de grant en local.
+
+**Acceptation humaine restante :** cliquer Enregistrer/Plus/Moins, retrouver le
+favori et ouvrir Discuter avec une vraie question après le rollout. Les tests
+d'interaction hors ligne ne remplacent pas ces clics propriétaire.
+Le réseau actuel utilise Flannel sans contrôleur
 de policy identifié ; ne pas assimiler la présence d'une NetworkPolicy à une
 preuve d'isolation. Le contrôle CI global reste en échec sur le workflow Lobby
 préexistant, inchangé dans cette livraison. Les helpers de préparation et tests
