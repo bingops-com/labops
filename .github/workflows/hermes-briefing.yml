@@ -12,6 +12,7 @@ on:
       - apps/argocd/clusters/labprod/kustomization.yaml
       - apps/workloads/rom/base/romm.yaml
       - .github/workflows/hermes-briefing.yml
+      - .github/workflows/software-update-agent.yml
   push:
     branches: [master]
     paths:
@@ -22,6 +23,7 @@ on:
       - apps/argocd/clusters/labprod/kustomization.yaml
       - apps/workloads/rom/base/romm.yaml
       - .github/workflows/hermes-briefing.yml
+      - .github/workflows/software-update-agent.yml
   workflow_dispatch:
 
 permissions:

@@ -26,6 +26,7 @@ config:
       - daily_briefing
       - memory
       - production_agent
+      - software_updates
   discord:
     require_mention: true
     auto_thread: true
@@ -60,6 +61,9 @@ extraEnvFrom:
       name: hermes-discord
   - secretRef:
       name: hermes-alerts
+  - secretRef:
+      name: hermes-github-updates
+      optional: true
 extraEnv:
   - name: POD_UID
     valueFrom:

@@ -16,3 +16,6 @@ configMapGenerator:
       - repository.py
       - remediation.py
       - diagnostics.py
+      - software_updates.py
+      - update_catalog.py
+      - update_github.py

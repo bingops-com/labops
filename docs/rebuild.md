@@ -79,6 +79,9 @@ For a stale GAAS state backup lock, use the operator-only recovery procedure in
 [the GAAS runbook](../apps/workloads/gaas/production/README.md#récupération-dun-verrou-de-sauvegarde).
 Its helper uses the existing Bitwarden-backed R2 inputs; never bypass active
 clients, restore a backend implicitly or enable agent access to backup credentials.
+For the owner-selected software update workflow, restore the dedicated GitHub
+App key or Actions PAT through Bitwarden before enabling dispatch. This is separate
+from Codex OAuth and incident repairs; see [the update runbook](../apps/workloads/hermes/UPDATES.md).
 
 
 1. Restore operator credentials, Proxmox networking and Tailscale routing.
