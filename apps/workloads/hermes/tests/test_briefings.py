@@ -252,6 +252,18 @@ class DiscordTests(unittest.IsolatedAsyncioTestCase):
 
 
 class BackupAndConfigurationTests(unittest.TestCase):
+    def test_discord_intent_setup_is_scoped_and_idempotent(self):
+        setup = load_script("hermes_discord_setup", HERE/"discord_setup.py")
+        request = Mock(side_effect=[dict(id="123", flags=64), dict(id="123", flags=64 | (1 << 19))])
+        state = setup.reconcile_application(request, "123", apply=True)
+        self.assertTrue(state["message_content_intent_enabled"])
+        self.assertEqual(request.call_args.args, ("PATCH", {"flags": 64 | (1 << 19)}))
+        request = Mock(return_value=dict(id="123", flags=(1 << 19)))
+        self.assertFalse(setup.reconcile_application(request, "123", apply=True)["changed"])
+        self.assertEqual(request.call_count, 1)
+        with self.assertRaises(ValueError):
+            setup.reconcile_application(request, "wrong-bot", apply=True)
+
     def test_restore_refuses_existing_data_and_archive_traversal(self):
         import io
         restore = load_script("hermes_restore", HERE/"backup/restore.py")

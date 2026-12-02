@@ -4,6 +4,7 @@ timezone: Europe/Paris
 archive_days: 90
 refresh_cooldown_seconds: 300
 discord:
+  application_id: '1577693715756228769'
   guild_id: '1305670300926607370'
   owner_id: '1222718025220755508'
   category: 〔📰〕 daily briefing

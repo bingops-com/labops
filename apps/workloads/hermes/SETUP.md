@@ -14,6 +14,16 @@ créer une application `Hermes LabOps`, puis son bot. La garder privée et activ
 Intent n'est pas nécessaire. Aucun bot supplémentaire ni webhook par salon
 n'est requis.
 
+L'Application ID retenu est déclaré dans `briefings.yaml`. Après avoir installé
+les mappings, l'opérateur peut activer Message Content Intent de façon idempotente
+avec `python3 apps/workloads/hermes/discord_setup.py --apply`. Sans `--apply`,
+ce helper vérifie seulement l'état. Il utilise le SDK Bitwarden déjà installé,
+lit le token nommé via le bootstrap de `labprod`, garde les credentials en mémoire
+et ne modifie que le flag limité autorisé par
+[l'API Discord](https://docs.discord.com/developers/resources/application#edit-current-application).
+Le statut public/privé de l'application reste un réglage du portail propriétaire ;
+les accès aux salons et aux interactions sont filtrés séparément par le bot.
+
 Dans OAuth2 / URL Generator : choisir les scopes `bot` et `applications.commands`.
 Autoriser uniquement View Channels, Send Messages, Embed Links, Read Message
 History, Manage Channels, Manage Roles, Create Public Threads et Send Messages in Threads.
