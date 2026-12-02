@@ -14,7 +14,8 @@ from .core import ACTIONS, PREFIX, channel_name, reconcile_jobs
 
 log = logging.getLogger(__name__)
 LABELS = dict(zip(ACTIONS, ("Read more", "Save", "Dismiss", "More like this", "Less like this", "Refresh", "Ask Hermes")))
-ICONS = dict(zip(ACTIONS, ("🔎", "🔖", "✕", "👍", "👎", "↻", "💬")))
+# Discord rejects text-only Unicode symbols such as ✕ and ↻ as button emoji.
+ICONS = dict(zip(ACTIONS, ("🔎", "🔖", "❌", "👍", "👎", "🔄", "💬")))
 NONE = discord.AllowedMentions.none()
 
 
@@ -165,8 +166,10 @@ class Runtime:
             except asyncio.CancelledError:
                 raise
             except Exception as error:
-                self.store.put("runtime_health", dict(last_tick=time.time(), ok=False, error=type(error).__name__))
-                log.error("Daily briefing worker failed: %s", type(error).__name__)
+                # Status/code are safe diagnostics; response bodies can contain private text.
+                status, code = getattr(error, "status", None), getattr(error, "code", None)
+                self.store.put("runtime_health", dict(last_tick=time.time(), ok=False, error=type(error).__name__, status=status, code=code))
+                log.error("Daily briefing worker failed: %s (status=%s, code=%s)", type(error).__name__, status, code)
             await asyncio.sleep(5)
 
     async def publish(self, briefing):
