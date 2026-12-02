@@ -148,3 +148,36 @@ Le helper utilise une base temporaire et un acteur explicitement nommé
 `operator-acceptance`, sans événement ni publication Discord. Son mode permissions
 vérifie l'identité réelle et fait un server dry-run de Job sans lancer de backup.
 Ce test ne remplace pas un clic Discord ou la validation d'un incident réel.
+
+## Réception opérateur du 2 décembre 2026
+
+La correction directe a été livrée par GitOps au commit
+`7626e29849af1a76a33c4867e12114101de75e12` ; les 54 tests hors ligne, le contrat
+natif et le CI Hermes dans l'image v0.23.5 ont réussi. L'identité réelle a passé
+les SelfSubjectAccessReviews : éviction autorisée dans gatus, création de Jobs
+seulement dans les namespaces de backup, aucun Secret/PVC/patch Deployment ou
+accès système. Le compte Hermes peut demander le token de `hermes-remediator`,
+pas celui de `default`. Le server dry-run du template `gaming/gaas-state-backup`
+a été accepté et aucun Job de backup n'a été créé par cet essai.
+
+La fixture `gatus/hermes-remediation-acceptance` a réellement été évincée par
+l'exécuteur puis remplacée par un Pod Ready ; le résultat est vérifié sans
+fabriquer la résolution de l'alerte source. Sa base et son acteur étaient
+explicitement temporaires, sans grant propriétaire, publication Discord ou
+intervention sur une application existante. Le Deployment et le ConfigMap de
+fixture ont été supprimés après succès ; aucun volume n'a été créé ou supprimé.
+
+La carte du vrai incident `37845799edad55a82df888ff` conserve le message
+`1577722870040232039` dans infrastructure, rédigé par le bot, sans webhook
+Discord, avec `lpi:repair` et aucun bouton PR. Le groupe réel KubeJobFailed a été
+réinjecté depuis Alertmanager pour conserver ses labels `job_name` ; aucune
+alerte fictive n'a été publiée. Les deux healthbeats, les huit boards et les
+37 applications Argo Synced/Healthy ont été vérifiés après l'essai. Aucun vrai
+clic propriétaire ni aucune correction d'incident réel n'avait encore été
+exécuté : la validation humaine du bouton reste à faire.
+
+La reconstruction dépend des inputs externes OAuth/Discord/Bitwarden déjà
+décrits dans SETUP.md ; aucun secret d'exécution supplémentaire n'est requis.
+Les intentions sont persistées avant mutation et les noms/UID permettent la
+reprise après accusé perdu. Les rôles, la politique et l'ordre de restauration
+restent déclaratifs ; l'essai ci-dessus ne laisse aucune configuration hors Git.

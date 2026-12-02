@@ -164,8 +164,9 @@ préférences du salon sont injectées dans sa session, et les fils créés par
 Discuter conservent le contexte de la publication d'origine. Après un changement
 d'instructions, utiliser `/new` dans la conversation concernée si sa session
 existante doit adopter immédiatement le nouveau contexte. Les outils de chat
-sont limités aux briefings et à la mémoire ; aucun shell/kubectl n'est donné au
-modèle pour les opérations ordinaires.
+exposent les briefings, la mémoire et les outils de production ; ces derniers
+exigent le grant du clic propriétaire et le fil associé. Aucun shell/kubectl
+n'est donné au modèle.
 
 La vérification de mise en service a identifié `kube-flannel` seul comme CNI,
 sans conteneur de contrôle des NetworkPolicies dans son DaemonSet. La policy
