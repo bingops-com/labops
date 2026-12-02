@@ -205,7 +205,7 @@ class ProductionRuntime:
         self.incidents.attach_agent(incident["id"], incident["cycle"], thread.id, job["id"])
         self.store.put("incident-thread:"+str(thread.id), dict(incident_id=incident["id"], cycle=incident["cycle"]))
         # Native follow-up turns receive the incident context, with the same owner filter.
-        self.store.put("thread:"+str(thread.id), dict(channel="labops-status", context=incident["payload"]))
+        self.store.put("thread:"+str(thread.id), dict(channel="labops-status", context=dict(incident_id=incident["id"], cycle=incident["cycle"], alert=incident["payload"])))
         if not await self.recover(thread, None, marker):
             embed = discord.Embed(title="Diagnostic en cours", description="L’agent va examiner l’alerte et la configuration GitOps. Il proposera un correctif seulement si les observations le justifient. Tu peux ensuite poursuivre ici en mentionnant Hubertnetes.", color=0x7890AE).set_footer(text=marker)
             await thread.send(embed=embed, allowed_mentions=NONE)
