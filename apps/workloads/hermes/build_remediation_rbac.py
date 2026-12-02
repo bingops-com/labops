@@ -30,7 +30,8 @@ def render(config):
             role("hermes-remediator-token-issuer", "hermes", [dict(apiGroups=[""], resources=["serviceaccounts/token"], resourceNames=["hermes-remediator"], verbs=["create"])]),
             binding("hermes-remediator-token-issuer", "hermes", dict(kind="ServiceAccount", name="hermes-agent", namespace="hermes"))]
     for namespace in namespaces:
-        rules = [dict(apiGroups=[""], resources=["pods"], verbs=["get", "list"])]
+        rules = [dict(apiGroups=[""], resources=["pods"], verbs=["get", "list"]),
+                 dict(apiGroups=[""], resources=["pods/log"], verbs=["get"])]
         if namespace in pods:
             rules += [dict(apiGroups=[""], resources=["pods/eviction"], verbs=["create"]),
                       dict(apiGroups=["apps"], resources=["deployments", "replicasets"], verbs=["get"])]

@@ -64,6 +64,50 @@ cloud identities against the actual inventory, then restore that Secret to `gami
 Discard plaintext temporary recovery files. Do not apply an empty backend over
 retained cloud resources. Terraform's Lease serializes backend writers.
 
+## Récupération d'un verrou de sauvegarde
+
+Le helper `apps/workloads/gaas/recover_state_backup.py` cible exclusivement le
+dépôt `gaas-production-state-backups` déclaré dans `system/state-backup.yaml`.
+Son mode par défaut inspecte les verrous sans écrire. Avec `--unlock`, après
+une autorisation opérateur explicite, il refuse tout verrou de moins de trente
+minutes, Job gaming actif ou Pod actif déclarant ce dépôt, puis appelle uniquement
+`restic unlock`. Aucun `--remove-all`, prune, restauration de backend ou suppression
+de snapshot n'est proposé. L'absence de verrou est un succès idempotent.
+
+Prérequis de l'opérateur : kubectl sur labprod, Python/PyYAML et restic ; lecture
+des Jobs/Pods gaming et du seul Secret `pz-r2-credentials`, accès R2 au dépôt et
+suppression de ses verrous périmés. Les credentials/password existants sont
+récupérés par les mappings Bitwarden ci-dessus et restent en mémoire/environnement
+des sous-processus ; le cache temporaire est supprimé. Aucun nouvel input externe
+n'est nécessaire. Le reçu affiche uniquement les comptes de verrous et des booléens.
+
+```sh
+python3 apps/workloads/gaas/recover_state_backup.py
+# Après autorisation et vérification de l'absence d'autres clients du dépôt :
+python3 apps/workloads/gaas/recover_state_backup.py --unlock
+kubectl --context labprod -n gaming create job --from=cronjob/gaas-state-backup gaas-state-backup-recovery-YYYYMMDD
+kubectl --context labprod -n gaming wait job/gaas-state-backup-recovery-YYYYMMDD --for=condition=complete --timeout=900s
+```
+
+Choisir un nom de reprise par intervention et réutiliser un Job déjà présent en
+vérifiant son état plutôt que le recréer. Un Job Complete et son reçu
+`GAAS_STATE_RECOVERY_JSON` doivent confirmer `resticIntegrity=passed`,
+`restoredBundleMatches=true`, `terraformStateDecoded=true` et
+`liveBackendModified=false`. Une restauration de fichier en mémoire ne constitue
+pas une installation du backend. Le script émet désormais, en cas d'échec,
+`GAAS_STATE_DIAGNOSTIC_JSON` avec une étape et un code fixes : aucun stderr brut,
+state, credential ou message d'exception n'est publié. Le bot peut lire ces codes
+filtrés ; il ne possède ni accès aux credentials R2 ni capacité d'unlock.
+
+Validation du 2 décembre : un verrou exclusif resté depuis le 30 novembre a été
+retiré ; `gaas-state-backup-recovery-20261202` a terminé avec intégrité et
+restauration identique vérifiées, sans modifier le backend actif. Les anciennes
+preuves d'échec et le résultat de la tentative Hermes restent distincts de ce
+succès opérateur. La reprise planifiée suivante a également réussi. Après succès
+vérifié, les trois enregistrements Failed de ce seul CronJob ont été retirés avec
+propagation Orphan ; leurs Pods/logs sont conservés. Les sauvegardes de mondes
+ont leurs propres dépôts et contrôles et leurs Jobs ne sont pas nettoyés ici.
+
 ## Staged ownership handoff
 
 Preparation starts with the room Suspended and gateway execution disabled.

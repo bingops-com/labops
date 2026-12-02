@@ -75,6 +75,10 @@ executor token, held only in memory, after an exact owner-click grant; there is 
 credential to configure for these operational repairs. The
 [production notification runbook](../apps/workloads/hermes/PRODUCTION.md) owns
 credential recovery/rotation, owner-click authorization, repair policy and cutover order.
+For a stale GAAS state backup lock, use the operator-only recovery procedure in
+[the GAAS runbook](../apps/workloads/gaas/production/README.md#récupération-dun-verrou-de-sauvegarde).
+Its helper uses the existing Bitwarden-backed R2 inputs; never bypass active
+clients, restore a backend implicitly or enable agent access to backup credentials.
 
 
 1. Restore operator credentials, Proxmox networking and Tailscale routing.

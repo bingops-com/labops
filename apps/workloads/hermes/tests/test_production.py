@@ -16,7 +16,7 @@ from unittest.mock import AsyncMock, Mock, patch
 
 from test_briefings import Store, load_script, HERE
 from labops_daily_test.incidents import Incidents, normalize, start_receiver
-from labops_daily_test.production_ui import ProductionRuntime, incident_card, register
+from labops_daily_test.production_ui import ProductionRuntime, incident_card, repair_run_card, register
 from labops_daily_test.repository import Repository, allowed_path, readable_path
 
 
@@ -159,6 +159,40 @@ class ProductionUiTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("grace_minutes",kwargs)
         self.assertFalse(kwargs["wrap_response"])
         self.assertEqual(self.store.get("incident-thread:333"), dict(incident_id=self.ident, cycle=1, grant_id="test-click"))
+
+    async def test_completed_native_job_repaints_old_running_card_as_failed_once(self):
+        import time
+        grant=self.runtime.remediator.grant(self.ident,1,"finished-click",self.config["discord"]["owner_id"])
+        self.runtime.incidents.attach_agent(self.ident,1,333,"completed-job")
+        with self.store.db() as db:
+            db.execute("INSERT INTO production_repairs VALUES(?,?,?,?,?,?,?)",("operation",grant,"controller","{}","failed","{}",time.time()))
+        thread=Mock(id=333)
+        self.bot.get_channel.return_value=thread
+        message=Mock(id=444,edit=AsyncMock())
+        self.runtime.recover=AsyncMock(return_value=message)
+        native=dict(id="completed-job",name=f"labops-incident:{self.ident}:1:{grant}",state="completed")
+        jobs=Mock(list_jobs=Mock(return_value=[native]))
+        with patch.dict("sys.modules",{"cron":types.SimpleNamespace(jobs=jobs)}):
+            await self.runtime.refresh_runs();await self.runtime.refresh_runs()
+            message.edit.assert_awaited_once()
+            card=message.edit.call_args.kwargs["embed"]
+            self.assertEqual(card.title,"Échec de la tentative")
+            self.assertEqual(card.fields[0].value,"Toujours active")
+            self.runtime.incidents.accept("critical",alert("resolved"))
+            await self.runtime.refresh_runs()
+        self.assertEqual(message.edit.await_count,2)
+        self.assertEqual(message.edit.call_args.kwargs["embed"].title,"Échec de la tentative")
+        self.assertEqual(message.edit.call_args.kwargs["embed"].fields[0].value,"Résolue par la source")
+
+    async def test_run_card_distinguishes_verified_success_incomplete_and_expiry(self):
+        grant=dict(id="click",incident_id=self.ident,cycle=1,expires=100)
+        def card(state,operations,now=0):return repair_run_card(grant,dict(state=state),operations,"firing",now=now)
+        self.assertEqual(card("completed",["succeeded"])[1],"succeeded")
+        self.assertEqual(card("completed",["waiting_backup"])[1],"unverified")
+        self.assertEqual(card("completed",[])[1],"diagnosed")
+        self.assertEqual(card("error",[])[1],"stopped")
+        self.assertEqual(card("scheduled",[],now=101)[1],"expired")
+        self.assertEqual(card("completed",["failed"],now=101)[1],"failed")
 
     async def test_bot_reuses_only_its_own_incident_message(self):
         incident = self.runtime.incidents.get(self.ident)

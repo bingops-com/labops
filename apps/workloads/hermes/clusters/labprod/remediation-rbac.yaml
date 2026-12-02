@@ -52,6 +52,12 @@ rules:
   - apiGroups:
       - ''
     resources:
+      - pods/log
+    verbs:
+      - get
+  - apiGroups:
+      - ''
+    resources:
       - pods/eviction
     verbs:
       - create
@@ -110,6 +116,12 @@ rules:
   - apiGroups:
       - ''
     resources:
+      - pods/log
+    verbs:
+      - get
+  - apiGroups:
+      - ''
+    resources:
       - pods/eviction
     verbs:
       - create
@@ -148,6 +160,12 @@ rules:
     verbs:
       - get
       - list
+  - apiGroups:
+      - ''
+    resources:
+      - pods/log
+    verbs:
+      - get
   - apiGroups:
       - batch
     resources:
@@ -196,6 +214,12 @@ rules:
   - apiGroups:
       - ''
     resources:
+      - pods/log
+    verbs:
+      - get
+  - apiGroups:
+      - ''
+    resources:
       - pods/eviction
     verbs:
       - create
@@ -237,6 +261,12 @@ rules:
   - apiGroups:
       - ''
     resources:
+      - pods/log
+    verbs:
+      - get
+  - apiGroups:
+      - ''
+    resources:
       - pods/eviction
     verbs:
       - create
@@ -278,6 +308,12 @@ rules:
   - apiGroups:
       - ''
     resources:
+      - pods/log
+    verbs:
+      - get
+  - apiGroups:
+      - ''
+    resources:
       - pods/eviction
     verbs:
       - create
@@ -319,6 +355,12 @@ rules:
   - apiGroups:
       - ''
     resources:
+      - pods/log
+    verbs:
+      - get
+  - apiGroups:
+      - ''
+    resources:
       - pods/eviction
     verbs:
       - create
@@ -360,6 +402,12 @@ rules:
   - apiGroups:
       - ''
     resources:
+      - pods/log
+    verbs:
+      - get
+  - apiGroups:
+      - ''
+    resources:
       - pods/eviction
     verbs:
       - create
@@ -398,6 +446,12 @@ rules:
     verbs:
       - get
       - list
+  - apiGroups:
+      - ''
+    resources:
+      - pods/log
+    verbs:
+      - get
   - apiGroups:
       - ''
     resources:
@@ -459,6 +513,12 @@ rules:
   - apiGroups:
       - ''
     resources:
+      - pods/log
+    verbs:
+      - get
+  - apiGroups:
+      - ''
+    resources:
       - pods/eviction
     verbs:
       - create
@@ -497,6 +557,12 @@ rules:
     verbs:
       - get
       - list
+  - apiGroups:
+      - ''
+    resources:
+      - pods/log
+    verbs:
+      - get
   - apiGroups:
       - ''
     resources:
