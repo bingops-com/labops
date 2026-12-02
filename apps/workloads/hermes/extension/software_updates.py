@@ -99,6 +99,14 @@ class Updates:
         return dict(dispatched=True,request_id=ident,detail='CI validation and deployment are pending; no success is claimed.')
 
 
+def deployment_verified(app,item):
+    status=app.get('status',{});sync=status.get('sync',{})
+    return (str(app.get('spec',{}).get('source',{}).get('targetRevision'))==item['after']
+            and str(sync.get('revision'))==item['after']
+            and str(sync.get('comparedTo',{}).get('source',{}).get('targetRevision'))==item['after']
+            and sync.get('status')=='Synced' and status.get('health',{}).get('status')=='Healthy')
+
+
 def description(request):
     return '\n'.join('• **'+i['component']+'** : '+i['before']+' → **'+i['after']+'**' for i in request['selected'])
 
@@ -206,9 +214,13 @@ class Runtime:
             verified=[]
             for item in request['selected']:
                 app=apps.get(item['application'],{});status=app.get('status',{})
-                verified.append(str(app.get('spec',{}).get('source',{}).get('targetRevision'))==item['after'] and status.get('sync',{}).get('status')=='Synced' and status.get('health',{}).get('status')=='Healthy')
-            if verified and all(verified):state='succeeded'
-            elif time.time()>request['created']+5400:state='unverified'
+                verified.append(deployment_verified(app,item))
+            if verified and all(verified):
+                first=request.get('outcome')
+                if first and first.startswith('healthy:') and time.time()-float(first.split(':',1)[1])>=15:state='succeeded'
+                elif not first:self.updates.save(request['id'],outcome='healthy:'+str(time.time()))
+            elif request.get('outcome'):self.updates.save(request['id'],outcome=None)
+            if state!='succeeded' and time.time()>request['created']+5400:state='unverified'
         if self.updates.get(request['id'])['state']!=request['state']:return
         if state!=request['state']:self.updates.save(request['id'],state=state)
         if state in {'choosing'} or not request['message_id']:return
@@ -238,6 +250,8 @@ class Runtime:
                         failures+=1
                         log.warning('Software update tracking failed: %s',type(error).__name__)
                 self.store.put('software_health',dict(ok=not failures,last_tick=time.time(),tracking_errors=failures))
+            except asyncio.CancelledError:raise
+            except Exception as error:log.warning('Software update worker failed: %s',type(error).__name__)
             finally:await asyncio.sleep(10)
 
 

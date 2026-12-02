@@ -16,7 +16,8 @@ Les collectes quotidiennes n'effectuent aucune mise à jour.
    doit bloquer le lancement et être expliqué dans le fil.
 5. Le workflow dédié valide les pins, releases, rendus Helm/Kustomize et tests,
    puis publie un commit GitOps sans PR. Le bot suit ensuite les versions désirées
-   et Synced/Healthy d'Argo avant d'afficher **Mises à jour vérifiées**.
+   et Synced/Healthy d'Argo, révision comparée/appliquée identique et stabilité
+   sur plusieurs observations, avant d'afficher **Mises à jour vérifiées**.
 
 Le lancement est réservé à l'ID propriétaire et au serveur configurés. La sélection
 est immuable, limitée à cinq dépendances et une heure. Un changement de master

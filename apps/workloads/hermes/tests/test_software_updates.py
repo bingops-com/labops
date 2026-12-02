@@ -1,12 +1,13 @@
 """Selected-update scope, daily UI and dispatch failure recovery; no live writes."""
 import base64
+import copy
 import json
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import Mock,patch
 from test_briefings import Store
-from labops_daily_test.software_updates import Updates,selection_view
+from labops_daily_test.software_updates import Updates,selection_view,deployment_verified
 from labops_daily_test.update_catalog import validate_items
 from labops_daily_test.discord_ui import view_for
 
@@ -86,3 +87,14 @@ class SoftwareUpdateTests(unittest.TestCase):
         helper.configure(types.SimpleNamespace(token_id=fake),overlay)
         self.assertNotIn('app_id',yaml.safe_load((overlay/'briefings.yaml').read_text())['software_updates'])
         self.assertEqual(yaml.safe_load((overlay/'kustomization.yaml').read_text())['resources'].count('software-updates-secret.yaml'),1)
+
+    def test_old_healthy_status_does_not_prove_selected_version_is_deployed(self):
+        item=dict(after='v1.21.3')
+        app=dict(spec=dict(source=dict(targetRevision='v1.21.3')),status=dict(sync=dict(status='Synced',revision='v1.20.0',comparedTo=dict(source=dict(targetRevision='v1.20.0'))),health=dict(status='Healthy')))
+        self.assertFalse(deployment_verified(app,item))
+        app['status']['sync'].update(revision='v1.21.3')
+        self.assertFalse(deployment_verified(app,item))
+        app['status']['sync']['comparedTo']['source']['targetRevision']='v1.21.3'
+        self.assertTrue(deployment_verified(app,item))
+        app['status']['health']['status']='Progressing'
+        self.assertFalse(deployment_verified(app,item))
