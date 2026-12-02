@@ -27,7 +27,7 @@ sys.modules[spec.name] = extension
 spec.loader.exec_module(extension)
 from labops_daily_test.core import Store, canonical_url, channel_name, load_config, reconcile_jobs
 from labops_daily_test import collectors
-from labops_daily_test.discord_ui import Runtime, embed_for, view_for
+from labops_daily_test.discord_ui import Runtime, attach, embed_for, view_for
 
 
 def load_script(name, filename):
@@ -173,6 +173,20 @@ class CollectorTests(unittest.TestCase):
 
 
 class DiscordTests(unittest.IsolatedAsyncioTestCase):
+    async def test_native_handler_attachment_bootstraps_an_already_connected_bot(self):
+        bot = Mock()
+        bot.is_ready.return_value = True
+        with patch.object(Runtime, "on_ready", new_callable=AsyncMock) as ready:
+            attach(bot, {}, None)
+            await asyncio.sleep(0)
+            ready.assert_awaited_once()
+            self.assertEqual(bot.add_listener.call_count, 3)
+            ready.reset_mock()
+            bot.is_ready.return_value = False
+            attach(bot, {}, None)
+            await asyncio.sleep(0)
+            ready.assert_not_awaited()
+
     async def asyncSetUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
@@ -263,6 +277,19 @@ class BackupAndConfigurationTests(unittest.TestCase):
         self.assertEqual(request.call_count, 1)
         with self.assertRaises(ValueError):
             setup.reconcile_application(request, "wrong-bot", apply=True)
+
+    def test_oauth_resend_targets_only_configured_owner_and_never_returns_code(self):
+        setup = load_script("hermes_discord_resend", HERE/"discord_setup.py")
+        request = Mock(side_effect=[dict(id="private-channel"), dict(id="notice")])
+        result = setup.resend_login(request, "user_code=TEST_ONLY_NOT_A_REAL_CODE verify=https://auth.openai.com/codex/device", "configured-owner")
+        self.assertEqual(request.call_args_list[0].args, ("POST", {"recipient_id": "configured-owner"}, "/users/@me/channels"))
+        self.assertEqual(request.call_args_list[1].args[2], "/channels/private-channel/messages")
+        self.assertNotIn("TEST_ONLY_NOT_A_REAL_CODE", json.dumps(result))
+        request.reset_mock()
+        self.assertFalse(setup.resend_login(request, "wrote OpenAI Codex credentials", "configured-owner")["sent"])
+        request.assert_not_called()
+        with self.assertRaises(ValueError):
+            setup.resend_login(request, "login timed out", "configured-owner")
 
     def test_restore_refuses_existing_data_and_archive_traversal(self):
         import io

@@ -131,6 +131,15 @@ réutilisent ce volume. En cas d'expiration du challenge, relancer le Pod par un
 modification déclarative de rollout, puis approuver la nouvelle demande.
 Ne pas activer `forceRelogin` pour les redémarrages ordinaires.
 
+Sur demande explicite du propriétaire, un opérateur peut renvoyer le challenge
+courant au seul ID Discord configuré :
+`python3 apps/workloads/hermes/discord_setup.py --resend-login`.
+Le helper vérifie l'identité de l'application, lit les logs en mémoire et poste
+le code uniquement en MP Discord ; sa sortie contient seulement le statut et
+les identifiants du message. Il refuse un challenge absent/expiré et n'envoie
+rien si le login est déjà terminé. Ce renvoi ponctuel n'active pas les briefings
+et ne change pas la configuration du Pod.
+
 Après connexion et création des salons, mentionner Hermes pour un essai, puis
 utiliser son sélecteur `/model` si nécessaire. Pour conserver le modèle choisi
 après redémarrage, reporter le même ID dans `values.yaml` : Git possède la
@@ -208,11 +217,17 @@ contenant des données de session.
 
 ## État des preuves
 
-Livré localement : code, manifests, tests, configuration des huit salons,
-bootstrap/mappings préparables et runbook. Tests locaux : logique Discord sans
-connexion, chargement natif Hermes, crons natifs, rendus Helm/Kustomize,
-snapshots SQLite et chiffrement local. Les sources publiques ont été interrogées
-sans compte. **Non validés avant tes accès :** login OAuth réel, permissions et
-création Discord, réponse du modèle, egress/CNI labprod et sauvegarde/restauration
-sur le vrai R2. Aucun push, merge, apply ou envoi Discord n'est effectué par les
-helpers de préparation ou les tests.
+Mise en service du 2 décembre 2026 : [PR #251](https://github.com/bingops-com/labops/pull/251)
+fusionnée et application réconciliée par Argo CD ; PVC Bound, mappings Bitwarden
+présents, permissions Discord et RBAC observateur vérifiés. Les 23 tests hors
+ligne et le contrôle dans l'image Hermes publiée passent. Les sources publiques
+ont été interrogées sans compte. Le Message Content Intent a été activé via le
+helper déclaré. Le Pod attend l'approbation OAuth du propriétaire.
+
+**Acceptation encore à terminer :** connexion OAuth réelle, création des salons
+au démarrage du gateway, réponse du modèle, interactions après redémarrage et
+sauvegarde/restauration sur R2. Le réseau actuel utilise Flannel sans contrôleur
+de policy identifié ; ne pas assimiler la présence d'une NetworkPolicy à une
+preuve d'isolation. Le contrôle CI global reste en échec sur le workflow Lobby
+préexistant, inchangé dans cette livraison. Les helpers de préparation et tests
+hors ligne ne font pas de déploiement ou d'envoi Discord.

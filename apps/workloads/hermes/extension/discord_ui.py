@@ -18,6 +18,18 @@ ICONS = dict(zip(ACTIONS, ("🔎", "🔖", "✕", "👍", "👎", "↻", "💬")
 NONE = discord.AllowedMentions.none()
 
 
+def attach(bot, config, store):
+    runtime = Runtime(bot, config, store)
+    bot.add_listener(runtime.on_ready, "on_ready")
+    bot.add_listener(runtime.on_interaction, "on_interaction")
+    bot.add_listener(runtime.on_message, "on_message")
+    # Hermes v0.23.5 wires native handlers after waiting for Discord READY.
+    # Future reconnects still use the listener; bootstrap this connection now.
+    if bot.is_ready():
+        asyncio.create_task(runtime.on_ready(), name="labops-briefing-ready")
+    return runtime
+
+
 def safe(value, limit):
     return discord.utils.escape_mentions(discord.utils.escape_markdown(str(value)))[:limit]
 
