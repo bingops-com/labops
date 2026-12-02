@@ -8,8 +8,9 @@ de production passent par le bot. La section « État des preuves » de SETUP.md
 distingue ces vérifications des clics propriétaire encore à effectuer.
 
 Les notifications de `production` et leur bouton de diagnostic/correctif utilisent
-le même bot. Leur transport interne, leurs limites et l'accès GitHub optionnel
-sont décrits dans [PRODUCTION.md](PRODUCTION.md).
+le même bot. Après le clic du propriétaire, l'agent peut exécuter des réparations
+opérationnelles ciblées et les vérifier, sans étape PR ni token GitHub.
+Le périmètre et les droits sont décrits dans [PRODUCTION.md](PRODUCTION.md).
 
 Le modèle initial `gpt-6-sol` suit le défaut Codex de Hermes `v0.23.5`.
 Vérifier sa disponibilité avec le compte après l'approbation, puis conserver
@@ -31,6 +32,7 @@ LabOps master → Argo CD hermes-labprod → Kustomize --enable-helm
   ├─ ConfigMaps avec empreinte → code et configuration → redémarrage déclaratif
   ├─ PVC hermes-agent /opt/data → configuration, mémoire, sessions, skills, SQLite
   ├─ observateur Kubernetes → lecture seule, sans accès aux Secrets
+  ├─ correcteur après clic → token temporaire en mémoire, rôles bornés par namespace et audit
   └─ sauvegarde quotidienne → snapshot SQLite → rclone crypt → R2
 ```
 

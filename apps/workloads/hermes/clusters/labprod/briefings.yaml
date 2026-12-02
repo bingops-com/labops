@@ -12,6 +12,25 @@ discord:
     labops: 〔🛟〕 labops
 production:
   enabled: true
+  remediation:
+    enabled: true
+    grant_seconds: 900
+    max_actions: 3
+    pod_namespaces:
+      - affine
+      - games
+      - gatus
+      - ghost
+      - hub
+      - portal
+      - portfolio
+      - rom
+      - slots
+      - status
+    backup_cronjobs:
+      affine: [affine-backup]
+      gaming: [gaas-state-backup]
+      rom: [rom-files-r2-backup]
   category_id: '1340144815068938240'
   channels:
     critical: '1340149419852697722'

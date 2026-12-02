@@ -9,7 +9,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 
-LABELS = {"cluster", "namespace", "alertname", "severity", "pod", "node", "job", "instance", "service", "container"}
+LABELS = {"cluster", "namespace", "alertname", "severity", "pod", "node", "job", "job_name", "instance", "service", "container"}
 ROUTES = {"critical", "infrastructure", "applications"}
 MAX_BODY = 256 * 1024
 

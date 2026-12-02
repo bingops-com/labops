@@ -72,6 +72,14 @@ def load_config(path):
             raise ValueError("configure all three production notification routes")
         if any(not re.fullmatch(r"[0-9]{15,22}", str(ident)) for ident in [production.get("category_id", ""), *production["channels"].values()]):
             raise ValueError("invalid production category/channel IDs")
+        policy = production.get("remediation", {})
+        if policy.get("enabled"):
+            from .remediation import DENIED_NAMESPACES
+            namespaces = set(policy.get("pod_namespaces", [])) | set(policy.get("backup_cronjobs", {}))
+            if namespaces & DENIED_NAMESPACES or any(not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", n) for n in namespaces):
+                raise ValueError("invalid or protected remediation namespace")
+            if not 60 <= policy.get("grant_seconds", 900) <= 900 or not 1 <= policy.get("max_actions", 3) <= 3:
+                raise ValueError("repair grants must be bounded to 15 minutes and 3 actions")
     for key, channel in config["channels"].items():
         if not KEY.fullmatch(key) or not isinstance(channel.get("instructions"), str):
             raise ValueError("invalid channel key or missing instructions")
