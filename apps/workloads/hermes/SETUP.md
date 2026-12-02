@@ -233,6 +233,16 @@ natives ont répondu avec `gpt-6-sol` via `openai-codex`, puis les huit embeds o
 approbation. Les prochaines occurrences restent le lendemain, 07:30–07:58 Paris.
 Les tests hors ligne, le rendu et le contrôle dans l'image Hermes publiée passent.
 
+La [PR #254](https://github.com/bingops-com/labops/pull/254) a séparé les deux salons
+LabOps des six salons personnels et réaffiché les huit cartes sur les mêmes IDs
+de messages. La nouvelle collecte infrastructure conserve Argo et les événements ;
+la sélection Singapour exige une mention explicite de sponsoring et ne prétend
+plus que les candidatures MyCareersFuture sont accessibles sans Singpass.
+La [PR #255](https://github.com/bingops-com/labops/pull/255) puis la
+[PR #256](https://github.com/bingops-com/labops/pull/256) ont ajouté le récepteur
+authentifié et basculé Alertmanager ; voir [les preuves production](PRODUCTION.md)
+et l'accès GitHub restant à fournir pour les PR de correctifs.
+
 Le Job `hermes-backup-acceptance2-20261202` a envoyé une vraie archive sur R2 et
 vérifié sa relecture chiffrée par SHA-256. L'archive `2026-12-02T15-37-14Z` a été
 téléchargée/déchiffrée et restaurée sur le PVC distinct
