@@ -1,0 +1,42 @@
+"""Validate the complete Kustomize/Helm render read from stdin."""
+import sys
+import yaml
+
+
+def check(documents):
+    docs = [doc for doc in documents if doc]
+    deploy = next(doc for doc in docs if doc["kind"] == "Deployment" and doc["metadata"]["name"] == "hermes-agent")
+    assert deploy["metadata"]["namespace"] == "hermes"
+    assert deploy["spec"]["replicas"] in {0, 1}
+    assert deploy["spec"]["strategy"]["type"] == "Recreate"
+    pod = deploy["spec"]["template"]["spec"]
+    assert pod["automountServiceAccountToken"] is False
+    assert pod["securityContext"]["runAsNonRoot"]
+    maps = {doc["metadata"]["name"] for doc in docs if doc["kind"] == "ConfigMap"}
+    for volume in pod["volumes"]:
+        if "configMap" in volume:
+            assert volume["configMap"]["name"] in maps
+            if volume["name"].startswith("briefing-"):
+                assert volume["configMap"]["name"].split("-")[-1] not in {"config", "extension"}, "Kustomize content hash must trigger rollouts"
+    for container in pod["initContainers"] + pod["containers"]:
+        assert container["securityContext"]["allowPrivilegeEscalation"] is False
+        assert container["securityContext"]["capabilities"]["drop"] == ["ALL"]
+    auth = next(c for c in pod["initContainers"] if c["name"] == "auth-device-login")
+    assert any(e["name"] == "DEVICE_FLOW_KIND" and e["value"] == "openai-codex" for e in auth["env"])
+    assert not any(e["name"] == "OPENAI_API_KEY" for e in auth["env"])
+    assert not {doc["kind"] for doc in docs} & {"Ingress", "Service", "HTTPRoute", "ExternalSecret"}
+    for secret in [doc for doc in docs if doc["kind"] == "Secret"]:
+        assert not secret.get("data") and not secret.get("stringData")
+    for role in [doc for doc in docs if doc["kind"] in {"Role", "ClusterRole"} and "observer" in doc["metadata"]["name"]]:
+        assert all(set(rule["verbs"]) <= {"get", "list", "watch"} for rule in role["rules"])
+        assert all("secrets" not in rule["resources"] for rule in role["rules"])
+        if role["kind"] == "Role":
+            assert role["metadata"]["namespace"] == "argocd-system"
+    backup = next(doc for doc in docs if doc["kind"] == "CronJob" and doc["metadata"]["name"] == "hermes-backup")
+    assert backup["spec"]["suspend"] == (deploy["spec"]["replicas"] == 0)
+    assert backup["spec"]["timeZone"] == "Europe/Paris"
+    print("PASS: namespace, hash rollouts, restricted init containers, OAuth, no API key/HTTP route, read-only observer, backup activation.")
+
+
+if __name__ == "__main__":
+    check(yaml.safe_load_all(sys.stdin))

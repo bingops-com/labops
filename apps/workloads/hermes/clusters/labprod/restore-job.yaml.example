@@ -1,0 +1,79 @@
+---
+# Render through a temporary Kustomization so the script ConfigMap name is resolved.
+# Requires explicit approval of the empty hermes-agent PVC before application.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: hermes-restore
+  namespace: hermes
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 3600
+  template:
+    spec:
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10000
+        runAsGroup: 10000
+        fsGroup: 10000
+        seccompProfile: {type: RuntimeDefault}
+      initContainers:
+        - name: download
+          image: rclone/rclone:1.75.1
+          command:
+            - /bin/sh
+            - -ec
+            - |
+              umask 077
+              RCLONE_CONFIG_ENCRYPTED_PASSWORD=$(rclone obscure "$HERMES_BACKUP_PASSWORD")
+              export RCLONE_CONFIG_ENCRYPTED_PASSWORD
+              unset HERMES_BACKUP_PASSWORD
+              rclone copyto "encrypted:snapshots/$SNAPSHOT.tar.gz" /backup/hermes.tar.gz --log-level ERROR
+          envFrom:
+            - secretRef: {name: hermes-backup}
+          env:
+            - {name: SNAPSHOT, value: CONFIGURE_SNAPSHOT_UTC}
+            - {name: RCLONE_CONFIG, value: /dev/null}
+            - {name: RCLONE_CONFIG_R2_TYPE, value: s3}
+            - {name: RCLONE_CONFIG_R2_PROVIDER, value: Cloudflare}
+            - {name: RCLONE_CONFIG_R2_ENDPOINT, value: "https://4d31056d6b4bf143606ff3ca757e0b8c.r2.cloudflarestorage.com"}
+            - {name: RCLONE_CONFIG_R2_NO_CHECK_BUCKET, value: "true"}
+            - {name: RCLONE_CONFIG_ENCRYPTED_TYPE, value: crypt}
+            - {name: RCLONE_CONFIG_ENCRYPTED_REMOTE, value: "r2:bingops-cnpg-labprod/hermes-files"}
+            - {name: RCLONE_CONFIG_ENCRYPTED_FILENAME_ENCRYPTION, value: standard}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 25m, memory: 64Mi}
+            limits: {cpu: 500m, memory: 256Mi}
+          volumeMounts:
+            - {name: staging, mountPath: /backup}
+            - {name: tmp, mountPath: /tmp}
+      containers:
+        - name: restore
+          image: python:3.13.7-alpine3.22
+          command: [python3, -B, /scripts/restore.py]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {cpu: "1", memory: 256Mi}
+          volumeMounts:
+            - {name: staging, mountPath: /backup}
+            - {name: data, mountPath: /data}
+            - {name: scripts, mountPath: /scripts, readOnly: true}
+      volumes:
+        - name: staging
+          emptyDir: {sizeLimit: 12Gi}
+        - name: data
+          persistentVolumeClaim: {claimName: hermes-agent}
+        - name: tmp
+          emptyDir: {sizeLimit: 64Mi}
+        - name: scripts
+          configMap: {name: hermes-backup-scripts}

@@ -1,0 +1,47 @@
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: hermes-labprod-observer
+rules:
+  - apiGroups: [""]
+    resources: [pods, events]
+    verbs: [list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: hermes-labprod-observer
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: hermes-labprod-observer
+subjects:
+  - kind: ServiceAccount
+    name: hermes-agent
+    namespace: hermes
+---
+# Only Argo Application status in its own namespace; no cluster-wide Argo access.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: hermes-argocd-observer
+  namespace: argocd-system
+rules:
+  - apiGroups: [argoproj.io]
+    resources: [applications]
+    verbs: [list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: hermes-argocd-observer
+  namespace: argocd-system
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: hermes-argocd-observer
+subjects:
+  - kind: ServiceAccount
+    name: hermes-agent
+    namespace: hermes

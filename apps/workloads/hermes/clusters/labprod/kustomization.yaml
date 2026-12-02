@@ -1,0 +1,31 @@
+---
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - observer.yaml
+  - backup.yaml
+  - bitwarden-token-sync.yaml
+  - secrets.yaml
+  - ../../extension
+  - ../../backup
+helmCharts:
+  - name: hermes-agent
+    repo: https://jyje.github.io/hermes-agent-helm
+    version: 1.29.2
+    releaseName: hermes-agent
+    namespace: hermes
+    valuesFile: values.yaml
+configMapGenerator:
+  - name: hermes-briefing-config
+    namespace: hermes
+    files:
+      - briefings.yaml
+      - inventory.yaml
+patches:
+  - target:
+      labelSelector: app.kubernetes.io/instance=hermes-agent
+    patch: "- op: add\n  path: /metadata/namespace\n  value: hermes"
+labels:
+  - pairs:
+      environment: labprod

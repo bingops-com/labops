@@ -35,4 +35,5 @@ resources:
   - rom.yaml
   - pz-server.yaml
   - affine.yaml
+  - hermes.yaml
   - gaas.yaml
