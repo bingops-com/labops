@@ -146,5 +146,19 @@ Bitwarden présents, refus HTTP 401 sans bearer et acceptation HTTP 200 avec le
 bearer depuis un Job de test dans `monitoring`. Le probe était une résolution
 orpheline explicitement nommée, donc aucun faux incident ni message Discord.
 Le chargement natif a aussi été vérifié dans l'image publiée, sans compte ni PVC ;
-les trois ConfigMaps et le Job de ce test ont ensuite été supprimés. La vérification
-d'une vraie publication après la bascule et les clics propriétaire restent distincts.
+les trois ConfigMaps et le Job de ce test ont ensuite été supprimés.
+
+La [bascule #256](https://github.com/bingops-com/labops/pull/256) est effective :
+configuration chargée avec **zéro émetteur Discord webhook et trois récepteurs
+internes**, rechargement Alertmanager réussi. Une vraie alerte `KubeJobFailed`
+regroupant sept notifications a été acquittée, persistée et publiée dans
+`infrastructure`. Vérification Discord : auteur Hubertnetes, aucun `webhook_id`,
+carte avec bouton actif **Corriger avec un agent**. Les compteurs du nouvel envoi
+HTTP indiquent un succès et aucune erreur. Aucun incident synthétique n'a été publié.
+
+Les 37 applications Argo sont ensuite Synced/Healthy. Une nouvelle sauvegarde
+chiffrée, incluant la base d'incidents de production, a été envoyée et relue avec
+succès ; son Job ponctuel a été retiré après vérification. La sauvegarde planifiée
+reste active. Les clics réels propriétaire et la création d'une PR depuis le bot
+restent à valider après raccordement de `hermes_github_token`. Les tests hors ligne
+ne constituent pas une preuve de clic ou de publication GitHub avec ce futur accès.

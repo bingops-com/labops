@@ -1,10 +1,11 @@
 # Hermes Agent — Discord Daily Briefing
 
 Assistant personnel pour `labprod`, piloté par Git, avec un seul bot Discord et
-le fournisseur natif `openai-codex` de Hermes. **La configuration de mise en
-service déclare un réplica et active la sauvegarde quotidienne.** Le premier
-démarrage attend l'approbation OAuth du propriétaire ; les tests locaux ne
-prouvent pas la connexion du compte ni l'acceptation d'une sauvegarde réelle.
+le fournisseur natif `openai-codex` de Hermes. **Un réplica est déployé, avec OAuth
+approuvé et sauvegarde quotidienne active.** Huit briefings ont été générés et
+publiés, une restauration R2 a été vérifiée sur un volume distinct et les alertes
+de production passent par le bot. La section « État des preuves » de SETUP.md
+distingue ces vérifications des clics propriétaire encore à effectuer.
 
 Les notifications de `production` et leur bouton de diagnostic/correctif utilisent
 le même bot. Leur transport interne, leurs limites et l'accès GitHub optionnel
