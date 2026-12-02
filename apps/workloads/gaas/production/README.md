@@ -103,7 +103,10 @@ Validation du 2 décembre : un verrou exclusif resté depuis le 30 novembre a é
 retiré ; `gaas-state-backup-recovery-20261202` a terminé avec intégrité et
 restauration identique vérifiées, sans modifier le backend actif. Les anciennes
 preuves d'échec et le résultat de la tentative Hermes restent distincts de ce
-succès opérateur. Les sauvegardes de mondes ont leurs propres dépôts et contrôles.
+succès opérateur. La reprise planifiée suivante a également réussi. Après succès
+vérifié, les trois enregistrements Failed de ce seul CronJob ont été retirés avec
+propagation Orphan ; leurs Pods/logs sont conservés. Les sauvegardes de mondes
+ont leurs propres dépôts et contrôles et leurs Jobs ne sont pas nettoyés ici.
 
 ## Staged ownership handoff
 

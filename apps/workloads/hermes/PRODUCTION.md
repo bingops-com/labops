@@ -264,3 +264,8 @@ backend actif. Le snapshot vérifié est
 `e5aa28fb58ee4a14fdfc49dc91f5f88eb247f77fe5f4077c60fc82df831af5e5`.
 Ce succès opérateur ne change pas le résultat historique failed de la tentative
 précédente de l'agent et ne démontre pas la récupération des sauvegardes de mondes.
+
+La reprise planifiée suivante `gaas-state-backup-29937390` a également réussi.
+Après ces validations, les trois anciens enregistrements Failed du même CronJob
+ont été retirés avec propagation Orphan ; leurs Pods, logs et volumes sont
+conservés. Les autres Jobs de sauvegarde de mondes n'ont pas été modifiés.
