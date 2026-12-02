@@ -182,6 +182,14 @@ préfixe : c'est la frontière d'accès réelle, commune aux sauvegardes LabOps.
 Pour une isolation supplémentaire, provisionner un bucket/key dédié dans la
 stack Cloudflare avant de modifier ce remote.
 
+Le conteneur de snapshot monte le PVC en écriture pour permettre à SQLite de
+créer ses fichiers de coordination `-wal`/`-shm` lorsqu'une base WAL inactive
+n'en possède plus. Les connexions aux bases sources restent en `mode=ro` et
+la copie utilise l'API online backup ; ne pas utiliser `immutable=1` sur ces
+bases vivantes. Cette contrainte est décrite dans la
+[documentation SQLite](https://sqlite.org/wal.html#read_only_databases).
+Le conteneur d'envoi ne monte pas le PVC, seulement l'archive de staging.
+
 Les snapshots sont cohérents par base SQLite et fichier ; ils ne constituent
 pas une transaction globale entre toutes les bases Hermes. La rotation OAuth
 peut invalider un ancien refresh token restauré : la récupération peut nécessiter

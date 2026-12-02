@@ -35,6 +35,10 @@ def check(documents):
     backup = next(doc for doc in docs if doc["kind"] == "CronJob" and doc["metadata"]["name"] == "hermes-backup")
     assert backup["spec"]["suspend"] == (deploy["spec"]["replicas"] == 0)
     assert backup["spec"]["timeZone"] == "Europe/Paris"
+    backup_pod = backup["spec"]["jobTemplate"]["spec"]["template"]["spec"]
+    snapshot = next(c for c in backup_pod["initContainers"] if c["name"] == "snapshot")
+    assert not next(m for m in snapshot["volumeMounts"] if m["name"] == "data").get("readOnly", False), "SQLite WAL sidecar creation requires a writable mount even with mode=ro"
+    assert all(m["name"] != "data" for c in backup_pod["containers"] for m in c["volumeMounts"])
     print("PASS: namespace, hash rollouts, restricted init containers, OAuth, no API key/HTTP route, read-only observer, backup activation.")
 
 

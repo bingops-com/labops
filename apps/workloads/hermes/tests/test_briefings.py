@@ -325,6 +325,14 @@ class BackupAndConfigurationTests(unittest.TestCase):
             db.execute("CREATE TABLE fixture(value)")
             db.execute("INSERT INTO fixture VALUES(42)")
             db.commit()
+            # Native Hermes also has idle WAL databases with no -wal/-shm.
+            # Opening those for a read-only SQL backup still creates sidecars.
+            with closing(sqlite3.connect(home/"idle.db")) as idle:
+                idle.execute("PRAGMA journal_mode=WAL")
+                idle.execute("CREATE TABLE fixture(value)")
+                idle.execute("INSERT INTO fixture VALUES(43)")
+                idle.commit()
+            self.assertFalse((home/"idle.db-shm").exists())
             snapshot.snapshot(home, output)
             db.close()
             with tarfile.open(output/"hermes.tar.gz") as archive:
@@ -335,6 +343,8 @@ class BackupAndConfigurationTests(unittest.TestCase):
             restore.restore(output/"hermes.tar.gz", destination, output)
             with closing(sqlite3.connect(destination/"state.db")) as restored:
                 self.assertEqual(restored.execute("SELECT value FROM fixture").fetchone()[0], 42)
+            with closing(sqlite3.connect(destination/"idle.db")) as restored:
+                self.assertEqual(restored.execute("SELECT value FROM fixture").fetchone()[0], 43)
 
     @unittest.skipUnless(shutil.which("rclone"), "rclone unavailable")
     def test_backup_encryption_upload_and_readback_without_network(self):
