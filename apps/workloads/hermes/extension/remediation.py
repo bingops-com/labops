@@ -46,6 +46,8 @@ class KubeClient:
             raise KubeError(error.code) from None
         if len(raw) > 2*1024*1024:
             raise ValueError("Kubernetes response exceeds the repair limit")
+        if path.split("?",1)[0].endswith("/log"):
+            return raw[:16384].decode("utf-8",errors="replace")
         return json.loads(raw) if raw else {}
 
     def request(self, method, path, body=None):
@@ -327,7 +329,7 @@ class Remediator:
         if not job or job["metadata"]["uid"] != result["job_uid"]:
             return "superseded", dict(detail="Observed backup Job disappeared or changed identity")
         if failed(job):
-            return "failed", dict(job_name=job["metadata"]["name"], detail="Backup retry failed; original evidence retained")
+            return "failed", dict(job_name=job["metadata"]["name"], job_uid=job["metadata"]["uid"], detail="Backup retry failed; original evidence retained")
         if not complete(job):
             return state, result
         self.check(params, write=True)
@@ -340,5 +342,5 @@ class Remediator:
                 self.client.request("DELETE", path("/apis/batch/v1", ns, "jobs", previous["name"]), dict(
                     apiVersion="v1", kind="DeleteOptions", propagationPolicy="Orphan", preconditions=dict(uid=previous["uid"], resourceVersion=old["metadata"]["resourceVersion"])))
             retired.append(previous["name"])
-        return "succeeded", dict(backup_job=job["metadata"]["name"], backup_complete=True, retired_failed_jobs=retired,
+        return "succeeded", dict(backup_job=job["metadata"]["name"], job_uid=job["metadata"]["uid"], backup_complete=True, retired_failed_jobs=retired,
                                  detail="Failed Job records retired; dependent Pods/logs and volumes retained")

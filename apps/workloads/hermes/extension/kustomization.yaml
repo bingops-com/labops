@@ -15,3 +15,4 @@ configMapGenerator:
       - production_ui.py
       - repository.py
       - remediation.py
+      - diagnostics.py

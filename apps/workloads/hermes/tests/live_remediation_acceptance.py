@@ -22,7 +22,7 @@ config = load_config("/etc/labops-briefings/briefings.yaml")
 client = KubeClient(config["channels"]["labops-status"]["cluster"]["endpoint"])
 
 if "--permissions" in sys.argv:
-    checks = [("gatus", "create", "pods", "eviction", True), ("gatus", "create", "pods", "", False),
+    checks = [("gatus", "get", "pods", "log", True), ("gatus", "create", "pods", "eviction", True), ("gatus", "create", "pods", "", False),
               ("gatus", "patch", "deployments", "", False), ("gaming", "create", "jobs", "", True),
               ("gatus", "create", "jobs", "", False), ("gaming", "get", "secrets", "", False),
               ("gaming", "delete", "persistentvolumeclaims", "", False), ("kube-system", "list", "pods", "", False)]

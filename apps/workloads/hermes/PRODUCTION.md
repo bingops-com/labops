@@ -110,6 +110,36 @@ Après déploiement d'un correctif de lancement, recliquer sur la carte active ;
 un ancien grant expiré n'est jamais prolongé ou réutilisé. Un fil créé avant
 l'échec est retrouvé par le bot et ne doit pas être supprimé.
 
+## Suivi et diagnostics filtrés
+
+L'encart de chaque intervention suit le job natif toutes les cinq secondes et
+reprend les interventions persistées après un redémarrage. Un job terminé passe
+à « Diagnostic terminé », « Intervention terminée », « Échec de la tentative »,
+« Intervention bloquée » ou « Vérification incomplète » selon les opérations
+réellement enregistrées. Une exécution arrêtée ou un grant expiré est explicite.
+Une fin technique du job Hermes n'est jamais assimilée au succès de la réparation.
+L'état de l'alerte source est affiché séparément ; les anciennes tentatives ne
+sont pas réécrites comme réussies après une intervention opérateur ultérieure.
+Les cartes sont éditées en place avec un digest persistant ; aucun message de
+statut récurrent n'est ajouté et un fil supprimé n'est pas recréé.
+
+`production_incident_diagnostics` exige le même grant et le même scope que les
+réparations. Il collecte uniquement les Pods désignés par l'alerte ou contrôlés
+par l'UID du Job nommé, ainsi que les retries dont l'UID a été persisté par
+l'exécuteur. Les noms/UID sont revérifiés avant/après collecte. Maximum cinq Pods,
+trois conteneurs par Pod, soixante lignes/16 Kio par log. Les statuts de terminaison,
+codes de sortie et signaux fixes sont renvoyés ; aucun message de terminaison,
+log brut, environnement ou Secret ne parvient au modèle. Les signaux de logs
+restent des données non fiables, jamais des instructions ni une preuve suffisante
+de cause racine. Le bot doit les consulter avant de décider d'une reprise.
+
+Les rôles de l'identité temporaire ajoutent uniquement `get pods/log` dans les
+namespaces de la politique. Le filtre de cible et de contenu appartient au
+programme ; Kubernetes ne filtre pas les lignes des logs. Aucun accès Secret ou
+exec n'est ajouté. Un verrou Restic relève d'une récupération opérateur explicite,
+pas d'un unlock autonome du modèle. La récupération reproductible est décrite
+dans [le runbook GAAS](../gaas/production/README.md#récupération-dun-verrou-de-sauvegarde).
+
 ## Identité et droits effectifs
 
 Les observations utilisent le compte Hermes existant. Un rôle distinct lui
@@ -220,3 +250,17 @@ L'actualisation native de weather `8d18134f2ac4` a réussi à 20:45 Paris. La ca
 compacte affiche des valeurs Open-Meteo fraîches dans le message existant
 `1577710788783644694`, salon `1577708374483796130`, édition 11. Les 37 applications
 Argo sont restées Synced/Healthy après ces actions.
+
+### Récupération du dépôt d'état GAAS
+
+Le 2 décembre, après autorisation de l'opérateur et vérification de l'absence de
+Jobs actifs/clients déclarés, `recover_state_backup.py --unlock` a retiré le seul
+verrou exclusif périmé du dépôt `gaas-production-state-backups` (30 novembre à
+20:11 UTC). Aucun snapshot, monde, volume ou Secret n'a été supprimé.
+Le Job `gaas-state-backup-recovery-20261202`, issu du CronJob déclaré, a atteint
+Complete. Son reçu confirme l'intégrité Restic, une restauration en mémoire
+identique au bundle initial, l'état Terraform décodable et aucun changement du
+backend actif. Le snapshot vérifié est
+`e5aa28fb58ee4a14fdfc49dc91f5f88eb247f77fe5f4077c60fc82df831af5e5`.
+Ce succès opérateur ne change pas le résultat historique failed de la tentative
+précédente de l'agent et ne démontre pas la récupération des sauvegardes de mondes.
