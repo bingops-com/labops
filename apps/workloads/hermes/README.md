@@ -285,3 +285,11 @@ Références : [plugins Hermes](https://hermes-agent.nousresearch.com/docs/user-
 [Discord Hermes](https://hermes-agent.nousresearch.com/docs/user-guide/messaging/discord),
 [image Docker](https://hermes-agent.nousresearch.com/docs/user-guide/docker),
 [Open-Meteo](https://open-meteo.com/en/docs).
+
+## Agent de mise à jour
+
+Le bouton **Mettre à jour** du briefing software-updates prépare une sélection
+multiple de versions puis lance un agent propriétaire. Le workflow et Argo
+valident séparément préparation et déploiement. La connexion GitHub dédiée reste
+un prérequis explicite : [configuration et limites](UPDATES.md). La veille est
+quotidienne à 07:46 Paris et les versions encore en attente restent présentes.

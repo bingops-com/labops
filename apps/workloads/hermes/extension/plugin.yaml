@@ -13,3 +13,7 @@ provides_tools:
   - production_repository
   - production_execute_repair
   - production_repair_status
+  - software_update_context
+  - software_update_repository
+  - software_update_release
+  - software_update_apply

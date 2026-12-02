@@ -192,6 +192,8 @@ def view_for(briefing, item=-1, *, archive=False):
         key = briefing["channel"]
         view.add_item(discord.ui.Button(label="Historique", custom_id=f"ldb:history:{key}:0", row=1))
         view.add_item(discord.ui.Button(label="Favoris", custom_id="ldb:saved:0", row=1))
+    if item == -1 and not archive and briefing['channel']=='software-updates':
+        view.add_item(discord.ui.Button(label='Mettre à jour',custom_id=f"lsu:choose:{briefing['id']}",row=1))
     return view
 
 

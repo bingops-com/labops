@@ -92,6 +92,10 @@ def register(ctx):
     def system_context(info):
         from gateway.session_context import get_session_env
         chat_id = get_session_env("HERMES_SESSION_CHAT_ID", "")
+        update_id=store.get("software-thread:"+chat_id)
+        execution=ctx.current_cron_execution()
+        if update_id or (execution and execution.job_name.startswith("labops-update:")):
+            return "Parcours de mise à jour explicitement autorisé par le propriétaire. Utilise uniquement les outils software_updates pour la sélection immuable ; lis les instructions et les release notes avant le lancement. Ne modifie aucune autre ressource et ne déclare pas de réussite avant CI et vérification GitOps."
         thread = store.get("thread:" + chat_id)
         key = thread["channel"] if thread else next((key for key, ident in store.get("channels", {}).items() if str(ident) == chat_id), None)
         if not key or key not in config["channels"]:
@@ -113,3 +117,7 @@ def register(ctx):
     if config.get("production", {}).get("enabled", False):
         from .production_ui import register as register_production
         register_production(ctx, config, store)
+
+    if config.get("software_updates",{}).get("enabled",False):
+        from .software_updates import register as register_updates
+        register_updates(ctx,config,store)

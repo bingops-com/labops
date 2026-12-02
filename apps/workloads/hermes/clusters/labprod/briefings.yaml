@@ -1,6 +1,8 @@
 ---
 version: 1
 timezone: Europe/Paris
+software_updates:
+  enabled: true
 archive_days: 90
 refresh_cooldown_seconds: 300
 discord:
@@ -131,6 +133,7 @@ channels:
       endpoint: https://192.168.10.160:6443
     discord_name: 「🛟」labops-status
   software-updates:
+    repeat_sources: true
     category: labops
     heading: Les versions à surveiller
     title: LabOps · nouvelles versions
@@ -141,7 +144,9 @@ channels:
       l'inventaire LabOps fourni. Ne confonds pas version d'un chart et version de
       l'application. Ne présente pas une version identique ou antérieure comme une
       mise à jour. Indique changements pertinents, compatibilité à vérifier et lien
-      release notes. Aucune mise à jour automatique. Les pins viennent du collecteur
+      release notes. Le bouton Mettre à jour lance uniquement la sélection explicite
+      du propriétaire ; les briefings quotidiens ne déclenchent aucun déploiement.
+      Les pins viennent du collecteur
       d'inventaire.
     inventory: true
     discord_name: 「📦」software-updates

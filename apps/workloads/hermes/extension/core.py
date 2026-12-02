@@ -240,7 +240,7 @@ class Store:
             encoded = json.dumps(payload, sort_keys=True, ensure_ascii=False)
             digest = hashlib.sha256(encoded.encode()).hexdigest()
             latest = db.execute("SELECT id,digest FROM briefings WHERE channel=? ORDER BY id DESC LIMIT 1", (channel,)).fetchone()
-            if latest and latest["digest"] == digest:
+            if latest and latest["digest"] == digest and not repeat_sources:
                 return latest["id"]
             cursor = db.execute("INSERT INTO briefings(channel,payload,digest,created) VALUES(?,?,?,?)",
                                 (channel, encoded, digest, time.time()))
