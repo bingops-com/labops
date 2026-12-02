@@ -27,7 +27,7 @@ sys.modules[spec.name] = extension
 spec.loader.exec_module(extension)
 from labops_daily_test.core import Store, canonical_url, channel_name, load_config, reconcile_jobs
 from labops_daily_test import collectors
-from labops_daily_test.discord_ui import Runtime, embed_for, view_for
+from labops_daily_test.discord_ui import Runtime, attach, embed_for, view_for
 
 
 def load_script(name, filename):
@@ -173,6 +173,20 @@ class CollectorTests(unittest.TestCase):
 
 
 class DiscordTests(unittest.IsolatedAsyncioTestCase):
+    async def test_native_handler_attachment_bootstraps_an_already_connected_bot(self):
+        bot = Mock()
+        bot.is_ready.return_value = True
+        with patch.object(Runtime, "on_ready", new_callable=AsyncMock) as ready:
+            attach(bot, {}, None)
+            await asyncio.sleep(0)
+            ready.assert_awaited_once()
+            self.assertEqual(bot.add_listener.call_count, 3)
+            ready.reset_mock()
+            bot.is_ready.return_value = False
+            attach(bot, {}, None)
+            await asyncio.sleep(0)
+            ready.assert_not_awaited()
+
     async def asyncSetUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)

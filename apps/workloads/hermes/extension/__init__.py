@@ -106,10 +106,7 @@ def register(ctx):
     ctx.register_system_prompt_section("labops.daily-briefing", system_context, max_chars=4000)
 
     def wire(bot, adapter):
-        from .discord_ui import Runtime
-        runtime = Runtime(bot, config, store)
+        from .discord_ui import attach
         # Keep adapter read-only; use the documented native platform-handler API.
-        bot.add_listener(runtime.on_ready, "on_ready")
-        bot.add_listener(runtime.on_interaction, "on_interaction")
-        bot.add_listener(runtime.on_message, "on_message")
+        attach(bot, config, store)
     ctx.register_platform_handler("discord", wire)
