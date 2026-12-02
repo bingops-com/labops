@@ -131,6 +131,15 @@ réutilisent ce volume. En cas d'expiration du challenge, relancer le Pod par un
 modification déclarative de rollout, puis approuver la nouvelle demande.
 Ne pas activer `forceRelogin` pour les redémarrages ordinaires.
 
+Sur demande explicite du propriétaire, un opérateur peut renvoyer le challenge
+courant au seul ID Discord configuré :
+`python3 apps/workloads/hermes/discord_setup.py --resend-login`.
+Le helper vérifie l'identité de l'application, lit les logs en mémoire et poste
+le code uniquement en MP Discord ; sa sortie contient seulement le statut et
+les identifiants du message. Il refuse un challenge absent/expiré et n'envoie
+rien si le login est déjà terminé. Ce renvoi ponctuel n'active pas les briefings
+et ne change pas la configuration du Pod.
+
 Après connexion et création des salons, mentionner Hermes pour un essai, puis
 utiliser son sélecteur `/model` si nécessaire. Pour conserver le modèle choisi
 après redémarrage, reporter le même ID dans `values.yaml` : Git possède la

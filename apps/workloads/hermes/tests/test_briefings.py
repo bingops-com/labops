@@ -264,6 +264,19 @@ class BackupAndConfigurationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             setup.reconcile_application(request, "wrong-bot", apply=True)
 
+    def test_oauth_resend_targets_only_configured_owner_and_never_returns_code(self):
+        setup = load_script("hermes_discord_resend", HERE/"discord_setup.py")
+        request = Mock(side_effect=[dict(id="private-channel"), dict(id="notice")])
+        result = setup.resend_login(request, "user_code=TEST_ONLY_NOT_A_REAL_CODE verify=https://auth.openai.com/codex/device", "configured-owner")
+        self.assertEqual(request.call_args_list[0].args, ("POST", {"recipient_id": "configured-owner"}, "/users/@me/channels"))
+        self.assertEqual(request.call_args_list[1].args[2], "/channels/private-channel/messages")
+        self.assertNotIn("TEST_ONLY_NOT_A_REAL_CODE", json.dumps(result))
+        request.reset_mock()
+        self.assertFalse(setup.resend_login(request, "wrote OpenAI Codex credentials", "configured-owner")["sent"])
+        request.assert_not_called()
+        with self.assertRaises(ValueError):
+            setup.resend_login(request, "login timed out", "configured-owner")
+
     def test_restore_refuses_existing_data_and_archive_traversal(self):
         import io
         restore = load_script("hermes_restore", HERE/"backup/restore.py")
