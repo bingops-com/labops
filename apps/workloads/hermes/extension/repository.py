@@ -26,7 +26,15 @@ def allowed_path(path):
         return False
     if not path.startswith(("apps/", "docs/")) or not path.endswith((".yaml", ".yml", ".md")):
         return False
-    return not any(word in path.lower() for word in ("secret", "token", "credential", "kubeconfig", "talosconfig", "/charts/"))
+    return not path.endswith("AGENTS.md") and not any(word in path.lower() for word in ("secret", "token", "credential", "kubeconfig", "talosconfig", "/charts/"))
+
+
+def readable_path(path):
+    # Repository instructions are available to the agent, but never editable.
+    return path == "AGENTS.md" or allowed_path(path) or (
+        isinstance(path, str) and path.startswith("apps/") and path.endswith("/AGENTS.md") and
+        str(PurePosixPath(path)) == path and ".." not in PurePosixPath(path).parts and
+        not any(ord(c) < 33 or c in "\\?#%" for c in path))
 
 
 class Repository:
@@ -61,7 +69,7 @@ class Repository:
         return data
 
     def read(self, path, revision):
-        if not allowed_path(path) or not re.fullmatch(r"[0-9a-f]{40}", revision):
+        if not readable_path(path) or not re.fullmatch(r"[0-9a-f]{40}", revision):
             raise ValueError("path/revision outside the review scope")
         data = self.request("GET", "/contents/" + quote(path, safe="/") + "?" + urlencode(dict(ref=revision)))
         if not data or data.get("type") != "file" or data.get("size", 0) > 65536:
@@ -76,7 +84,7 @@ class Repository:
         if params["operation"] != "list":
             raise ValueError("unknown repository operation")
         tree = self.request("GET", f"/git/trees/{revision}?recursive=1")
-        paths = [item["path"] for item in tree["tree"] if item["type"] == "blob" and allowed_path(item["path"])]
+        paths = [item["path"] for item in tree["tree"] if item["type"] == "blob" and readable_path(item["path"])]
         return dict(base_sha=revision, paths=paths[:1800], truncated=bool(tree.get("truncated")) or len(paths)>1800)
 
 
@@ -90,7 +98,7 @@ def propose(incidents, repository, params):
     seen, patch = set(), []
     for edit in params["edits"]:
         path, content = edit["path"], edit["content"]
-        if path in seen or not isinstance(content, str) or len(content.encode()) > 65536:
+        if not allowed_path(path) or path in seen or not isinstance(content, str) or len(content.encode()) > 65536:
             raise ValueError("duplicate or oversized proposal file")
         before = repository.read(path, revision)
         if before["sha256"] != edit["expected_sha256"] or before["content"] == content:

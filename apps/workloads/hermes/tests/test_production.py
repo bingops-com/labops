@@ -17,7 +17,7 @@ from unittest.mock import AsyncMock, Mock, patch
 from test_briefings import Store, load_script, HERE
 from labops_daily_test.incidents import Incidents, normalize, start_receiver
 from labops_daily_test.production_ui import ProductionRuntime, incident_card, register
-from labops_daily_test.repository import Repository, allowed_path, create_draft_pr, propose
+from labops_daily_test.repository import Repository, allowed_path, readable_path, create_draft_pr, propose
 
 
 def alert(status="firing"):
@@ -28,6 +28,24 @@ def alert(status="firing"):
 
 
 class IntakeTests(unittest.TestCase):
+    def test_alertmanager_routes_use_bot_intake_with_dedicated_auth(self):
+        import yaml
+        app = yaml.safe_load((HERE.parents[1]/"gitops/clusters/labprod/monitoring.yaml").read_text())
+        manifest = next(m for m in app["spec"]["source"]["helm"]["valuesObject"]["extraManifests"] if m["kind"] == "AlertmanagerConfig")
+        spec = manifest["spec"]
+        self.assertEqual(spec["route"]["groupBy"], ["cluster", "namespace", "alertname", "severity"])
+        self.assertEqual(spec["route"]["groupWait"], "30s")
+        self.assertEqual(len(spec["inhibitRules"]), 2)
+        receivers = [r for r in spec["receivers"] if r["name"] != "null"]
+        self.assertEqual(len(receivers), 3)
+        for receiver in receivers:
+            self.assertNotIn("discordConfigs", receiver)
+            config = receiver["webhookConfigs"][0]
+            self.assertTrue(config["sendResolved"])
+            self.assertEqual(config["maxAlerts"], 20)
+            self.assertEqual(config["httpConfig"]["authorization"]["credentials"], dict(name="observability-hermes", key="token"))
+            self.assertEqual(config["url"], "http://hermes-alerts.hermes.svc.cluster.local:8788/alertmanager/"+receiver["name"].removeprefix("discord-"))
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
@@ -166,7 +184,9 @@ class RepositoryTests(unittest.TestCase):
 
     def test_paths_stale_bases_credentials_and_plaintext_secrets_are_rejected(self):
         self.assertTrue(allowed_path("apps/example/config.yaml"))
-        for path in ["apps/../.env", "apps/example/secrets.yaml", ".github/workflows/test.yml", "apps/example/charts/chart/a.yaml", "terraform/proxmox/main.tf"]:
+        self.assertTrue(readable_path("AGENTS.md"))
+        self.assertTrue(readable_path("apps/example/AGENTS.md"))
+        for path in ["AGENTS.md", "apps/example/AGENTS.md", "apps/../.env", "apps/example/secrets.yaml", ".github/workflows/test.yml", "apps/example/charts/chart/a.yaml", "terraform/proxmox/main.tf"]:
             self.assertFalse(allowed_path(path))
         bad = copy.deepcopy(self.params); bad["edits"][0]["expected_sha256"] = "stale"
         with self.assertRaises(ValueError): propose(self.incidents, self.repository, bad)

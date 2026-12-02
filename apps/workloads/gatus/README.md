@@ -17,11 +17,12 @@ readout of the [portal](../portal/README.md). It runs only on `labprod`.
   those figures.
 - A `ServiceMonitor` exports Gatus results to Prometheus. After two consecutive
   failed checks and one additional minute, `GatusEndpointDown` routes through
-  Alertmanager to the existing Discord `applications` webhook and sends a
+  Alertmanager to Hubertnetes in the existing Discord `applications` channel and sends a
   resolved notification after the next successful check. `GatusMetricsMissing`
   separately reports that Gatus itself has not been scraped for five minutes.
-  Gatus holds no webhook URL: the existing Bitwarden-managed Alertmanager
-  Secret remains the sole credential and recovery source.
+  Gatus holds no notification credential: Alertmanager uses the authenticated
+  internal Hermes intake. The [Hermes production runbook](../hermes/PRODUCTION.md)
+  owns the dedicated relay credential and bot recovery.
 
 ## Verify
 
@@ -35,6 +36,6 @@ kubectl --context labprod get servicemonitor,prometheusrule -n gatus
 After authorized reconciliation, query Prometheus for an `up` series with
 `namespace="gatus"` and `service="gatus"`. Test notifications with a reviewed,
 temporary failing endpoint rather than changing a production Service or
-disclosing the webhook URL. Prometheus or Alertmanager outages can prevent a
+disclosing a credential. Prometheus, Alertmanager or Hermes outages can prevent a
 Discord notification; their independent alerts and the critical
 `GatusMetricsMissing` rule cover Gatus failures while Prometheus remains up.
