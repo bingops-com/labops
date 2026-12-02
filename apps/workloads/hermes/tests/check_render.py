@@ -38,6 +38,17 @@ def check(documents):
         if role["kind"] == "Role":
             assert role["metadata"]["namespace"] == "argocd-system"
     backup = next(doc for doc in docs if doc["kind"] == "CronJob" and doc["metadata"]["name"] == "hermes-backup")
+    policy_map = next(doc for doc in docs if doc["kind"] == "ConfigMap" and "briefings.yaml" in doc.get("data", {}))
+    policy = yaml.safe_load(policy_map["data"]["briefings.yaml"])["production"]["remediation"]
+    allowed_namespaces = (set(policy["pod_namespaces"]) | set(policy["backup_cronjobs"])) if policy.get("enabled") else set()
+    repair_roles = [doc for doc in docs if doc["kind"] == "Role" and doc["metadata"]["name"] == "hermes-remediation"]
+    assert {doc["metadata"]["namespace"] for doc in repair_roles} == allowed_namespaces
+    for role in repair_roles:
+        assert all(set(rule["resources"]) <= {"pods", "pods/eviction", "deployments", "replicasets", "jobs", "cronjobs"} for rule in role["rules"])
+        assert all(not set(rule["verbs"]) & {"patch", "update", "*"} for rule in role["rules"])
+    env = next(c for c in pod["containers"] if c["name"] == "hermes-agent")["env"]
+    for key, field in [("POD_UID", "metadata.uid"), ("POD_NAME", "metadata.name"), ("POD_NAMESPACE", "metadata.namespace")]:
+        assert next(e for e in env if e["name"] == key)["valueFrom"]["fieldRef"]["fieldPath"] == field
     assert backup["spec"]["suspend"] == (deploy["spec"]["replicas"] == 0)
     assert backup["spec"]["timeZone"] == "Europe/Paris"
     backup_pod = backup["spec"]["jobTemplate"]["spec"]["template"]["spec"]

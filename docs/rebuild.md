@@ -68,11 +68,13 @@ acceptance. The PVC alone is not an off-site backup.
 For production Discord notifications, restore the dedicated Bitwarden
 `hermes_alerts_relay_token` to both Hermes and monitoring before switching
 Alertmanager's receivers. Verify the internal authenticated intake and bot first;
-do not remove a working notification route during bootstrap. The optional
-`hermes_github_token` is separate and repository-scoped: diagnosis needs no GitHub
-write grant, while creating draft correction PRs does. The
+do not remove a working notification route during bootstrap. The operational
+repair identity and namespace Roles are generated from `production.remediation`.
+Hermes issues a short-lived token bound to its current Pod only after an exact
+owner-click grant; there is no separate token value to recover or GitHub write
+credential to configure for these operational repairs. The
 [production notification runbook](../apps/workloads/hermes/PRODUCTION.md) owns
-credential recovery/rotation, the two owner actions and the cutover order.
+credential recovery/rotation, owner-click authorization, repair policy and cutover order.
 
 
 1. Restore operator credentials, Proxmox networking and Tailscale routing.

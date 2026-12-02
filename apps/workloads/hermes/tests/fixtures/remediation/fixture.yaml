@@ -1,0 +1,56 @@
+---
+# Operator acceptance only, excluded from every Argo Application.
+# No user data, Service, Secret, PVC or external network dependency.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: hermes-remediation-acceptance
+  namespace: gatus
+data:
+  FAIL_READINESS: '1'
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hermes-remediation-acceptance
+  namespace: gatus
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: hermes-remediation-acceptance
+  template:
+    metadata:
+      labels:
+        app: hermes-remediation-acceptance
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10000
+        runAsGroup: 10000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: fixture
+          image: python:3.13.7-alpine3.22
+          command: [python3, -B, -c, 'import time; time.sleep(1200)']
+          envFrom:
+            - configMapRef:
+                name: hermes-remediation-acceptance
+          readinessProbe:
+            exec:
+              command: [python3, -B, -c, 'import os; raise SystemExit(int(os.environ["FAIL_READINESS"]))']
+            periodSeconds: 2
+          resources:
+            requests:
+              cpu: 5m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 32Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]

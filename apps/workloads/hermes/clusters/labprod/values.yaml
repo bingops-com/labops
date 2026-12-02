@@ -60,10 +60,19 @@ extraEnvFrom:
       name: hermes-discord
   - secretRef:
       name: hermes-alerts
-  - secretRef:
-      name: hermes-github
-      optional: true
 extraEnv:
+  - name: POD_UID
+    valueFrom:
+      fieldRef:
+        fieldPath: metadata.uid
+  - name: POD_NAME
+    valueFrom:
+      fieldRef:
+        fieldPath: metadata.name
+  - name: POD_NAMESPACE
+    valueFrom:
+      fieldRef:
+        fieldPath: metadata.namespace
   - name: TZ
     value: Europe/Paris
   - name: PYTHONDONTWRITEBYTECODE

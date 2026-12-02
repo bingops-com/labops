@@ -4,6 +4,7 @@ kind: Kustomization
 resources:
   - namespace.yaml
   - observer.yaml
+  - remediation-rbac.yaml
   - backup.yaml
   - bitwarden-token-sync.yaml
   - secrets.yaml

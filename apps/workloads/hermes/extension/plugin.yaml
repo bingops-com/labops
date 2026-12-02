@@ -1,6 +1,6 @@
 name: labops-daily-briefing
 version: "1.0.0"
-description: Private Discord daily briefings, durable preferences and native Hermes cron.
+description: Private briefings and owner-scoped incident repairs through native Hermes.
 author: bingops-com
 kind: standalone
 provides_tools:
@@ -8,3 +8,7 @@ provides_tools:
   - daily_briefing_publish
   - daily_briefing_archive
   - daily_briefing_training
+  - production_incident_context
+  - production_repository
+  - production_execute_repair
+  - production_repair_status

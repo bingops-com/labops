@@ -46,12 +46,14 @@ Alertmanager's grouping, inhibition, delays and resolved delivery remain native.
 The bot updates a persistent card on repeated/resolved events; identical repeats
 do not create a new Discord push every two hours. Reopening an incident creates
 a new episode/message. The owner-only **Corriger avec un agent** button starts
-read-only diagnosis and a reviewable GitOps proposal; draft PR creation is a
-separate owner action requiring its own repository-scoped GitHub credential.
+diagnosis, a targeted operational repair and result verification. The click
+authorizes a bounded incident grant; no intermediate PR or GitHub credential is
+required. Workload Pod eviction and selected backup CronJob recovery use a
+separate namespace-scoped identity. Durable configuration still belongs in GitOps.
 See the [production notification runbook](../../apps/workloads/hermes/PRODUCTION.md)
 for the cutover/rebuild order, authenticated intake, recovery, CNI limitation
-and credential configuration. No direct cluster writes or automatic merges
-are exposed to the diagnostic model.
+and execution identity. No free-form shell, arbitrary API patch, storage or
+system-node action is exposed to the model.
 
 Elasticsearch runs as a single node. The bootstrap Job therefore installs the
 `logs-labprod` index template (priority 200, above the built-in `logs`

@@ -158,7 +158,8 @@ kubectl --context labprod auth can-i get secrets --as=system:serviceaccount:herm
 
 Résultats attendus : application Synced/Healthy après login, un replica prêt,
 PVC Bound, dernier `can-i` à `no`, huit salons répartis dans les deux catégories
-privées. Le bot n'a aucun accès Kubernetes d'écriture. Vérifier séparément la
+privées. Les observations restent en lecture ; la correction après clic utilise
+une identité distincte aux droits bornés, décrite dans PRODUCTION.md. Vérifier séparément la
 visibilité de l'application dans son portail. L'API est jointe par
 le endpoint CAPI `192.168.10.160:6443`, autorisé explicitement en egress ; ajuster
 la configuration et la policy ensemble si l'endpoint change.
@@ -240,8 +241,9 @@ la sélection Singapour exige une mention explicite de sponsoring et ne prétend
 plus que les candidatures MyCareersFuture sont accessibles sans Singpass.
 La [PR #255](https://github.com/bingops-com/labops/pull/255) puis la
 [PR #256](https://github.com/bingops-com/labops/pull/256) ont ajouté le récepteur
-authentifié et basculé Alertmanager ; voir [les preuves production](PRODUCTION.md)
-et l'accès GitHub restant à fournir pour les PR de correctifs.
+authentifié et basculé Alertmanager ; voir [les preuves production](PRODUCTION.md).
+Le parcours de correction directe demandé remplace ensuite les propositions PR :
+aucun accès GitHub en écriture n'est nécessaire aux opérations disponibles.
 
 Le Job `hermes-backup-acceptance2-20261202` a envoyé une vraie archive sur R2 et
 vérifié sa relecture chiffrée par SHA-256. L'archive `2026-12-02T15-37-14Z` a été

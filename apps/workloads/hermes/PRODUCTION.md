@@ -1,164 +1,147 @@
-# Notifications production et diagnostic assisté
+# Notifications production et correction directe
 
-Le propriétaire a demandé de remplacer les **webhooks Discord** par Hubertnetes,
-le même bot que les briefings. Aucun autre bot ni grant OpenAI n'est nécessaire.
-Le modèle utilise toujours l'OAuth Codex persistant.
+Hubertnetes reçoit les alertes et, après le clic explicite du propriétaire,
+peut diagnostiquer, exécuter une correction opérationnelle ciblée et en vérifier
+le résultat. Le même bot et le même OAuth Codex servent aux briefings et aux
+incidents. **Aucune PR et aucun token GitHub ne sont nécessaires à ces opérations.**
 
-## Transport et responsabilités
+## Notifications et persistance
 
-Alertmanager conserve règles, groupes, inhibitions, délais, répétitions et
-résolutions. Un récepteur HTTP **interne authentifié** transmet ses événements à
-`http://hermes-alerts.hermes.svc.cluster.local:8788/alertmanager/<route>`.
-Les routes `critical`, `infrastructure`, `applications` ciblent les trois salons
-existants de `〔🚨〕 production`, déclarés par ID dans `briefings.yaml`. Le salon
-`status` et les permissions de cette catégorie ne sont pas modifiés. Ce récepteur
-n'est pas un webhook Discord : Service ClusterIP uniquement, sans route publique.
+Alertmanager conserve routes, groupes, inhibitions, délais, répétitions et
+résolutions. Les trois destinations sont des récepteurs HTTP internes authentifiés :
+`http://hermes-alerts.hermes.svc.cluster.local:8788/alertmanager/<route>` avec les
+routes `critical`, `infrastructure`, `applications`. Leurs IDs ciblent les salons
+existants de `〔🚨〕 production`, sans modifier les permissions ni le salon status.
+Le Service est ClusterIP uniquement ; aucun webhook Discord n'est utilisé.
 
-Le bearer dédié `hermes_alerts_relay_token` est un input sensible généré
-aléatoirement dans le projet Bitwarden `labprod`, indépendant du token Discord.
-Deux mappings le consomment : `hermes/hermes-alerts:HERMES_ALERTS_TOKEN` et
-`monitoring/observability-hermes:token`. Ne pas recopier sa valeur dans Git, une
-commande ou une notification. Le propriétaire du coffre gère récupération et
-rotation ; les deux consommateurs doivent changer ensemble. Le helper
-`configure_production.py --relay-token-id UUID` prépare les deux mappings et une
-révision de Pod, sans lire de valeur ni déployer.
+Le bearer `hermes_alerts_relay_token` est récupéré dans Bitwarden, projet `labprod`,
+par `hermes/hermes-alerts:HERMES_ALERTS_TOKEN` et `monitoring/observability-hermes:token`.
+L'opérateur du coffre possède sa récupération et sa rotation ; les consommateurs
+doivent changer ensemble. `configure_production.py --relay-token-id UUID` prépare
+les deux mappings et une révision du Pod, sans lire de valeur ni déployer.
+Ne pas transmettre sa valeur dans Git, une commande ou une notification.
+La NetworkPolicy cible les Pods Alertmanager de monitoring, mais Flannel n'assure
+pas actuellement son application : l'authentification reste obligatoire.
 
-La NetworkPolicy limite cette entrée aux Pods Alertmanager du namespace
-`monitoring`. **Flannel n'en assure pas actuellement l'application** ; le bearer
-reste obligatoire. Le compte Kubernetes Hermes garde ses permissions de lecture,
-sans accès Secrets ni écriture de workload.
+HTTP 200 suit la validation et la transaction SQLite ; une erreur de stockage
+renvoie 503 pour permettre la reprise. Corps et champs sont bornés, annotations
+traitées comme données non fiables, en-têtes et credentials non journalisés.
+Une carte est créée par groupe/épisode, rééditée lors des répétitions et résolutions.
+Les répétitions identiques ne produisent pas de nouvelle notification push.
+Après résolution, une nouvelle occurrence ouvre un nouvel épisode/message.
+L'outbox récupère ses propres messages après un accusé d'envoi perdu ; les anciens
+messages webhook restent intacts. Les mappings webhook historiques restent
+conservés sans consommateur actif jusqu'à leur révocation explicite.
 
-HTTP 200 signifie que la notification est validée et écrite dans SQLite avant
-envoi Discord. Une erreur de stockage renvoie 503 pour permettre la reprise.
-Les corps sont bornés, les labels sélectionnés et les en-têtes/credentials ne sont
-pas journalisés. Les annotations sont des données non fiables, jamais des
-instructions pour l'agent.
+## Un clic autorise une correction
 
-Le bot publie une carte par groupe/épisode et la met à jour lors des répétitions
-et résolutions. Les répétitions identiques ne créent pas de nouveaux messages,
-donc pas de nouvelle notification push toutes les deux heures. Une résolution
-désactive le bouton ; une nouvelle occurrence après résolution ouvre un nouvel
-épisode et un nouveau message. L'outbox reprend après redémarrage et retrouve ses
-propres cartes après un accusé d'envoi perdu. Les anciens messages webhook ne
-sont ni édités ni supprimés. Une panne du bot retarde l'envoi Discord, même si
-Alertmanager conserve ses alertes et réessaie son récepteur interne.
+1. **Corriger avec un agent** vérifie l'ID exact du propriétaire et du serveur,
+   l'épisode actif, puis enregistre une autorisation de **15 minutes et trois
+   actions maximum**. Les membres de l'alerte sont figés pour ce clic. Aucune
+   réception d'alerte ne lance automatiquement un modèle ou une action.
+2. Une tâche ponctuelle native Hermes ouvre/retrouve le fil de correction.
+   L'agent observe l'état courant et consulte AGENTS.md/README et les YAML du
+   dépôt public en lecture seule. Il choisit une cible éligible retournée par
+   l'exécuteur, jamais un chemin API, un manifeste ou une commande arbitraire.
+3. L'action justifiée est exécutée directement, puis suivie jusqu'au résultat
+   vérifié ou à la limite du créneau. Aucun écran PR intermédiaire. Les clics
+   doubles et la répétition d'un appel récupèrent la tâche/opération existante.
+4. Le compte rendu distingue action acceptée, ressource rétablie et **résolution
+   réellement reçue d'Alertmanager**. Un refus, un nouvel UID/génération, un échec
+   ou l'absence de preuve ne devient jamais un succès inventé.
 
-## Parcours propriétaire
+Les grant IDs, cibles, UID, intentions avant écriture, états et résultats sont
+persistés dans `production_repair_grants`/`production_repairs`, avec l'audit des
+clics et les événements. Ils bénéficient du backup chiffré existant. Les anciennes
+propositions PR restent dans les archives SQLite, sans outil de publication.
+Les fils s'archivent après un jour ; les incidents n'ont pas de purge automatique.
 
-1. **Corriger avec un agent** sur une alerte active ouvre un fil et une tâche
-   ponctuelle native Hermes. Aucun modèle n'est appelé à la simple réception
-   d'une alerte. Le callback vérifie l'ID exact du propriétaire et du serveur.
-2. L'agent relit l'alerte, observe Pods/Argo/events avec le RBAC existant et consulte
-   les instructions `AGENTS.md`, README et YAML/docs de LabOps à un commit immuable.
-   Les fichiers d'instructions sont accessibles en lecture, jamais modifiables.
-   Il distingue observations actuelles,
-   anciens Jobs et compteurs cumulés. Il peut expliquer qu'il manque des preuves ;
-   il ne doit pas fabriquer de correctif pour une cause non établie.
-3. Si justifié, il prépare un patch de cinq fichiers existants maximum, limité aux
-   YAML/Markdown sous `apps/` ou `docs/`. Pas de Secrets, credentials, workflows,
-   code exécutable, Terraform ou charts embarqués générés. Empreintes des fichiers et syntaxe
-   YAML sont vérifiées ; le diff est borné à 30 000 caractères. Ces vérifications
-   ne remplacent pas le rendu et la CI du dépôt.
-4. **Voir le correctif** parcourt le diff dans Discord, en privé. **Créer la PR**,
-   réservé au propriétaire, publie ensuite une **PR brouillon** sur une branche
-   dédiée. Les reprises retrouvent la branche/PR attendue. Le modèle n'a aucun
-   outil permettant de publier, fusionner ou déployer.
-5. Revue, CI, passage du brouillon et fusion restent dans GitHub. Argo réconcilie
-   après une fusion autorisée. Un incident clôturé ou un ancien épisode ne peut
-   plus lancer de diagnostic ni de PR depuis ses anciens boutons.
+## Actions disponibles
 
-Actions propriétaire, épisodes, propositions, références de messages/fils et PR
-sont persistés dans les tables `production_*` du PVC et inclus dans la sauvegarde
-chiffrée existante. Les fils s'archivent après un jour d'inactivité ; cartes et
-historique incidents n'ont pas encore de purge automatique. Les lectures GitHub
-anonymes peuvent atteindre leur limite publique ; un accès dédié augmente le quota.
+**Pod applicatif bloqué** : uniquement un Pod non prêt, appartenant à un
+ReplicaSet puis à un Deployment connu dans les namespaces déclarés. L'exécuteur
+utilise une [Eviction Kubernetes](https://kubernetes.io/docs/concepts/scheduling-eviction/api-eviction/)
+avec précondition UID et respecte les PodDisruptionBudgets. Il attend un nouveau
+Pod Ready et la disponibilité désirée du Deployment. Aucun patch de configuration
+ou suppression forcée ; les Pods sans contrôleur, critiques ou à PVC éphémère
+ne sont pas éligibles. Un contrôleur n'est tenté qu'une fois par clic.
 
-## Accès GitHub pour créer les PR
+**Sauvegarde CronJob en échec** : uniquement `affine/affine-backup`,
+`gaming/gaas-state-backup` et `rom/rom-files-r2-backup`, actuellement déclarés.
+Ce sont les sauvegardes applicatives/état ; les sauvegardes de mondes générées
+pour les jeux et les synchronisations de credentials ne sont pas incluses.
+Le Job échoué doit provenir du CronJob autorisé. Un CronJob suspendu ou sans
+concurrence Forbid est exclu. Un writer existant est observé ; un lancement proche
+du prochain horaire est refusé pour éviter un writer supplémentaire.
 
-Diagnostic et lecture du dépôt public fonctionnent sans nouveau token. La
-création de PR reste indisponible tant que cet input n'est pas renseigné :
+Le modèle ne fournit aucun Job spec. L'exécuteur réutilise le template exact du
+CronJob avec un nom déterministe et récupère un POST dont l'accusé a été perdu.
+Un succès ultérieur du même template peut suffire sans relancer une sauvegarde.
+**Seul un Job Complete permet de retirer les anciens enregistrements Failed**,
+avec UID/resourceVersion et suppression Orphan : Pods/logs et autres dépendants,
+dont les volumes, sont conservés. Si le retry échoue, les preuves restent présentes.
+Une modification de génération ou l'expiration du grant bloque les autres écritures.
 
-1. Créer un **fine-grained personal access token** dans les
-   [paramètres GitHub](https://github.com/settings/personal-access-tokens/new).
-   Choisir `bingops-com`, **Only select repositories → labops**, puis uniquement
-   **Contents: Read and write** et **Pull requests: Read and write**. Metadata
-   reste en lecture. Donner une expiration et faire approuver l'accès par
-   l'organisation si sa politique l'exige. Voir la
-   [documentation GitHub](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens).
-2. Enregistrer la valeur dans **Bitwarden Secrets Manager**, projet `labprod`,
-   entrée `hermes_github_token`. Le propriétaire garde sa récupération au coffre ;
-   un token perdu se régénère dans GitHub. Ne transmettre que son UUID.
-3. Préparer localement le mapping, puis livrer le changement GitOps autorisé :
+La politique centrale est `production.remediation` dans `briefings.yaml`.
+`build_remediation_rbac.py` génère `remediation-rbac.yaml` ; lancer `--check` en CI.
+Pour changer les namespaces/cibles ou désactiver la fonction, modifier cette
+politique et régénérer les droits dans la même livraison GitOps. La désactivation
+retire l'identité d'exécution et ses permissions ; les anciennes cartes désactivent
+leur bouton. Les namespaces système, stockage et Hermes sont exclus dans le code.
+Les modifications durables de configuration continuent d'appartenir à GitOps ;
+cette version ne modifie pas Git ni les spécifications en place. Une cause hors
+périmètre est expliquée précisément dans le diagnostic.
 
-   ```sh
-   python3 apps/workloads/hermes/configure_production.py --github-token-id UUID_BITWARDEN_GITHUB
-   ```
+## Identité et droits effectifs
 
-   Le helper ajoute `hermes-github:LABOPS_GITHUB_TOKEN` et une annotation de Pod
-   pour redémarrer le gateway avec le nouvel environnement. Le Secret est optionnel
-   tant qu'absent ; l'authentification Codex reste sur le PVC. Le fichier
-   `production-secrets.yaml` est distinct des mappings régénérés par `configure.py`.
-4. Vérifier la présence du mapping/Secret par leurs métadonnées, puis tester une
-   vraie PR revue depuis le bouton, sans afficher l'environnement du conteneur.
-   Le code ne possède aucun appel de fusion ou modification du cluster.
+Les observations utilisent le compte Hermes existant. Un rôle distinct lui
+permet de demander un TokenRequest **uniquement pour `hermes-remediator`**, lié au
+Pod courant et valable quinze minutes. Ce token est conservé en mémoire et relu
+si nécessaire ; aucune valeur n'est écrite sur le PVC ou dans les logs.
+Les champs d'identité du Pod proviennent de la Downward API.
 
-Pour une rotation à UUID identique, mettre à jour le coffre, incrémenter dans Git
-`podAnnotations.labops.bingops.com/github-credential-revision`, attendre la
-réconciliation puis révoquer l'ancien token. Le token donne techniquement les
-droits d'écriture du dépôt sélectionné ; les restrictions de chemin et l'absence
-de fusion sont des limites du programme, pas des permissions GitHub par chemin.
-Un compte technique et une revue obligatoire de `master` renforcent la frontière
-indépendamment du bot. Ne pas réutiliser les credentials de la machine Codex ou
-ceux d'un autre service.
+Les Roles de `hermes-remediator` sont nommément liés aux namespaces de la politique :
+lecture des ressources nécessaires, création de pods/eviction ; dans les trois
+namespaces de backup, lecture des CronJobs nommés et lecture/création/suppression
+de Jobs. Aucun droit Secrets/PVC/nœuds, Pod exec, patch de Deployment ou cluster-admin.
+La permission Kubernetes de création de Jobs n'est pas restreinte par template :
+la copie exclusive du CronJob, le grant et les contrôles de cible sont imposés par
+le programme. Les outils du modèle ne permettent pas de contourner ce programme.
+Les crons de briefing n'ont pas le toolset de réparation et ne peuvent pas obtenir
+un grant propriétaire depuis du texte de source ou une alerte.
 
-## Bascule et reconstruction
+## Reconstruction et validation
 
-Le récepteur et les mappings ont été déployés et vérifiés avant la bascule.
-Les trois anciens `discordConfigs` sont remplacés par des destinations internes
-authentifiées ; toutes les routes Alertmanager restent identiques. Les anciens
-mappings `observability-discord` sont conservés sans consommateur actif, pour ne
-pas supprimer ou révoquer implicitement un Secret pendant la migration.
+Restaurer d'abord Bitwarden, stockage, OAuth et PVC Hermes ; les rôles d'exécution
+sont reconstruits depuis Git et les tokens se régénèrent depuis l'identité du Pod.
+Réconcilier Hermes et le bearer dans monitoring avant la configuration Alertmanager.
+Aucun input GitHub n'est requis. La procédure de backup/restore reste SETUP.md.
 
-Ordre : restaurer Bitwarden/storage/OAuth et le PVC, réconcilier Hermes, vérifier
-readiness et entrée authentifiée, réconcilier `observability-hermes`, puis livrer
-la bascule Alertmanager. Vérifier un événement réel et sa résolution via le bot.
-Les anciens credentials webhook restent inutilisés après la bascule ; leur
-suppression/révocation est une opération distincte sur des cibles nommées.
-Ne pas détruire un Secret ou PVC pendant cette migration.
+La bascule initiale a été vérifiée : zéro émetteur Discord webhook, trois
+récepteurs internes, réception d'une vraie alerte KubeJobFailed et publication par
+le bot avec son bouton. Les 37 applications Argo étaient Synced/Healthy et une
+sauvegarde incluant les incidents a été envoyée/relue. L'ancienne création de PR
+était un choix d'implémentation remplacé par la correction directe demandée.
 
-Contrôles sans valeurs sensibles :
+Les tests hors ligne couvrent grants/expiration/cibles/budget, PDB, UID, Pods
+Ready, retry de backup, writer existant, reprise après accusé perdu et refus de
+nettoyage sans succès. Le contrat natif est vérifié contre l'image Hermes publiée.
+Un clic propriétaire réel reste une validation distincte de ces tests.
+
+Pour le test opérateur autorisé, la fixture isolée est exclue de tous les Argo Apps :
 
 ```sh
-kubectl --context labprod -n hermes get deploy,pod,service,endpointslice
-kubectl --context labprod -n hermes get secret hermes-alerts
-kubectl --context labprod -n monitoring get secret observability-hermes
-kubectl --context labprod -n monitoring get alertmanagerconfig discord-routing
+kubectl --context labprod apply -k apps/workloads/hermes/tests/fixtures/remediation
+# Attendre le Pod Running mais non Ready avant de corriger seulement son input.
+kubectl --context labprod apply -f apps/workloads/hermes/tests/fixtures/remediation/recovered-config.yaml
+kubectl --context labprod -n hermes exec -i deploy/hermes-agent -c hermes-agent -- /opt/hermes/.venv/bin/python -B - --permissions < apps/workloads/hermes/tests/live_remediation_acceptance.py
+kubectl --context labprod -n hermes exec -i deploy/hermes-agent -c hermes-agent -- /opt/hermes/.venv/bin/python -B - < apps/workloads/hermes/tests/live_remediation_acceptance.py
+kubectl --context labprod -n gatus delete deployment,configmap hermes-remediation-acceptance
 ```
 
-Tests locaux : `python3 -m unittest discover -s apps/workloads/hermes/tests -q`.
-Ils couvrent HTTP 401/400/200, stockage avant accusé, répétition, résolution pendant
-l'envoi, nouveau cycle, reprise de messages, contrôle propriétaire, isolement des
-tâches, validation des patches et PR brouillon idempotente. Aucun credential ni
-compte réel n'est utilisé ; ils ne remplacent pas la validation propriétaire.
-
-Validation du 2 décembre 2026 : récepteur et gateway prêts, les deux mappings
-Bitwarden présents, refus HTTP 401 sans bearer et acceptation HTTP 200 avec le
-bearer depuis un Job de test dans `monitoring`. Le probe était une résolution
-orpheline explicitement nommée, donc aucun faux incident ni message Discord.
-Le chargement natif a aussi été vérifié dans l'image publiée, sans compte ni PVC ;
-les trois ConfigMaps et le Job de ce test ont ensuite été supprimés.
-
-La [bascule #256](https://github.com/bingops-com/labops/pull/256) est effective :
-configuration chargée avec **zéro émetteur Discord webhook et trois récepteurs
-internes**, rechargement Alertmanager réussi. Une vraie alerte `KubeJobFailed`
-regroupant sept notifications a été acquittée, persistée et publiée dans
-`infrastructure`. Vérification Discord : auteur Hubertnetes, aucun `webhook_id`,
-carte avec bouton actif **Corriger avec un agent**. Les compteurs du nouvel envoi
-HTTP indiquent un succès et aucune erreur. Aucun incident synthétique n'a été publié.
-
-Les 37 applications Argo sont ensuite Synced/Healthy. Une nouvelle sauvegarde
-chiffrée, incluant la base d'incidents de production, a été envoyée et relue avec
-succès ; son Job ponctuel a été retiré après vérification. La sauvegarde planifiée
-reste active. Les clics réels propriétaire et la création d'une PR depuis le bot
-restent à valider après raccordement de `hermes_github_token`. Les tests hors ligne
-ne constituent pas une preuve de clic ou de publication GitHub avec ce futur accès.
+La fixture n'a ni Service, Secret, PVC ou données utilisateur. L'entrée corrigée
+est capturée par le nouveau Pod, ce qui vérifie une vraie réparation et sa readiness.
+Le helper utilise une base temporaire et un acteur explicitement nommé
+`operator-acceptance`, sans événement ni publication Discord. Son mode permissions
+vérifie l'identité réelle et fait un server dry-run de Job sans lancer de backup.
+Ce test ne remplace pas un clic Discord ou la validation d'un incident réel.
