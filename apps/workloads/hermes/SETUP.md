@@ -249,7 +249,9 @@ explicite sur ces noms. Ne jamais les monter dans le Deployment Hermes.
 Le ConfigMap `hermes-restore-validation-scripts-20261202` et les Jobs
 `hermes-snapshot-diagnostic-20261202`, `hermes-backup-acceptance-20261202`,
 `hermes-backup-acceptance2-20261202`, `hermes-restore-acceptance-20261202` et
-`hermes-restore-acceptance2-20261202` sont uniquement les artefacts de ces essais.
+`hermes-restore-acceptance2-20261202` étaient uniquement les artefacts de ces essais
+et ont été supprimés après vérification ; les deux PVC de restauration restent
+conservés. Le CronJob de sauvegarde et le PVC de production restent en place.
 Le diagnostic n'a pas téléchargé de données privées ni de grant en local.
 
 **Acceptation humaine restante :** cliquer Enregistrer/Plus/Moins, retrouver le

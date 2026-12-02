@@ -28,6 +28,24 @@ def alert(status="firing"):
 
 
 class IntakeTests(unittest.TestCase):
+    def test_alertmanager_routes_use_bot_intake_with_dedicated_auth(self):
+        import yaml
+        app = yaml.safe_load((HERE.parents[1]/"gitops/clusters/labprod/monitoring.yaml").read_text())
+        manifest = next(m for m in app["spec"]["source"]["helm"]["valuesObject"]["extraManifests"] if m["kind"] == "AlertmanagerConfig")
+        spec = manifest["spec"]
+        self.assertEqual(spec["route"]["groupBy"], ["cluster", "namespace", "alertname", "severity"])
+        self.assertEqual(spec["route"]["groupWait"], "30s")
+        self.assertEqual(len(spec["inhibitRules"]), 2)
+        receivers = [r for r in spec["receivers"] if r["name"] != "null"]
+        self.assertEqual(len(receivers), 3)
+        for receiver in receivers:
+            self.assertNotIn("discordConfigs", receiver)
+            config = receiver["webhookConfigs"][0]
+            self.assertTrue(config["sendResolved"])
+            self.assertEqual(config["maxAlerts"], 20)
+            self.assertEqual(config["httpConfig"]["authorization"]["credentials"], dict(name="observability-hermes", key="token"))
+            self.assertEqual(config["url"], "http://hermes-alerts.hermes.svc.cluster.local:8788/alertmanager/"+receiver["name"].removeprefix("discord-"))
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)

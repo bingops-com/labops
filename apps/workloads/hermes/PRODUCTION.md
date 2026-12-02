@@ -111,10 +111,11 @@ ceux d'un autre service.
 
 ## Bascule et reconstruction
 
-Cette livraison prépare le récepteur et les mappings. Alertmanager conserve
-encore ses émetteurs Discord pendant la vérification du récepteur. La bascule
-suivante remplace les trois `discordConfigs` par les destinations internes
-authentifiées, en conservant toutes les routes.
+Le récepteur et les mappings ont été déployés et vérifiés avant la bascule.
+Les trois anciens `discordConfigs` sont remplacés par des destinations internes
+authentifiées ; toutes les routes Alertmanager restent identiques. Les anciens
+mappings `observability-discord` sont conservés sans consommateur actif, pour ne
+pas supprimer ou révoquer implicitement un Secret pendant la migration.
 
 Ordre : restaurer Bitwarden/storage/OAuth et le PVC, réconcilier Hermes, vérifier
 readiness et entrée authentifiée, réconcilier `observability-hermes`, puis livrer
@@ -137,3 +138,11 @@ Ils couvrent HTTP 401/400/200, stockage avant accusé, répétition, résolution
 l'envoi, nouveau cycle, reprise de messages, contrôle propriétaire, isolement des
 tâches, validation des patches et PR brouillon idempotente. Aucun credential ni
 compte réel n'est utilisé ; ils ne remplacent pas la validation propriétaire.
+
+Validation du 2 décembre 2026 : récepteur et gateway prêts, les deux mappings
+Bitwarden présents, refus HTTP 401 sans bearer et acceptation HTTP 200 avec le
+bearer depuis un Job de test dans `monitoring`. Le probe était une résolution
+orpheline explicitement nommée, donc aucun faux incident ni message Discord.
+Le chargement natif a aussi été vérifié dans l'image publiée, sans compte ni PVC ;
+les trois ConfigMaps et le Job de ce test ont ensuite été supprimés. La vérification
+d'une vraie publication après la bascule et les clics propriétaire restent distincts.

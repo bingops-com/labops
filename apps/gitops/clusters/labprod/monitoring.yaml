@@ -90,53 +90,38 @@ spec:
               receivers:
                 - name: "null"
                 - name: discord-critical
-                  discordConfigs:
-                    - apiURL: {name: observability-discord, key: critical-url}
+                  webhookConfigs:
+                    - url: http://hermes-alerts.hermes.svc.cluster.local:8788/alertmanager/critical
                       sendResolved: true
-                      username: LabOps labprod · critical
-                      title: '{{`{{ if eq .Status "firing" }}🚨 ALERTE CRITIQUE{{ else }}✅ INCIDENT RÉSOLU{{ end }} · {{ .CommonLabels.alertname }}`}}'
-                      message: |-
-                        {{`{{ if eq .Status "firing" }}**Incident actif**{{ else }}**Retour à la normale**{{ end }}
-                        **Cluster :** {{ .CommonLabels.cluster }} · **Sévérité :** {{ .CommonLabels.severity }}
-                        {{ if .CommonLabels.namespace }}**Namespace :** {{ .CommonLabels.namespace }}{{ end }}
-                        **Occurrences :** {{ len .Alerts }}
-                        {{ range .Alerts }}
-                        • {{ if .Annotations.summary }}{{ .Annotations.summary }}{{ else }}{{ .Labels.alertname }}{{ end }}
-                        {{ if .Annotations.description }}  {{ .Annotations.description }}{{ end }}
-                        {{ if .Annotations.dashboard_url }}  [Dashboard]({{ .Annotations.dashboard_url }}){{ end }}{{ if .Annotations.runbook_url }} · [Runbook]({{ .Annotations.runbook_url }}){{ end }}
-                        {{ end }}`}}
+                      maxAlerts: 20
+                      httpConfig:
+                        authorization:
+                          type: Bearer
+                          credentials:
+                            name: observability-hermes
+                            key: token
                 - name: discord-infrastructure
-                  discordConfigs:
-                    - apiURL: {name: observability-discord, key: infrastructure-url}
+                  webhookConfigs:
+                    - url: http://hermes-alerts.hermes.svc.cluster.local:8788/alertmanager/infrastructure
                       sendResolved: true
-                      username: LabOps labprod · infrastructure
-                      title: '{{`{{ if eq .Status "firing" }}⚠️ INFRASTRUCTURE{{ else }}✅ INFRA RÉTABLIE{{ end }} · {{ .CommonLabels.alertname }}`}}'
-                      message: |-
-                        {{`{{ if eq .Status "firing" }}**Incident actif**{{ else }}**Retour à la normale**{{ end }}
-                        **Cluster :** {{ .CommonLabels.cluster }} · **Sévérité :** {{ .CommonLabels.severity }}
-                        {{ if .CommonLabels.namespace }}**Namespace :** {{ .CommonLabels.namespace }}{{ end }}
-                        **Occurrences :** {{ len .Alerts }}
-                        {{ range .Alerts }}
-                        • {{ if .Annotations.summary }}{{ .Annotations.summary }}{{ else }}{{ .Labels.alertname }}{{ end }}
-                        {{ if .Annotations.description }}  {{ .Annotations.description }}{{ end }}
-                        {{ if .Annotations.dashboard_url }}  [Dashboard]({{ .Annotations.dashboard_url }}){{ end }}{{ if .Annotations.runbook_url }} · [Runbook]({{ .Annotations.runbook_url }}){{ end }}
-                        {{ end }}`}}
+                      maxAlerts: 20
+                      httpConfig:
+                        authorization:
+                          type: Bearer
+                          credentials:
+                            name: observability-hermes
+                            key: token
                 - name: discord-applications
-                  discordConfigs:
-                    - apiURL: {name: observability-discord, key: applications-url}
+                  webhookConfigs:
+                    - url: http://hermes-alerts.hermes.svc.cluster.local:8788/alertmanager/applications
                       sendResolved: true
-                      username: LabOps labprod · applications
-                      title: '{{`{{ if eq .Status "firing" }}⚠️ APPLICATION{{ else }}✅ APPLICATION RÉTABLIE{{ end }} · {{ .CommonLabels.alertname }}`}}'
-                      message: |-
-                        {{`{{ if eq .Status "firing" }}**Incident actif**{{ else }}**Retour à la normale**{{ end }}
-                        **Cluster :** {{ .CommonLabels.cluster }} · **Sévérité :** {{ .CommonLabels.severity }}
-                        {{ if .CommonLabels.namespace }}**Namespace :** {{ .CommonLabels.namespace }}{{ end }}
-                        **Occurrences :** {{ len .Alerts }}
-                        {{ range .Alerts }}
-                        • {{ if .Annotations.summary }}{{ .Annotations.summary }}{{ else }}{{ .Labels.alertname }}{{ end }}
-                        {{ if .Annotations.description }}  {{ .Annotations.description }}{{ end }}
-                        {{ if .Annotations.dashboard_url }}  [Dashboard]({{ .Annotations.dashboard_url }}){{ end }}{{ if .Annotations.runbook_url }} · [Runbook]({{ .Annotations.runbook_url }}){{ end }}
-                        {{ end }}`}}
+                      maxAlerts: 20
+                      httpConfig:
+                        authorization:
+                          type: Bearer
+                          credentials:
+                            name: observability-hermes
+                            key: token
         grafana:
           readinessProbe:
             httpGet:
