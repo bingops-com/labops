@@ -284,7 +284,7 @@ def register(ctx,config,store):
             try:return json.dumps(_handler(params),ensure_ascii=False)
             except Exception as error:return json.dumps(dict(ok=False,error=type(error).__name__,detail='Update unavailable or outside its owner scope; no bypass or success claimed.'))
         ctx.register_tool(name=name,toolset='software_updates',handler=guarded,schema=dict(name=name,description=description_,parameters=dict(type='object',properties=dict(request_id=dict(type='string'),**properties),required=['request_id',*properties],additionalProperties=False)))
-    def attach(bot,adapter):
+    def wire_software_updates(bot,adapter):
         runtime=Runtime(bot,config,store);bot.add_listener(runtime.on_ready,'on_ready');bot.add_listener(runtime.on_interaction,'on_interaction')
         if bot.is_ready():asyncio.create_task(runtime.on_ready(),name='software-updates-ready')
-    ctx.register_platform_handler('discord',attach)
+    ctx.register_platform_handler('discord',wire_software_updates)

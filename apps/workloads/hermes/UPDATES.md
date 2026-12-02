@@ -100,3 +100,24 @@ heure), et `items` (`component`, `before`, `after`). Ce test prépare/rend les v
 sélectionnées sur le runner et ne pousse aucun commit. Une vraie mise à jour
 nécessite un clic du propriétaire sur les versions sélectionnées ; installer ce
 parcours ne constitue pas une autorisation de mettre à jour tout le cluster.
+
+## Réception opérateur du 2 décembre 2026
+
+Le workflow `46987429628` (`ba9e795002f94c6b`) a préparé/rendu la proposition
+cert-manager v1.20.0 → v1.21.3 en mode dry-run sur le commit
+`a11457160cf6b0e0c4615f5018f951fe57acf904`. Il a réussi sans publier de pin ni
+mettre à jour le cluster. Une sélection éphémère avec acteur operator-acceptance
+a confirmé une dépendance éligible et quatre versions hors périmètre/revue majeure,
+sans faux clic, job natif, demande persistante ou événement Discord propriétaire.
+Le bouton est ajouté au message existant `1577710782928650273`.
+
+La vérification réelle a révélé une collision entre noms qualifiés de factories
+(`register.<locals>.attach`) : Hermes déduplique par plugin et qualname sans module.
+La factory de mises à jour porte désormais un nom unique ; le contrat natif
+exerce le vrai `_wire_plugin_handlers` deux fois et vérifie les trois factories /
+sept listeners, sans connexion Discord. Une factory enregistrée ne constitue pas,
+à elle seule, une preuve de câblage effectif.
+
+Le lancement réel par le propriétaire reste conditionné à la connexion GitHub
+dédiée. Aucun credential n'a été créé/copié et aucune dépendance du cluster n'a
+été mise à jour par la réception opérateur.
