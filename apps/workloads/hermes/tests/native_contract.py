@@ -66,6 +66,7 @@ def main():
             assert created["schedule"]["kind"]=="once" and created["repeat"]["times"]==1
             assert created["deliver"]=="discord:333" and created["enabled_toolsets"]==["production_agent"]
             assert "grace_minutes" not in created
+            assert created["wrap_response"] is False
             assert store.get("incident-thread:333")["grant_id"]=="offline-contract-click"
             await runtime.on_interaction(click)
             assert len(jobs.list_jobs(True))==9, "repeat callback created a second repair job"

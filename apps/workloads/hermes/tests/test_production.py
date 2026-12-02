@@ -157,6 +157,7 @@ class ProductionUiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(kwargs["deliver"], "discord:333")
         self.assertEqual(kwargs["repeat"], 1)
         self.assertNotIn("grace_minutes",kwargs)
+        self.assertFalse(kwargs["wrap_response"])
         self.assertEqual(self.store.get("incident-thread:333"), dict(incident_id=self.ident, cycle=1, grant_id="test-click"))
 
     async def test_bot_reuses_only_its_own_incident_message(self):
