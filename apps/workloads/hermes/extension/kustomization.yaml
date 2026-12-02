@@ -11,3 +11,6 @@ configMapGenerator:
       - collectors.py
       - discord_ui.py
       - health.py
+      - incidents.py
+      - production_ui.py
+      - repository.py

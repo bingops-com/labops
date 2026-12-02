@@ -65,6 +65,15 @@ reactivation. A fresh Pod may require an owner-approved device login. The
 the Discord IDs, OAuth approval, read-only observer, activation order and restore
 acceptance. The PVC alone is not an off-site backup.
 
+For production Discord notifications, restore the dedicated Bitwarden
+`hermes_alerts_relay_token` to both Hermes and monitoring before switching
+Alertmanager's receivers. Verify the internal authenticated intake and bot first;
+do not remove a working notification route during bootstrap. The optional
+`hermes_github_token` is separate and repository-scoped: diagnosis needs no GitHub
+write grant, while creating draft correction PRs does. The
+[production notification runbook](../apps/workloads/hermes/PRODUCTION.md) owns
+credential recovery/rotation, the two owner actions and the cutover order.
+
 
 1. Restore operator credentials, Proxmox networking and Tailscale routing.
 2. Recreate Terraform-owned `labmgmt`; verify Talos and Kubernetes APIs.
