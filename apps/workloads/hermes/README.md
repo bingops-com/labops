@@ -159,6 +159,16 @@ reconnus après une mise à jour.
 | Historique | Éditions précédentes, privées, paginées, 90 jours par défaut. |
 | Favoris | Favoris privés, paginés, sans expiration. |
 
+La carte météo privilégie une lecture en quelques secondes : température actuelle
+à Antibes, ciel, ressenti, minima/maxima, pluie et vent, puis quatre créneaux
+horaires et trois jours en lignes compactes. Les chiffres proviennent directement
+du [snapshot Open-Meteo](https://open-meteo.com/en/docs), avec son heure de collecte
+Paris dans le pied de carte. Il s'agit du dernier relevé collecté, actualisé par
+le briefing de 07:30 ou le bouton Actualiser, sans actualisation en continu.
+Les données manquantes ne sont pas estimées par le modèle et une ancienne archive
+sans température actuelle conserve l'intitulé « prévisions ». Les détails et
+interactions restent accessibles dans le menu, sans conseil long sur la carte.
+
 On peut aussi mentionner le bot pour discuter normalement. Les instructions et
 préférences du salon sont injectées dans sa session, et les fils créés par
 Discuter conservent le contexte de la publication d'origine. Après un changement

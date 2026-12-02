@@ -91,13 +91,26 @@ def feed(source, *, now=None, lookback_days=7):
 
 def weather(config):
     query = urlencode(dict(latitude=config["latitude"], longitude=config["longitude"], timezone="Europe/Paris", forecast_days=4,
+                           temperature_unit="celsius", wind_speed_unit="kmh",
+                           current="temperature_2m,apparent_temperature,weather_code,is_day,wind_speed_10m",
+                           hourly="temperature_2m,weather_code,is_day",
                            daily="weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max,sunrise,sunset"))
     url = "https://api.open-meteo.com/v1/forecast?" + query
     data = fetch(url, json_data=True)
-    return [dict(title=f"Antibes · {day}", url=url + "&start_date=" + day + "&end_date=" + day,
-                 excerpt=json.dumps({key: value[i] for key, value in data["daily"].items()}, ensure_ascii=False),
-                 tags=["Antibes", "météo"], source="Open-Meteo", published=day)
-            for i, day in enumerate(data["daily"]["time"])]
+    current, hourly = data.get("current", {}), data.get("hourly", {})
+    # Compare local ISO instants from the same API response, including midnight.
+    upcoming = [dict(time=stamp, **{key: values[i] for key, values in hourly.items() if key != "time"})
+                for i, stamp in enumerate(hourly.get("time", [])) if stamp > current.get("time", "")][:4] if current else []
+    collected = datetime.now(timezone.utc).isoformat()
+    result = []
+    for i, day in enumerate(data["daily"]["time"]):
+        facts = {key: value[i] for key, value in data["daily"].items()}
+        facts["collected_at"] = collected
+        if current.get("time", "").startswith(day):
+            facts.update(current=current, hourly=upcoming)
+        result.append(dict(title=f"Antibes · {day}", url=url + "&start_date=" + day + "&end_date=" + day,
+                           excerpt=json.dumps(facts, ensure_ascii=False), tags=["Antibes", "météo"], source="Open-Meteo", published=day))
+    return result
 
 
 def releases(repositories):

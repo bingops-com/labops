@@ -65,27 +65,60 @@ def number(value):
     return f"{value:g}".replace(".", ",") if isinstance(value, (float, int)) else "—"
 
 
+def weather_sky(code, is_day=1):
+    if code == 0: return ("☀️", "Ciel dégagé") if is_day else ("🌙", "Ciel dégagé")
+    if code == 1: return ("🌤️", "Peu nuageux") if is_day else ("🌙", "Peu nuageux")
+    if code == 2: return ("⛅", "Éclaircies") if is_day else ("☁️", "Nuages épars")
+    if code == 3: return "☁️", "Couvert"
+    if code in {45, 48}: return "🌫️", "Brouillard"
+    if code in {51, 53, 55}: return "🌦️", "Bruine"
+    if code in {56, 57, 66, 67}: return "🌧️", "Pluie verglaçante"
+    if code in {61, 63, 65}: return "🌧️", "Pluie"
+    if code in {71, 73, 75, 77, 85, 86}: return "🌨️", "Neige"
+    if code in {80, 81, 82}: return "🌦️", "Averses"
+    if code in {95, 96, 99}: return "⛈️", "Orage"
+    return "", "Prévisions"
+
+
+def degrees(value):
+    return f"{value:.0f}°" if isinstance(value, (int, float)) else "—"
+
+
 def weather_card(embed, items, store):
     facts = [source_facts(entry, store) for entry in items]
-    if not facts or not all("temperature_2m_max" in day for day in facts):
+    if not facts or not all("temperature_2m_max" in day and "time" in day for day in facts):
         return False
+    facts.sort(key=lambda day: day["time"])
     today = facts[0]
-    date = datetime.fromisoformat(today["time"])
-    embed.title = f"Antibes · {DAYS[date.weekday()].lower()} {date.day} {MONTHS[date.month]}"
-    sky = {0: "☀️ Ciel dégagé", 1: "🌤️ Principalement dégagé", 2: "⛅ Éclaircies", 3: "☁️ Ciel couvert",
-           45: "🌫️ Brouillard", 48: "🌫️ Brouillard givrant"}.get(today.get("weather_code"), "Prévisions du jour")
-    embed.description = sky
-    for label, value in (("Températures", f"**{number(today.get('temperature_2m_min'))} → {number(today.get('temperature_2m_max'))} °C**"),
-                         ("Pluie", f"**{number(today.get('precipitation_probability_max'))} %**"),
-                         ("Vent max.", f"**{number(today.get('wind_speed_10m_max'))} km/h**")):
-        embed.add_field(name=label, value=value, inline=True)
-    for day in facts[1:4]:
-        date = datetime.fromisoformat(day["time"])
-        embed.add_field(name=f"{DAYS[date.weekday()]} {date.day:02}",
-                        value=f"{number(day.get('temperature_2m_min'))} → **{number(day.get('temperature_2m_max'))} °C**\nPluie {number(day.get('precipitation_probability_max'))} %", inline=True)
-    if items[0].get("why"):
-        embed.add_field(name="Pour sortir", value=safe(items[0]["why"], 180), inline=False)
-    embed.add_field(name="Prévisions", value=f"[Open-Meteo]({items[0]['url']}) · susceptibles d’évoluer", inline=False)
+    current = today.get("current", {})
+    icon, sky = weather_sky(current.get("weather_code", today.get("weather_code")), current.get("is_day", 1))
+    if isinstance(current.get("temperature_2m"), (int, float)):
+        embed.title = f"Antibes · {degrees(current['temperature_2m'])}"
+    else:
+        embed.title = "Antibes · prévisions"
+    high_low = f"↑ {degrees(today.get('temperature_2m_max'))}  ↓ {degrees(today.get('temperature_2m_min'))}"
+    feels = f"Ressenti {degrees(current['apparent_temperature'])} · " if isinstance(current.get("apparent_temperature"), (int, float)) else ""
+    wind_label = "Vent" if "wind_speed_10m" in current else "Vent max."
+    wind = current.get("wind_speed_10m", today.get("wind_speed_10m_max"))
+    embed.description = (f"{icon} **{sky}**\n{feels}{high_low}\n"
+                         f"Pluie {number(today.get('precipitation_probability_max'))} % · {wind_label} {number(wind)} km/h")
+    hours = today.get("hourly", [])[:4]
+    if hours:
+        embed.add_field(name="Prochaines heures", value=" · ".join(
+            f"{datetime.fromisoformat(hour['time']):%H} h {weather_sky(hour.get('weather_code'), hour.get('is_day', 1))[0]} **{degrees(hour.get('temperature_2m'))}**"
+            for hour in hours), inline=False)
+    if len(facts) > 1:
+        embed.add_field(name="À venir", value="\n".join(
+            f"{DAYS[datetime.fromisoformat(day['time']).weekday()]} {weather_sky(day.get('weather_code'))[0]}  "
+            f"{degrees(day.get('temperature_2m_min'))} — **{degrees(day.get('temperature_2m_max'))}** · {number(day.get('precipitation_probability_max'))} %"
+            for day in facts[1:4]), inline=False)
+    embed.url = items[0]["url"]
+    # The source snapshot time, never the time this persistent message is repainted.
+    stamp = datetime.fromisoformat(today.get("collected_at", today["time"]))
+    if stamp.tzinfo is not None:
+        stamp = stamp.astimezone(ZoneInfo("Europe/Paris"))
+    label = stamp.strftime("%d/%m %H:%M") if today.get("collected_at") else stamp.strftime("%d/%m")
+    embed.set_footer(text=f"Open-Meteo · {label} Paris · {signature('weather')}")
     return True
 
 
@@ -137,7 +170,8 @@ def embed_for(briefing, channel, item=-1, *, store=None):
                             value=channel.get("empty_message", "Les contenus précédents restent dans l’historique."), inline=False)
         if "\n⚠" in payload["summary"]:
             embed.add_field(name="Collecte partielle", value=safe(payload["summary"].split("\n⚠", 1)[1], 350), inline=False)
-    embed.set_footer(text=f"{stamp.day:02} {MONTHS[stamp.month]} · {stamp:%H:%M} Paris  /  {signature(payload['channel'])}")
+    if not embed.footer.text:
+        embed.set_footer(text=f"{stamp.day:02} {MONTHS[stamp.month]} · {stamp:%H:%M} Paris  /  {signature(payload['channel'])}")
     return embed
 
 

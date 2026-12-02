@@ -43,13 +43,16 @@ channels:
     repeat_sources: true
     title: Antibes · météo et prévisions
     emoji: 🌤️
-    color: 15908647
+    color: 8103895
     schedule: 30 7 * * *
     max_items: 4
-    instructions: Météo à Antibes aujourd'hui et trois prochains jours. Températures
-      en °C, probabilité de pluie, vent en km/h, conseils concrets pour sortir. Explique
-      les codes météo WMO sans présenter une prévision comme certaine. Cite Open-Meteo
-      et l'heure de collecte. Ne fabrique aucune alerte officielle.
+    instructions: Météo à Antibes, présentation concise inspirée de Météo Apple.
+      Inclure les quatre journées dans l'ordre chronologique. Résumé de 20 mots maximum.
+      Pour chaque journée, titre court et une seule phrase de 15 mots maximum ;
+      aucun paragraphe de conseils. Températures en °C, pluie en %, vent en km/h.
+      Le tableau affiche directement les données Open-Meteo (température actuelle,
+      ressenti, heures et prochains jours). Les valeurs actuelles sont celles du
+      dernier relevé, pas des observations en continu. Ne fabrique aucune alerte.
     weather:
       latitude: 43.5804
       longitude: 7.1251
