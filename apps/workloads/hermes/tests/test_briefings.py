@@ -149,6 +149,18 @@ class ScheduleTests(unittest.TestCase):
 
 
 class CollectorTests(unittest.TestCase):
+    def test_large_cluster_preserves_argo_events_and_exact_counts(self):
+        pods = [dict(name=f"pod-{i}", namespace="test", phase="Running", ready=True, restarts=0) for i in range(2000)]
+        pods.append(dict(name="failed-job", namespace="test", phase="Failed", restarts=2))
+        apps = [dict(name="app", health="Degraded", sync="OutOfSync")]
+        events = [dict(reason="FailedScheduling", last_observed="2026-12-02T10:00:00Z")]
+        observation = json.loads(json.dumps(collectors.compact_observation(dict(pods=pods, applications=apps, events=events))))
+        self.assertEqual(observation["pods"]["total"], 2001)
+        self.assertEqual(observation["pods"]["phases"]["Running"], 2000)
+        self.assertEqual(observation["applications"]["attention"], apps)
+        self.assertEqual(observation["events"]["recent"], events)
+        self.assertLess(len(json.dumps(observation)), 4000)
+
     @patch.object(collectors, "fetch")
     def test_rss_dates_atom_and_tracking(self, fetch):
         fetch.return_value = b'<rss><channel><item><title>A &amp; B</title><link>https://example.com/news</link><pubDate>Tue, 01 Dec 2026 10:00:00 GMT</pubDate><description>&lt;b&gt;source&lt;/b&gt;</description></item></channel></rss>'
@@ -170,6 +182,20 @@ class CollectorTests(unittest.TestCase):
         base = dict(title="DevOps Engineer", address=dict(isOverseas=False), description="Kubernetes", metadata=dict(jobDetailsUrl="https://www.mycareersfuture.gov.sg/job/test", expiryDate="2999-01-01"))
         fetch.return_value = dict(results=[base, dict(base, title="Sales"), dict(base, address=dict(isOverseas=True)), dict(base, metadata=dict(expiryDate="2000-01-01"))])
         self.assertEqual(len(collectors.jobs(dict(queries=["devops"]))), 1)
+
+    @patch.object(collectors, "fetch")
+    def test_jobs_require_explicit_sponsorship_without_local_only_or_negative_terms(self, fetch):
+        base = dict(title="DevOps Engineer", address=dict(isOverseas=False), metadata=dict(jobDetailsUrl="https://example.com/job", expiryDate="2999-01-01"))
+        descriptions = ["Kubernetes. Visa sponsorship is available.", "Relocation support and Kubernetes.",
+                        "No visa sponsorship. Visa sponsorship is available.", "We do not provide visa sponsorship.",
+                        "Singaporeans and PRs only. Visa sponsorship is available.",
+                        "Must have an existing work pass. Visa sponsorship is available."]
+        fetch.return_value = dict(results=[dict(base, description=description) for description in descriptions])
+        rows = collectors.jobs(dict(queries=["devops"], require_explicit_sponsorship=True))
+        self.assertEqual(len(rows), 1)
+        details = json.loads(rows[0]["excerpt"])
+        self.assertIn("Visa sponsorship is available", details["sponsorship_evidence"])
+        self.assertIn("confirmer", details["work_pass"])
 
 
 class DiscordTests(unittest.IsolatedAsyncioTestCase):
@@ -200,10 +226,34 @@ class DiscordTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_native_discord_component_and_embed_limits(self):
         view = view_for(self.briefing)
-        self.assertEqual(len([c for c in view.children if getattr(c, "label", None) in {"Read more", "Save", "Dismiss", "More like this", "Less like this", "Refresh", "Ask Hermes"}]), 7)
+        self.assertEqual(len(view.children), 5)  # One selector and four board actions.
+        details = view_for(self.briefing, 0)
+        self.assertEqual(len(details.children), 7)
+        self.assertEqual({c.custom_id.split(":")[2] for c in details.children}, {"details", "save", "dismiss", "more", "less", "refresh", "ask"})
         self.assertTrue(all(len(c.custom_id) <= 100 for c in view.children))
         self.assertLessEqual(len(embed_for(self.briefing, self.config["channels"]["weather"])), 6000)
-        self.assertEqual(len(view.to_components()), 4)
+        self.assertEqual(len(view.to_components()), 2)
+
+    async def test_weather_metrics_use_collected_numbers_not_model_text(self):
+        source = self.store.sources("weather", [dict(url="https://example.com/weather", excerpt=json.dumps(dict(time="2026-12-02", temperature_2m_min=6.8, temperature_2m_max=14.6, precipitation_probability_max=0, wind_speed_10m_max=11, weather_code=0)))])[0]
+        ident = self.store.enqueue("weather", "A misleading model claim", [dict(source_id=source["source_id"], title="Forecast", summary="999 degrees", why="Take a jacket")])
+        card = embed_for(self.store.briefing(ident), dict(title="Weather", layout="weather"), store=self.store)
+        self.assertIn("14,6", card.fields[0].value)
+        self.assertNotIn("999", str(card.to_dict()))
+        self.assertTrue(all(len(f.value) <= 1024 for f in card.fields))
+
+    async def test_presentation_refresh_retains_message_and_dismissal(self):
+        self.store.put("channels", dict(weather=777))
+        self.store.delivered(self.ident, 777, 888)
+        self.config["discord"]["owner_id"] = "222222222222222"
+        self.runtime.publish = AsyncMock()
+        await self.runtime.refresh_boards()
+        self.runtime.publish.assert_awaited_once()
+        self.assertEqual(self.store.board("weather")["message_id"], "888")
+        self.runtime.publish.reset_mock()
+        self.store.put(f"dismissed:222222222222222:{self.ident}:-1", True)
+        await self.runtime.refresh_boards()
+        self.runtime.publish.assert_not_awaited()
 
     async def test_provisioned_display_name_preserves_identity_and_manual_renames(self):
         class Category:
@@ -249,6 +299,45 @@ class DiscordTests(unittest.IsolatedAsyncioTestCase):
         await self.runtime.publish(self.briefing)
         existing.edit.assert_awaited_once()
         channel.send.assert_not_awaited()
+
+    async def test_category_migration_keeps_channels_messages_and_favourites(self):
+        class Category:
+            def __init__(self, ident):
+                self.id, self.text_channels = ident, []
+                self.edit = AsyncMock()
+        class TextChannel:
+            id, category_id = 777, 42
+            edit = AsyncMock()
+        personal, labops, target = Category(42), Category(43), TextChannel()
+        lookup = {42: personal, 43: labops, 777: target}
+        guild = types.SimpleNamespace(default_role=object(), me=object(), categories=[personal, labops],
+                                      get_member=Mock(return_value=object()), get_channel=lookup.get,
+                                      create_text_channel=AsyncMock(), create_category=AsyncMock())
+        self.bot.get_guild.return_value = guild
+        self.config["discord"].update(category="Personal", categories=dict(labops="LabOps"))
+        self.config["channels"]["weather"]["category"] = "labops"
+        self.store.put("category_id", 42)  # Legacy default-category state.
+        self.store.put("categories", dict(labops=43))
+        self.store.put("channels", dict(weather=777))
+        self.store.delivered(self.ident, 777, 888)
+        self.store.interact("owner-save", self.config["discord"]["owner_id"], "save", self.ident, 0)
+        with patch("labops_daily_test.discord_ui.discord.CategoryChannel", Category), patch("labops_daily_test.discord_ui.discord.TextChannel", TextChannel):
+            await self.runtime.ensure_channels()
+            self.assertIs(target.edit.call_args.kwargs["category"], labops)
+            self.assertEqual(self.store.board("weather")["message_id"], "888")
+            self.assertEqual(len(self.store.saved(self.config["discord"]["owner_id"])), 1)
+            self.assertEqual(self.store.get("categories"), dict(default=42, labops=43))
+            guild.create_text_channel.assert_not_awaited()
+            guild.create_category.assert_not_awaited()
+            target.category_id = 43
+            target.edit.reset_mock()
+            await self.runtime.ensure_channels()
+            self.assertNotIn("category", target.edit.call_args.kwargs)
+            target.category_id = 999
+            target.edit.reset_mock()
+            with self.assertRaises(ValueError):
+                await self.runtime.ensure_channels()
+            target.edit.assert_not_awaited()
 
     async def test_other_users_denied_before_state_or_model_work(self):
         interaction = Mock(data=dict(custom_id=f"ldb:a:save:{self.ident}:-1"), user=Mock(id=9), guild_id=111111111111111,
@@ -340,7 +429,15 @@ class BackupAndConfigurationTests(unittest.TestCase):
             restore = load_script("hermes_restore_roundtrip", HERE/"backup/restore.py")
             destination = root/"restored"
             destination.mkdir()
-            restore.restore(output/"hermes.tar.gz", destination, output)
+            original_copystat = shutil.copystat
+
+            def pvc_copystat(source, target, **kwargs):
+                if Path(target) == destination:
+                    raise PermissionError("fsGroup cannot change metadata of the PVC mount root")
+                return original_copystat(source, target, **kwargs)
+
+            with patch.object(shutil, "copystat", side_effect=pvc_copystat):
+                restore.restore(output/"hermes.tar.gz", destination, output)
             with closing(sqlite3.connect(destination/"state.db")) as restored:
                 self.assertEqual(restored.execute("SELECT value FROM fixture").fetchone()[0], 42)
             with closing(sqlite3.connect(destination/"idle.db")) as restored:

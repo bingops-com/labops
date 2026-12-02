@@ -8,8 +8,12 @@ discord:
   guild_id: '1305670300926607370'
   owner_id: '1222718025220755508'
   category: 〔📰〕 daily briefing
+  categories:
+    labops: 〔🛟〕 labops
 channels:
   weather:
+    heading: Antibes, aujourd’hui
+    layout: weather
     repeat_sources: true
     title: Antibes · météo et prévisions
     emoji: 🌤️
@@ -25,6 +29,7 @@ channels:
       longitude: 7.1251
     discord_name: 「🌤️」weather
   devops-news:
+    heading: Le point DevOps
     title: DevOps, Cloud et Kubernetes
     emoji: ⚙️
     color: 5217529
@@ -49,6 +54,7 @@ channels:
           - Cloud-native
     discord_name: 「⚙️」devops-news
   ai-news:
+    heading: Le point IA
     title: IA · modèles, agents et outils
     emoji: 🧠
     color: 11044607
@@ -79,6 +85,9 @@ channels:
           - agents
     discord_name: 「🧠」ai-news
   labops-status:
+    category: labops
+    heading: Labprod, en un regard
+    layout: infrastructure
     repeat_sources: true
     title: LabOps · état et événements
     emoji: 🛟
@@ -93,6 +102,8 @@ channels:
       endpoint: https://192.168.10.160:6443
     discord_name: 「🛟」labops-status
   software-updates:
+    category: labops
+    heading: Les versions à surveiller
     title: LabOps · nouvelles versions
     emoji: 📦
     color: 7581695
@@ -106,22 +117,35 @@ channels:
     inventory: true
     discord_name: 「📦」software-updates
   singapore-jobs:
+    heading: Prochain arrêt, Singapour
+    empty_title: Aucune nouvelle piste avec sponsoring explicite
+    empty_message: Les offres au sponsoring inconnu ou exigeant déjà un pass sont
+      écartées. La veille ne couvre pas tous les employeurs de Singapour.
     title: Singapour · opportunités DevOps
     emoji: 🇸🇬
     color: 15300404
     schedule: 50 7 * * *
-    instructions: Nouvelles offres DevOps, SRE, Platform et Cloud à Singapour. Priorité
-      aux rôles techniques Kubernetes, Linux, GitOps, IaC et automatisation. Affiche
-      employeur, date, salaire SGD seulement s'il est publié, expérience et lien direct.
-      Ne suppose ni sponsoring de visa ni éligibilité au travail. Écarte doublons,
-      offres expirées et rôles commerciaux. Si aucun résultat fiable, dis-le.
+    instructions: Recherche pour une candidature depuis l'étranger, sans pass de travail
+      singapourien existant. DevOps, SRE, Platform et Cloud, avec Kubernetes, Linux,
+      GitOps et IaC. Ne présente que les annonces où le collecteur a trouvé une mention
+      explicite de sponsoring et cite sa preuve. Une mention ne garantit ni visa ni
+      éligibilité au MOM. Exclue les postes réservés aux citoyens/PR, ceux exigeant un
+      pass existant, et le sponsoring inconnu. Indique employeur, date, salaire SGD
+      seulement s'il est publié, expérience et lien source. MyCareersFuture est une
+      source de veille publique; sa candidature exige Singpass et est réservée aux
+      citoyens/PR. Oriente vers le site carrière employeur sans inventer de lien.
+      Si aucune piste avec sponsoring explicite n'est trouvée,
+      dis-le clairement, sans conclure qu'aucun employeur ne recrute à Singapour.
     jobs:
+      require_explicit_sponsorship: true
       queries:
         - devops
         - site reliability engineer
         - platform engineer
     discord_name: 「🇸🇬」singapore-jobs
   cka-training:
+    heading: Ton défi Kubernetes
+    layout: exercise
     repeat_sources: true
     title: CKA · pratique quotidienne
     emoji: ⚓
@@ -162,6 +186,7 @@ channels:
           Vérifie disponibilité et placement; n'utilise jamais labprod.
     discord_name: 「⚓」cka-training
   tech-discovery:
+    heading: À essayer dans le lab
     title: Découvertes open source et self-hosted
     emoji: 🔭
     color: 4707190
