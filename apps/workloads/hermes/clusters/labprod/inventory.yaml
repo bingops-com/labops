@@ -1,0 +1,53 @@
+---
+repositories:
+  - repo: traefik/traefik-helm-chart
+    installed: v40.2.0
+    tag_prefix: v
+    component: traefik
+    version_kind: chart
+  - repo: cert-manager/cert-manager
+    installed: v1.20.0
+    tag_prefix: ''
+    component: cert-manager
+    version_kind: chart
+  - repo: cloudnative-pg/charts
+    installed: cloudnative-pg-v0.29.0
+    tag_prefix: cloudnative-pg-v
+    component: cloudnative-pg
+    version_kind: chart
+  - repo: prometheus-community/helm-charts
+    installed: kube-prometheus-stack-87.19.0
+    tag_prefix: kube-prometheus-stack-
+    component: kube-prometheus-stack
+    version_kind: chart
+  - repo: goauthentik/helm
+    installed: authentik-2026.5.5
+    tag_prefix: authentik-
+    component: authentik
+    version_kind: chart
+  - repo: bitwarden/helm-charts
+    installed: sm-operator-2.0.3
+    tag_prefix: sm-operator-
+    component: sm-operator
+    version_kind: chart
+  - repo: argoproj/argo-helm
+    installed: argo-cd-7.8.27
+    tag_prefix: argo-cd-
+    component: argo-cd
+    version_kind: chart
+  - repo: kubernetes/kubernetes
+    installed: v1.36.1
+    component: Kubernetes
+    version_kind: application
+  - repo: siderolabs/talos
+    installed: v1.13.3
+    component: Talos
+    version_kind: application
+  - repo: NousResearch/hermes-agent
+    installed: v0.23.5
+    component: Hermes
+    version_kind: application
+  - repo: rommapp/romm
+    installed: 5.3.1
+    component: RomM
+    version_kind: application

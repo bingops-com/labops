@@ -1,0 +1,177 @@
+---
+version: 1
+timezone: Europe/Paris
+archive_days: 90
+refresh_cooldown_seconds: 300
+discord:
+  application_id: '1577693715756228769'
+  guild_id: '1305670300926607370'
+  owner_id: '1222718025220755508'
+  category: 〔📰〕 daily briefing
+channels:
+  weather:
+    repeat_sources: true
+    title: Antibes · météo et prévisions
+    emoji: 🌤️
+    color: 15908647
+    schedule: 30 7 * * *
+    max_items: 4
+    instructions: Météo à Antibes aujourd'hui et trois prochains jours. Températures
+      en °C, probabilité de pluie, vent en km/h, conseils concrets pour sortir. Explique
+      les codes météo WMO sans présenter une prévision comme certaine. Cite Open-Meteo
+      et l'heure de collecte. Ne fabrique aucune alerte officielle.
+    weather:
+      latitude: 43.5804
+      longitude: 7.1251
+    discord_name: 「🌤️」weather
+  devops-news:
+    title: DevOps, Cloud et Kubernetes
+    emoji: ⚙️
+    color: 5217529
+    schedule: 34 7 * * *
+    instructions: Sélectionne les nouvelles pertinentes pour un ingénieur DevOps qui
+      utilise Kubernetes, Talos, Argo CD, Terraform, Proxmox et Cloudflare. Privilégie
+      les annonces des mainteneurs; date, source, impact concret et intérêt pour LabOps.
+      Évite les annonces déjà publiées. Différencie annonce et version stable.
+    feeds:
+      - name: Kubernetes
+        url: https://kubernetes.io/feed.xml
+        tags:
+          - Kubernetes
+      - name: Cloudflare
+        url: https://blog.cloudflare.com/rss/
+        tags:
+          - Cloudflare
+          - Cloud
+      - name: CNCF
+        url: https://www.cncf.io/feed/
+        tags:
+          - Cloud-native
+    discord_name: 「⚙️」devops-news
+  ai-news:
+    title: IA · modèles, agents et outils
+    emoji: 🧠
+    color: 11044607
+    schedule: 38 7 * * *
+    instructions: 'Nouveautés IA utiles au quotidien : modèles, agents, outils de
+      développement, auto-hébergement et interopérabilité. Présente les limites des
+      annonces et les prérequis réels. N''invente ni benchmark ni accès inclus dans
+      un abonnement. Favorise les sources primaires et les sujets appréciés dans les
+      préférences.'
+    feeds:
+      - name: OpenAI
+        url: https://openai.com/news/rss.xml
+        tags:
+          - OpenAI
+          - Codex
+      - name: HuggingFace
+        url: https://huggingface.co/blog/feed.xml
+        tags:
+          - open-models
+    repositories:
+      - repo: NousResearch/hermes-agent
+        tags:
+          - Hermes
+          - agents
+      - repo: openai/codex
+        tags:
+          - Codex
+          - agents
+    discord_name: 「🧠」ai-news
+  labops-status:
+    repeat_sources: true
+    title: LabOps · état et événements
+    emoji: 🛟
+    color: 3073938
+    schedule: 42 7 * * *
+    instructions: 'Résume l''observation courante de labprod : applications Argo désynchronisées
+      ou dégradées, Pods non Running/Succeeded, redémarrages et événements Warning.
+      Distingue incident actuel et événement historique; précise l''heure de collecte.
+      Si l''API est indisponible, dis-le, ne conclus pas que tout va bien. Propose
+      des vérifications en lecture seule, sans action corrective automatique.'
+    cluster:
+      endpoint: https://192.168.10.160:6443
+    discord_name: 「🛟」labops-status
+  software-updates:
+    title: LabOps · nouvelles versions
+    emoji: 📦
+    color: 7581695
+    schedule: 46 7 * * *
+    instructions: Compare les dernières versions stables aux versions déclarées dans
+      l'inventaire LabOps fourni. Ne confonds pas version d'un chart et version de
+      l'application. Ne présente pas une version identique ou antérieure comme une
+      mise à jour. Indique changements pertinents, compatibilité à vérifier et lien
+      release notes. Aucune mise à jour automatique. Les pins viennent du collecteur
+      d'inventaire.
+    inventory: true
+    discord_name: 「📦」software-updates
+  singapore-jobs:
+    title: Singapour · opportunités DevOps
+    emoji: 🇸🇬
+    color: 15300404
+    schedule: 50 7 * * *
+    instructions: Nouvelles offres DevOps, SRE, Platform et Cloud à Singapour. Priorité
+      aux rôles techniques Kubernetes, Linux, GitOps, IaC et automatisation. Affiche
+      employeur, date, salaire SGD seulement s'il est publié, expérience et lien direct.
+      Ne suppose ni sponsoring de visa ni éligibilité au travail. Écarte doublons,
+      offres expirées et rôles commerciaux. Si aucun résultat fiable, dis-le.
+    jobs:
+      queries:
+        - devops
+        - site reliability engineer
+        - platform engineer
+    discord_name: 「🇸🇬」singapore-jobs
+  cka-training:
+    repeat_sources: true
+    title: CKA · pratique quotidienne
+    emoji: ⚓
+    color: 16764759
+    schedule: 54 7 * * *
+    max_items: 1
+    instructions: Propose un exercice pratique CKA de 15–25 minutes dans un cluster
+      jetable. Donne objectif, contraintes, variante, critères de vérification et
+      lien officiel, sans solution initiale. En discussion, corrige séparément après
+      la tentative. Demande date, temps pris, aide utilisée, erreurs et prochaine
+      révision. Vise 75% pratique et 25% notes. Ne pratique jamais une panne sur labprod.
+      Les notes personnelles ne sont pas supposées autorisées à l'examen.
+    exercises:
+      - title: Diagnostic de Service et endpoints
+        url: https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/
+        excerpt: Sur cluster jetable, crée un Deployment et un Service dont le sélecteur
+          ne correspond pas. Diagnostique puis rétablis le trafic sans recréer les
+          Pods. Vérifie les EndpointSlices et une requête depuis un Pod client.
+      - title: Déploiement et rollback
+        url: https://kubernetes.io/docs/concepts/workloads/controllers/deployment/
+        excerpt: 'Déploie trois réplicas, modifie l''image vers une version invalide,
+          explique le blocage puis reviens à la révision fonctionnelle. Vérifie disponibilité
+          et historique. Variante : contrainte de readiness.'
+      - title: NetworkPolicy de namespace
+        url: https://kubernetes.io/docs/concepts/services-networking/network-policies/
+        excerpt: Dans un cluster jetable avec CNI compatible, isole un namespace.
+          Autorise DNS et un seul client étiqueté vers un serveur HTTP. Prouve les
+          cas autorisé et refusé; conserve les commandes de vérification.
+      - title: ConfigMap et mise à jour
+        url: https://kubernetes.io/docs/tasks/configure-pod-container/configure-pod-configmap/
+        excerpt: Injecte une configuration par variable et par volume. Modifie la
+          valeur, observe les différences de propagation et justifie le redémarrage
+          nécessaire. Vérifie sans afficher de données sensibles.
+      - title: Maintenance de nœud
+        url: https://kubernetes.io/docs/tasks/administer-cluster/safely-drain-node/
+        excerpt: Sur cluster d'entraînement multi-nœuds, prépare un drain avec un
+          PodDisruptionBudget, observe son effet, puis remets le nœud en service.
+          Vérifie disponibilité et placement; n'utilise jamais labprod.
+    discord_name: 「⚓」cka-training
+  tech-discovery:
+    title: Découvertes open source et self-hosted
+    emoji: 🔭
+    color: 4707190
+    schedule: 58 7 * * *
+    instructions: Projets open source récents et applications auto-hébergeables utiles
+      à un homelab Kubernetes. Explique usage, licence annoncée, activité, maturité
+      et intérêt concret. Étoiles et popularité ne prouvent pas la sécurité. Évite
+      les projets déjà proposés; favorise les thèmes appréciés. Ne prétends pas avoir
+      installé ou testé un projet seulement découvert.
+    discovery:
+      query: topic:self-hosted stars:>20
+      days: 90
+    discord_name: 「🔭」tech-discovery

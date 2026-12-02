@@ -1,0 +1,220 @@
+# Hermes Agent — Discord Daily Briefing
+
+Assistant personnel pour `labprod`, piloté par Git, avec un seul bot Discord et
+le fournisseur natif `openai-codex` de Hermes. **La configuration de mise en
+service déclare un réplica et active la sauvegarde quotidienne.** Le premier
+démarrage attend l'approbation OAuth du propriétaire ; les tests locaux ne
+prouvent pas la connexion du compte ni l'acceptation d'une sauvegarde réelle.
+
+Le modèle initial `gpt-6-sol` suit le défaut Codex de Hermes `v0.23.5`.
+Vérifier sa disponibilité avec le compte après l'approbation, puis conserver
+tout changement de modèle dans les valeurs Git.
+
+La procédure propriétaire est [SETUP.md](SETUP.md). Elle contient tous les
+prérequis externes et la liste de validation à terminer après configuration.
+
+## Architecture et responsabilités
+
+```text
+LabOps master → Argo CD hermes-labprod → Kustomize --enable-helm
+  ├─ chart communautaire hermes-agent 1.29.2
+  │   └─ image officielle nousresearch/hermes-agent:v0.23.5
+  │       ├─ OAuth Codex → auth.json persistant
+  │       ├─ gateway Discord natif → un seul bot / une seule connexion
+  │       ├─ cron natif → huit tâches Europe/Paris
+  │       └─ plugin LabOps → sources, embeds, boutons et préférences
+  ├─ ConfigMaps avec empreinte → code et configuration → redémarrage déclaratif
+  ├─ PVC hermes-agent /opt/data → configuration, mémoire, sessions, skills, SQLite
+  ├─ observateur Kubernetes → lecture seule, sans accès aux Secrets
+  └─ sauvegarde quotidienne → snapshot SQLite → rclone crypt → R2
+```
+
+Argo possède tout le cycle de déploiement. Ne pas installer une seconde release
+Helm, lancer un autre bot avec le même token ni utiliser une commande de scale
+pour modifier durablement le nombre de répliques. Le Deployment utilise
+`Recreate`, un seul writer et un PVC `local-path` de 5 Gio. `local-path` est
+local au nœud : la persistance d'un Pod ne remplace pas une sauvegarde externe.
+Le PVC peut rester Pending tant qu'aucun Pod ne le consomme.
+
+Le chart est communautaire, maintenu par [jyje](https://github.com/jyje/hermes-agent-helm),
+et l'image est publiée par Nous Research. Le code de l'extension a été vérifié
+contre la source Hermes `v0.23.5`, commit
+`a428f5344f777ccafe389c79d5b09384abef1437`. Réexaminer ce contrat avant de
+changer la version de Hermes. Le SHA-256 du chart `1.29.2` vérifié est
+`f9c098f131fe11cec5b3eb413b8a4c62d358f439930e24c6fd210f97f9c3a2c8`.
+
+## Configuration centrale
+
+[`clusters/labprod/briefings.yaml`](clusters/labprod/briefings.yaml) est la source
+unique pour les salons, instructions, sources et horaires. Aucun ID de message
+ou salon créé par le bot n'a besoin d'être recopié dans Git : ils sont conservés
+dans SQLite et récupérés après redémarrage. `configure.py` ne demande que les
+IDs Discord et les UUID Bitwarden, jamais les valeurs des secrets.
+
+| Salon Discord | Heure Europe/Paris | Sources par défaut |
+| --- | --- | --- |
+| `「🌤️」weather` | 07:30 | Open-Meteo, Antibes, quatre jours |
+| `「⚙️」devops-news` | 07:34 | Kubernetes, CNCF, Cloudflare |
+| `「🧠」ai-news` | 07:38 | OpenAI, Hugging Face, releases Hermes/Codex |
+| `「🛟」labops-status` | 07:42 | API Kubernetes et Applications Argo, en lecture seule |
+| `「📦」software-updates` | 07:46 | Releases stables des composants déclarés dans Git |
+| `「🇸🇬」singapore-jobs` | 07:50 | Recherche publique MyCareersFuture |
+| `「⚓」cka-training` | 07:54 | Exercices revus et documentation Kubernetes |
+| `「🔭」tech-discovery` | 07:58 | Recherche GitHub de projets self-hosted récents |
+
+Le planificateur natif gère l'heure d'été/hiver. Les occurrences manquées
+pendant une interruption ne sont pas rejouées en rafale. `Refresh` demande une
+exécution supplémentaire sans décaler le prochain horaire ; cooldown de cinq
+minutes par salon. Les tâches sont exécutées en série pour borner la concurrence
+et les ressources du Pod. Ajouter un salon consiste à ajouter sa clé DNS courte,
+`title`, `instructions`, `schedule` et ses sources dans ce fichier. `enabled:
+false` ou le retrait de la clé met seulement son cron en pause : aucun salon ni
+contenu Discord existant n'est supprimé automatiquement.
+
+Le nom visible est personnalisable par `discord_name` (1–100 caractères,
+émojis et séparateurs acceptés). La clé interne du salon reste stable pour
+les crons, l'historique et les favoris. Sans ce champ, la clé sert à la création
+et le bot conserve ensuite un nom modifié manuellement. Avec ce champ, Git
+possède le nom visible et le réconcilie au démarrage. `discord.category`
+définit le nom visible de la catégorie. La convention a été relevée en lecture
+seule le 2 décembre 2026 sur le serveur configuré : `〔🚨〕 production` pour
+une catégorie, `「⚙️」infrastructure` et `「📦」applications` pour des salons.
+Les noms configurés utilisent donc `〔émoji〕 nom en minuscules` pour la
+catégorie et `「émoji」nom-en-minuscules` pour les salons.
+
+L'inventaire des versions est dérivé des pins de Git, pas d'une supposition sur
+les versions réellement déployées. Après une modification de ces pins :
+
+```sh
+python3 apps/workloads/hermes/build_inventory.py
+```
+
+Les types de sources sont `feeds`, `repositories`, `weather`, `cluster`, `jobs`,
+`inventory`, `discovery`, `exercises`. Les appels publics sont bornés et leurs
+échecs sont rapportés au modèle. Ils ne nécessitent aucune clé API OpenAI ni
+service de recherche payant. Une panne ou limitation HTTP doit apparaître dans
+le briefing, jamais être transformée en annonce inventée. L'API publique de
+MyCareersFuture est une dépendance externe sans garantie de stabilité ; ni
+éligibilité au travail ni sponsoring ne sont déduits d'une annonce.
+
+## Utilisation dans Discord
+
+Le plugin crée la catégorie **〔📰〕 daily briefing** et les huit salons privés pour
+le propriétaire et le bot. Les administrateurs du serveur conservent leurs
+privilèges Discord habituels. Les callbacks vérifient explicitement l'ID du
+serveur et l'ID du propriétaire, même si les permissions du serveur changent.
+
+Un seul message permanent par salon présente le briefing courant avec ses
+sources. Le menu sélectionne une information et ouvre une fiche privée. Les
+boutons agissent sur cette fiche ou sur l'ensemble du briefing :
+
+| Action | Résultat |
+| --- | --- |
+| Read more | Détails conservés de la source et lien ; le menu permet de choisir l'information. |
+| Save | Favori persistant, y compris les détails collectés, sans expiration. |
+| Dismiss | Ignore l'information pour les sélections futures ; un briefing complet peut être masqué sans effacer l'archive. |
+| More / Less like this | Ajuste un score par sujet, utilisé dans le tri et le contexte du modèle. |
+| Refresh | Demande une nouvelle exécution native pour ce salon. |
+| Ask Hermes | Ouvre ou retrouve un fil associé à cette édition ; mentionner Hermes avec sa question y continue une vraie session native. |
+| Historique | Éditions précédentes, privées, paginées, 90 jours par défaut. |
+| Mes favoris | Favoris privés, paginés, sans expiration. |
+
+On peut aussi mentionner le bot pour discuter normalement. Les instructions et
+préférences du salon sont injectées dans sa session, et les fils créés par Ask
+Hermes conservent le contexte de la publication d'origine. Après un changement
+d'instructions, utiliser `/new` dans la conversation concernée si sa session
+existante doit adopter immédiatement le nouveau contexte. Les outils de chat
+sont limités aux briefings et à la mémoire ; aucun shell/kubectl n'est donné au
+modèle pour les opérations ordinaires.
+
+Commandes sans mention, dans un salon géré : `!briefing refresh`, `!briefing
+status`, `!briefing history`, `!briefing saved`. Les deux dernières livrent un
+index en DM ; les boutons donnent accès aux fiches complètes. Pour la CKA,
+l'exercice initial ne donne pas sa correction. Après la tentative, communiquer
+le temps, l'aide et les erreurs pour enregistrer le suivi et la prochaine revue.
+Les exercices qui modifient ou cassent un cluster se font sur un cluster jetable.
+
+## Messages, archives et préférences
+
+La base `/opt/data/daily-briefing/state.sqlite3` contient les sources normalisées,
+les éditions, l'outbox, les messages permanents, les interactions idempotentes,
+les favoris, les scores de préférence et les tentatives CKA. Les URLs sans
+tracking et les identifiants de sources empêchent les doublons ; le modèle ne
+peut pas publier une URL inventée à la place d'une source collectée. Les sources
+déjà publiées sont exclues des nouvelles éditions, sauf météo, état et exercices
+explicitement configurés pour pouvoir être revisités.
+
+Les publications sont archivées avant l'envoi, puis le worker édite le même
+message. Après une coupure Discord, seule la dernière édition en attente est
+affichée ; les autres restent consultables. Un envoi interrompu est récupéré en
+recherchant le marqueur du bot avant de créer un message. Le nettoyage ne touche
+qu'aux doublons portant ce marqueur et publiés par ce bot, dans les salons gérés.
+Il ne supprime pas les messages humains ni les fils de discussion. Les fils sont
+auto-archivés par Discord après inactivité. Les favoris et éditions référencées
+par eux échappent à la purge des 90 jours.
+
+## Secrets, sauvegarde et reconstruction
+
+Bitwarden est propriétaire du token Discord, du mot de passe de chiffrement et
+des credentials R2. Git ne conserve que les mappings. L'authentification Codex
+est un état généré dans `auth.json`, protégé sur le PVC et dans les archives
+chiffrées. Ne pas copier la session de la machine Codex ni saisir une clé OpenAI.
+Le propriétaire effectue l'approbation OAuth et peut révoquer/recréer le grant
+sans éditer manuellement les chaînes de refresh tokens.
+
+La sauvegarde `hermes-backup`, suspendue avant activation, est prévue à 03:10
+Europe/Paris. Elle utilise l'API SQLite online backup, vérifie l'intégrité de
+chaque base, copie les fichiers ordinaires avec détection des modifications,
+puis chiffre l'archive avec `rclone crypt`. Les symlinks, sockets, locks et caches
+reconstructibles sont exclus. L'extension montée depuis Git est reconstruite par
+Kustomize. L'archive est envoyée au préfixe dédié
+`bingops-cnpg-labprod/hermes-files`, relue et comparée par SHA-256 avant la purge
+à 30 jours. Les credentials réutilisés sont limités au bucket existant, pas au
+préfixe : c'est la frontière d'accès réelle, commune aux sauvegardes LabOps.
+Pour une isolation supplémentaire, provisionner un bucket/key dédié dans la
+stack Cloudflare avant de modifier ce remote.
+
+Les snapshots sont cohérents par base SQLite et fichier ; ils ne constituent
+pas une transaction globale entre toutes les bases Hermes. La rotation OAuth
+peut invalider un ancien refresh token restauré : la récupération peut nécessiter
+une nouvelle approbation. Les outils de restauration et les conditions de reprise
+sont décrits dans [SETUP.md](SETUP.md#restauration). Le mot de passe crypt est
+indispensable pour récupérer les archives et doit rester récupérable dans le
+coffre de l'opérateur. Aucun test local ne prouve la disponibilité du vrai bucket
+ou l'utilisabilité d'une vraie sauvegarde de production.
+
+Réponses au contrat de reconstruction :
+
+- Un nouvel opérateur suit SETUP.md et ce runbook, sans historique de chat.
+- Les seuls inputs non Git et leur récupération/rotation sont listés dans SETUP.md.
+- Réconciliation, configuration locale et récupération des messages sont idempotentes ; une reprise depuis un snapshot peut nécessiter une nouvelle connexion OAuth.
+- Argo possède les ressources, Bitwarden les inputs, Hermes le runtime et ses crons. Ordre : stockage/réseau → mappings → compte → un replica → validation des réponses et sauvegardes.
+- Les vérifications ordinaires lisent les statuts, jamais les Secrets, auth.json ou les logs de login.
+
+## Validation et maintenance
+
+Depuis la racine LabOps, avec PyYAML, croniter et discord.py installés dans un
+environnement de test isolé :
+
+```sh
+python3 -m unittest discover -s apps/workloads/hermes/tests -v
+python3 apps/workloads/hermes/build_inventory.py --check
+kubectl kustomize --enable-helm apps/workloads/hermes/clusters/labprod > /tmp/hermes.yaml
+python3 apps/workloads/hermes/tests/check_render.py < /tmp/hermes.yaml
+kubectl kustomize apps/gitops/clusters/labprod >/dev/null
+shellcheck apps/workloads/hermes/backup/upload.sh
+```
+
+Le workflow dédié ajoute le chargement du plugin et la réconciliation des crons
+dans l'image Hermes épinglée, réseau désactivé. Localement, ce contrôle peut être
+fait contre la source officielle via `HERMES_SOURCE_DIR=... python3
+apps/workloads/hermes/tests/native_contract.py`. Le test de chiffrement local
+utilise rclone s'il est disponible. La readiness vérifie le heartbeat du worker,
+pas une fausse réponse de modèle. Toute mise à jour des ConfigMaps modifie leur
+empreinte, donc le Pod adopte le code et la configuration en passant par Argo.
+
+Références : [plugins Hermes](https://hermes-agent.nousresearch.com/docs/user-guide/features/plugins),
+[cron natif](https://hermes-agent.nousresearch.com/docs/user-guide/features/cron),
+[Discord Hermes](https://hermes-agent.nousresearch.com/docs/user-guide/messaging/discord),
+[image Docker](https://hermes-agent.nousresearch.com/docs/user-guide/docker),
+[Open-Meteo](https://open-meteo.com/en/docs).

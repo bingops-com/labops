@@ -17,6 +17,7 @@ spec:
     - https://prometheus-community.github.io/helm-charts
     - https://helm.elastic.co
     - https://fluent.github.io/helm-charts
+    - https://jyje.github.io/hermes-agent-helm
     - ghcr.io/actions/actions-runner-controller-charts
     - https://github.com/rancher/local-path-provisioner.git
     - https://github.com/bingops-com/pz-server.git

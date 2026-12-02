@@ -1,0 +1,360 @@
+"""Offline behavior/contract tests; no account, Discord or cluster access."""
+import asyncio
+import importlib.util
+import json
+import shutil
+import sqlite3
+import sys
+import tarfile
+import tempfile
+import subprocess
+import time
+import types
+import unittest
+from datetime import datetime
+from pathlib import Path
+from unittest.mock import AsyncMock, Mock, patch
+from contextlib import closing
+from zoneinfo import ZoneInfo
+
+import yaml
+from croniter import croniter
+
+HERE = Path(__file__).resolve().parents[1]
+spec = importlib.util.spec_from_file_location("labops_daily_test", HERE / "extension/__init__.py", submodule_search_locations=[str(HERE / "extension")])
+extension = importlib.util.module_from_spec(spec)
+sys.modules[spec.name] = extension
+spec.loader.exec_module(extension)
+from labops_daily_test.core import Store, canonical_url, channel_name, load_config, reconcile_jobs
+from labops_daily_test import collectors
+from labops_daily_test.discord_ui import Runtime, embed_for, view_for
+
+
+def load_script(name, filename):
+    script_spec = importlib.util.spec_from_file_location(name, filename)
+    module = importlib.util.module_from_spec(script_spec)
+    script_spec.loader.exec_module(module)
+    return module
+
+
+class StateTests(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.store = Store(Path(self.temporary.name) / "state.sqlite3")
+
+    def proposal(self, channel="news", title="Kubernetes update"):
+        sources = self.store.sources(channel, [dict(url="https://kubernetes.io/blog/update?utm_source=x", title=title, tags=["Kubernetes"])])
+        item = dict(source_id=sources[0]["source_id"], title=title, summary="Résumé vérifiable", why="Pertinent pour le lab")
+        return self.store.enqueue(channel, "Ton briefing", [item])
+
+    def test_source_canonicalization_and_forged_source_rejection(self):
+        self.assertEqual(canonical_url("https://example.com/a/?utm_medium=x&b=2#x"), "https://example.com/a?b=2")
+        with self.assertRaises(ValueError):
+            canonical_url("https://token@localhost/")
+        with self.assertRaises(ValueError):
+            self.store.enqueue("news", "x", [dict(source_id="invented")])
+        ident = self.proposal()
+        self.assertEqual(self.store.briefing(ident)["payload"]["items"][0]["url"], "https://kubernetes.io/blog/update")
+
+    def test_same_proposal_is_idempotent_and_outage_coalesces(self):
+        first = self.proposal()
+        self.assertEqual(first, self.proposal())
+        second = self.proposal(title="New title")
+        self.assertEqual([row["id"] for row in self.store.pending()], [second])
+        self.store.delivered(second, 123, 456)
+        self.assertEqual(self.store.pending(), [])
+        self.assertEqual(self.store.board("news")["message_id"], "456")
+
+    def test_cross_channel_sources_cannot_be_published(self):
+        ident = self.proposal()
+        item = self.store.briefing(ident)["payload"]["items"][0]
+        with self.assertRaises(ValueError):
+            self.store.enqueue("other", "x", [item])
+
+    def test_published_news_cannot_reappear_but_state_can_refresh(self):
+        ident = self.proposal()
+        self.store.delivered(ident, 123, 456)
+        item = self.store.briefing(ident)["payload"]["items"][0]
+        with self.assertRaises(ValueError):
+            self.store.enqueue("news", "again", [item])
+        self.store.enqueue("news", "state refresh", [item], repeat_sources=True)
+
+    def test_preferences_deduplicate_interactions_and_persist(self):
+        ident = self.proposal()
+        self.assertTrue(self.store.interact("a", "owner", "more", ident))
+        self.assertFalse(self.store.interact("a", "owner", "more", ident))
+        reopened = Store(self.store.path)
+        self.assertEqual(reopened.preferences("owner", "news"), [dict(topic="Kubernetes", score=1)])
+        reopened.interact("b", "owner", "less", ident)
+        self.assertEqual(reopened.preferences("owner", "news")[0]["score"], 0)
+
+    def test_archive_pruning_preserves_favourites_and_current_board(self):
+        saved = self.proposal()
+        self.store.interact("save", "owner", "save", saved, 0)
+        self.store.interact("dismiss", "owner", "dismiss", saved, 0)
+        self.assertTrue(self.store.get("dismissed-source:owner:"+self.store.briefing(saved)["payload"]["items"][0]["source_id"]))
+        old = self.proposal(title="old unsaved")
+        latest = self.proposal(title="current")
+        self.store.delivered(latest, 123, 456)
+        with self.store.db() as db:
+            db.execute("UPDATE briefings SET created=0")
+        self.store.prune(1)
+        self.assertEqual(self.store.saved("owner")[0]["briefing_id"], saved)
+        self.assertEqual(self.store.briefing(latest)["id"], latest)
+        with self.assertRaises(ValueError):
+            self.store.briefing(old)
+
+    def test_training_is_recorded_separately_and_survives_restart(self):
+        self.store.record_training(dict(exercise="Service", minutes=18, assistance="doc officielle", mistakes="mauvais label", next_review="2026-12-05"))
+        self.assertEqual(Store(self.store.path).training()[0]["payload"]["minutes"], 18)
+        with self.assertRaises(ValueError):
+            self.store.record_training(dict(minutes=-1))
+
+
+class ScheduleTests(unittest.TestCase):
+    def test_unicode_display_names_keep_stable_channel_keys(self):
+        channel = dict(discord_name="🌤️┃météo-antibes")
+        self.assertEqual(channel_name("weather", channel), "🌤️┃météo-antibes")
+        self.assertEqual(channel_name("weather", {}), "weather")
+        for invalid in ("", "x"*101, "name\nsecond-line"):
+            with self.assertRaises(ValueError):
+                channel_name("weather", dict(discord_name=invalid))
+
+    def test_eight_schedules_in_agreed_window_and_dst(self):
+        config = load_config(HERE / "clusters/labprod/briefings.yaml")
+        self.assertEqual(len(config["channels"]), 8)
+        for date in ("2026-03-29T00:00:00", "2026-10-25T00:00:00"):
+            base = datetime.fromisoformat(date).replace(tzinfo=ZoneInfo("Europe/Paris"))
+            for channel in config["channels"].values():
+                fire = croniter(channel["schedule"], base).get_next(datetime)
+                self.assertEqual(fire.hour, 7)
+                self.assertTrue(30 <= fire.minute <= 59)
+                self.assertEqual(fire.date(), base.date())
+
+    def test_reconciliation_preserves_schedule_slot_and_unrelated_jobs(self):
+        config = dict(timezone="Europe/Paris", channels={"weather": dict(schedule="30 7 * * *", instructions="météo")})
+        api = Mock()
+        api.list_jobs.return_value = []
+        reconcile_jobs(config, api)
+        desired = api.create_job.call_args.kwargs
+        self.assertFalse(desired["catch_up"])
+        self.assertEqual(desired["deliver"], "local")
+        api.list_jobs.return_value = [dict(desired, id="ours", enabled=True, schedule=dict(kind="cron", expr="30 7 * * *")), dict(name="other", id="other", enabled=True)]
+        reconcile_jobs(config, api)
+        api.update_job.assert_not_called()
+        api.pause_job.assert_not_called()
+        reconcile_jobs(dict(config, channels={}), api)
+        api.pause_job.assert_called_once_with("ours", reason="removed from Git")
+
+
+class CollectorTests(unittest.TestCase):
+    @patch.object(collectors, "fetch")
+    def test_rss_dates_atom_and_tracking(self, fetch):
+        fetch.return_value = b'<rss><channel><item><title>A &amp; B</title><link>https://example.com/news</link><pubDate>Tue, 01 Dec 2026 10:00:00 GMT</pubDate><description>&lt;b&gt;source&lt;/b&gt;</description></item></channel></rss>'
+        rows = collectors.feed(dict(name="primary", url="https://example.com/rss"), now=datetime.fromisoformat("2026-12-01T12:00:00+00:00").timestamp())
+        self.assertEqual(rows[0]["title"], "A & B")
+        fetch.return_value = b'<!DOCTYPE x [<!ENTITY x "test">]><rss/>'
+        with self.assertRaises(ValueError):
+            collectors.feed(dict(name="bad", url="https://example.com/rss"))
+
+    @patch.object(collectors, "fetch")
+    def test_failed_source_is_explicit_not_a_fake_healthy_result(self, fetch):
+        fetch.side_effect = TimeoutError("sensitive upstream message")
+        rows, errors = collectors.collect(dict(feeds=[dict(name="feed", url="https://example.com/feed")]))
+        self.assertEqual(rows, [])
+        self.assertEqual(errors, [dict(source="feed", error="TimeoutError")])
+
+    @patch.object(collectors, "fetch")
+    def test_jobs_exclude_expired_overseas_and_commercial(self, fetch):
+        base = dict(title="DevOps Engineer", address=dict(isOverseas=False), description="Kubernetes", metadata=dict(jobDetailsUrl="https://www.mycareersfuture.gov.sg/job/test", expiryDate="2999-01-01"))
+        fetch.return_value = dict(results=[base, dict(base, title="Sales"), dict(base, address=dict(isOverseas=True)), dict(base, metadata=dict(expiryDate="2000-01-01"))])
+        self.assertEqual(len(collectors.jobs(dict(queries=["devops"]))), 1)
+
+
+class DiscordTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.store = Store(Path(self.temp.name) / "state.db")
+        source = self.store.sources("weather", [dict(url="https://example.com/news", tags=["météo"])])[0]
+        self.ident = self.store.enqueue("weather", "Résumé", [dict(source_id=source["source_id"], title="Antibes", summary="Prévisions", why="Sortir")])
+        self.briefing = self.store.briefing(self.ident)
+        self.config = dict(discord=dict(guild_id="111111111111111", owner_id="222222222222222"), channels=dict(weather=dict(title="Météo")))
+        self.bot = Mock(user=types.SimpleNamespace(id=123))
+        self.runtime = Runtime(self.bot, self.config, self.store)
+
+    async def test_native_discord_component_and_embed_limits(self):
+        view = view_for(self.briefing)
+        self.assertEqual(len([c for c in view.children if getattr(c, "label", None) in {"Read more", "Save", "Dismiss", "More like this", "Less like this", "Refresh", "Ask Hermes"}]), 7)
+        self.assertTrue(all(len(c.custom_id) <= 100 for c in view.children))
+        self.assertLessEqual(len(embed_for(self.briefing, self.config["channels"]["weather"])), 6000)
+        self.assertEqual(len(view.to_components()), 4)
+
+    async def test_provisioned_display_name_preserves_identity_and_manual_renames(self):
+        class Category:
+            id = 42
+            text_channels = []
+            edit = AsyncMock()
+        class TextChannel:
+            id = 777
+            category_id = 42
+            edit = AsyncMock()
+        category, target = Category(), TextChannel()
+        target.name = "custom-name"
+        owner = object()
+        guild = types.SimpleNamespace(default_role=object(), me=object(), categories=[category],
+                                      get_member=Mock(return_value=owner),
+                                      get_channel=Mock(side_effect=lambda ident: category if ident == 42 else target),
+                                      create_text_channel=AsyncMock(return_value=target))
+        self.bot.get_guild.return_value = guild
+        self.config["discord"]["category"] = "📰 DAILY BRIEFING"
+        self.config["channels"]["weather"]["discord_name"] = "🌤️┃météo-antibes"
+        self.store.put("category_id", 42)
+        with patch("labops_daily_test.discord_ui.discord.CategoryChannel", Category), patch("labops_daily_test.discord_ui.discord.TextChannel", TextChannel):
+            await self.runtime.ensure_channels()
+            self.assertEqual(guild.create_text_channel.call_args.args[0], "🌤️┃météo-antibes")
+            self.assertEqual(self.store.get("channels"), dict(weather=777))
+            guild.create_text_channel.reset_mock()
+            target.edit.reset_mock()
+            del self.config["channels"]["weather"]["discord_name"]
+            await self.runtime.ensure_channels()
+            guild.create_text_channel.assert_not_awaited()
+            self.assertNotIn("name", target.edit.call_args.kwargs)
+            self.config["channels"]["weather"]["discord_name"] = "☀️・antibes"
+            await self.runtime.ensure_channels()
+            self.assertEqual(target.edit.call_args.kwargs["name"], "☀️・antibes")
+            self.assertEqual(self.store.get("channels"), dict(weather=777))
+
+    async def test_restart_edits_existing_board_instead_of_posting(self):
+        self.store.put("channels", dict(weather=777))
+        self.store.delivered(self.ident, 777, 888)
+        existing = Mock(id=888, author=self.bot.user, embeds=[embed_for(self.briefing, self.config["channels"]["weather"])], edit=AsyncMock())
+        channel = Mock(id=777, fetch_message=AsyncMock(return_value=existing), send=AsyncMock())
+        self.bot.get_channel.return_value = channel
+        await self.runtime.publish(self.briefing)
+        existing.edit.assert_awaited_once()
+        channel.send.assert_not_awaited()
+
+    async def test_other_users_denied_before_state_or_model_work(self):
+        interaction = Mock(data=dict(custom_id=f"ldb:a:save:{self.ident}:-1"), user=Mock(id=9), guild_id=111111111111111,
+                           response=Mock(send_message=AsyncMock(), defer=AsyncMock()))
+        await self.runtime.on_interaction(interaction)
+        interaction.response.send_message.assert_awaited_once()
+        interaction.response.defer.assert_not_awaited()
+        self.assertEqual(self.store.saved("9"), [])
+
+    async def test_buttons_work_on_new_runtime_without_registered_view_state(self):
+        interaction = Mock(id=5, data=dict(custom_id=f"ldb:a:save:{self.ident}:0"), user=Mock(id=222222222222222), guild_id=111111111111111,
+                           response=Mock(defer=AsyncMock()), followup=Mock(send=AsyncMock()))
+        await Runtime(self.bot, self.config, Store(self.store.path)).on_interaction(interaction)
+        self.assertEqual(self.store.saved("222222222222222")[0]["item"], 0)
+
+
+class BackupAndConfigurationTests(unittest.TestCase):
+    def test_discord_intent_setup_is_scoped_and_idempotent(self):
+        setup = load_script("hermes_discord_setup", HERE/"discord_setup.py")
+        request = Mock(side_effect=[dict(id="123", flags=64), dict(id="123", flags=64 | (1 << 19))])
+        state = setup.reconcile_application(request, "123", apply=True)
+        self.assertTrue(state["message_content_intent_enabled"])
+        self.assertEqual(request.call_args.args, ("PATCH", {"flags": 64 | (1 << 19)}))
+        request = Mock(return_value=dict(id="123", flags=(1 << 19)))
+        self.assertFalse(setup.reconcile_application(request, "123", apply=True)["changed"])
+        self.assertEqual(request.call_count, 1)
+        with self.assertRaises(ValueError):
+            setup.reconcile_application(request, "wrong-bot", apply=True)
+
+    def test_restore_refuses_existing_data_and_archive_traversal(self):
+        import io
+        restore = load_script("hermes_restore", HERE/"backup/restore.py")
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            target, scratch = root/"target", root/"scratch"
+            target.mkdir()
+            scratch.mkdir()
+            archive = root/"bad.tar.gz"
+            with tarfile.open(archive, "w:gz") as tar:
+                entry = tarfile.TarInfo("home/../../escaped")
+                entry.size = 1
+                tar.addfile(entry, io.BytesIO(b"x"))
+            with self.assertRaises(ValueError):
+                restore.restore(archive, target, scratch)
+            (target/"existing").write_text("preserve")
+            with self.assertRaises(ValueError):
+                restore.restore(archive, target, scratch)
+            self.assertEqual((target/"existing").read_text(), "preserve")
+
+    def test_online_sqlite_snapshot_includes_uncheckpointed_wal_and_no_symlinks(self):
+        snapshot = load_script("hermes_snapshot", HERE / "backup/snapshot.py")
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            home, output = root/"home", root/"output"
+            home.mkdir()
+            (home/"config.yaml").write_text("model: test\n")
+            (home/"auth.json").write_text('{"fixture":"NOT_A_REAL_TOKEN"}')
+            (home/"escape").symlink_to("/etc/passwd")
+            db = sqlite3.connect(home/"state.db")
+            db.execute("PRAGMA journal_mode=WAL")
+            db.execute("CREATE TABLE fixture(value)")
+            db.execute("INSERT INTO fixture VALUES(42)")
+            db.commit()
+            snapshot.snapshot(home, output)
+            db.close()
+            with tarfile.open(output/"hermes.tar.gz") as archive:
+                self.assertNotIn("home/escape", archive.getnames())
+            restore = load_script("hermes_restore_roundtrip", HERE/"backup/restore.py")
+            destination = root/"restored"
+            destination.mkdir()
+            restore.restore(output/"hermes.tar.gz", destination, output)
+            with closing(sqlite3.connect(destination/"state.db")) as restored:
+                self.assertEqual(restored.execute("SELECT value FROM fixture").fetchone()[0], 42)
+
+    @unittest.skipUnless(shutil.which("rclone"), "rclone unavailable")
+    def test_backup_encryption_upload_and_readback_without_network(self):
+        import os
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            staging = root/"staging"
+            staging.mkdir()
+            (staging/"hermes.tar.gz").write_bytes(b"TEST_ONLY_PRIVATE_ARCHIVE_CONTENT")
+            (staging/"stamp").write_text(datetime.now(ZoneInfo("UTC")).strftime("%Y-%m-%dT%H-%M-%SZ"))
+            env = dict(os.environ, RCLONE_CONFIG="/dev/null", HERMES_BACKUP_STAGING=str(staging),
+                       HERMES_BACKUP_PASSWORD="TEST_ONLY_NEVER_A_REAL_PASSWORD", RCLONE_CONFIG_ENCRYPTED_TYPE="crypt",
+                       RCLONE_CONFIG_ENCRYPTED_REMOTE=str(root/"ciphertext"), RCLONE_CONFIG_ENCRYPTED_FILENAME_ENCRYPTION="standard")
+            result = subprocess.run(["sh", str(HERE/"backup/upload.sh")], env=env, capture_output=True, text=True, timeout=30)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            files = [p for p in (root/"ciphertext").rglob("*") if p.is_file()]
+            self.assertEqual(len(files), 1)
+            self.assertNotIn(b"TEST_ONLY_PRIVATE_ARCHIVE_CONTENT", files[0].read_bytes())
+            self.assertNotIn("TEST_ONLY_NEVER_A_REAL_PASSWORD", result.stdout+result.stderr)
+
+    def test_configure_is_local_idempotent_and_requires_model_before_activation(self):
+        configure = load_script("hermes_configure", HERE / "configure.py")
+        with tempfile.TemporaryDirectory() as temporary:
+            target = Path(temporary)
+            for name in ("briefings.yaml", "values.yaml", "backup.yaml", "kustomization.yaml", "secrets.yaml.example"):
+                shutil.copy(HERE/"clusters/labprod"/name, target/name)
+            initial_values = yaml.safe_load((target/"values.yaml").read_text())
+            initial_values["replicaCount"] = 0
+            initial_values["config"]["model"]["default"] = None
+            (target/"values.yaml").write_text(yaml.safe_dump(initial_values))
+            initial_backup = yaml.safe_load((target/"backup.yaml").read_text())
+            initial_backup["spec"]["suspend"] = True
+            (target/"backup.yaml").write_text(yaml.safe_dump(initial_backup))
+            args = types.SimpleNamespace(guild_id="111111111111111", owner_id="222222222222222", discord_token_id="00000000-0000-4000-8000-000000000001", backup_password_id="00000000-0000-4000-8000-000000000002", model=None, activate=False)
+            configure.configure(args, target)
+            first = (target/"secrets.yaml").read_text()
+            configure.configure(args, target)
+            self.assertEqual(first, (target/"secrets.yaml").read_text())
+            self.assertEqual(yaml.safe_load((target/"values.yaml").read_text())["replicaCount"], 0)
+            args.activate = True
+            with self.assertRaises(ValueError):
+                configure.configure(args, target)
+            args.model = "TEST_MODEL_NOT_AN_ENTITLEMENT"
+            configure.configure(args, target)
+            self.assertEqual(yaml.safe_load((target/"values.yaml").read_text())["replicaCount"], 1)
+            self.assertFalse(yaml.safe_load((target/"backup.yaml").read_text())["spec"]["suspend"])
+
+
+if __name__ == "__main__":
+    unittest.main()

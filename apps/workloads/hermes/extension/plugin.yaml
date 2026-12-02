@@ -1,0 +1,10 @@
+name: labops-daily-briefing
+version: "1.0.0"
+description: Private Discord daily briefings, durable preferences and native Hermes cron.
+author: bingops-com
+kind: standalone
+provides_tools:
+  - daily_briefing_context
+  - daily_briefing_publish
+  - daily_briefing_archive
+  - daily_briefing_training

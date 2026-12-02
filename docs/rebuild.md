@@ -54,6 +54,18 @@ configs are sensitive generated state, not documentation.
 
 ## Dependency order
 
+Before reconciling Hermes Agent, restore local-path storage and the Argo
+project/root. Recover its Discord token and rclone crypt password from the
+`labprod` Bitwarden project, reuse the bucket credentials and recover its
+`hermes-files/` encrypted snapshot before reactivating a populated instance.
+Commissioning declares one replica and daily backups. For recovery of populated
+state, declare zero replicas and suspend backups first; restore the volume before
+reactivation. A fresh Pod may require an owner-approved device login. The
+[Hermes runbook](../apps/workloads/hermes/README.md) and its SETUP procedure own
+the Discord IDs, OAuth approval, read-only observer, activation order and restore
+acceptance. The PVC alone is not an off-site backup.
+
+
 1. Restore operator credentials, Proxmox networking and Tailscale routing.
 2. Recreate Terraform-owned `labmgmt`; verify Talos and Kubernetes APIs.
 3. Initialize pinned CAPI providers and create `labprod`.

@@ -1,0 +1,117 @@
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: hermes-backup
+  namespace: hermes
+spec:
+  suspend: false
+  schedule: 10 3 * * *
+  timeZone: Europe/Paris
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 3600
+      template:
+        spec:
+          automountServiceAccountToken: false
+          restartPolicy: OnFailure
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10000
+            runAsGroup: 10000
+            fsGroup: 10000
+            seccompProfile:
+              type: RuntimeDefault
+          initContainers:
+            - name: snapshot
+              image: python:3.13.7-alpine3.22
+              command:
+                - python3
+                - -B
+                - /scripts/snapshot.py
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop:
+                    - ALL
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 64Mi
+                limits:
+                  cpu: '1'
+                  memory: 256Mi
+              volumeMounts:
+                - name: data
+                  mountPath: /data
+                  readOnly: true
+                - name: staging
+                  mountPath: /backup
+                - name: scripts
+                  mountPath: /scripts
+                  readOnly: true
+          containers:
+            - name: upload
+              image: rclone/rclone:1.75.1
+              command:
+                - /bin/sh
+                - /scripts/upload.sh
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop:
+                    - ALL
+              resources:
+                requests:
+                  cpu: 25m
+                  memory: 64Mi
+                limits:
+                  cpu: 500m
+                  memory: 256Mi
+              envFrom:
+                - secretRef:
+                    name: hermes-backup
+              env:
+                - name: RCLONE_CONFIG
+                  value: /dev/null
+                - name: RCLONE_CONFIG_R2_TYPE
+                  value: s3
+                - name: RCLONE_CONFIG_R2_PROVIDER
+                  value: Cloudflare
+                - name: RCLONE_CONFIG_R2_ENDPOINT
+                  value: https://4d31056d6b4bf143606ff3ca757e0b8c.r2.cloudflarestorage.com
+                - name: RCLONE_CONFIG_R2_NO_CHECK_BUCKET
+                  value: 'true'
+                - name: RCLONE_CONFIG_ENCRYPTED_TYPE
+                  value: crypt
+                - name: RCLONE_CONFIG_ENCRYPTED_REMOTE
+                  value: r2:bingops-cnpg-labprod/hermes-files
+                - name: RCLONE_CONFIG_ENCRYPTED_FILENAME_ENCRYPTION
+                  value: standard
+              volumeMounts:
+                - name: staging
+                  mountPath: /backup
+                - name: scripts
+                  mountPath: /scripts
+                  readOnly: true
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: data
+              persistentVolumeClaim:
+                claimName: hermes-agent
+            - name: staging
+              emptyDir:
+                sizeLimit: 12Gi
+            - name: tmp
+              emptyDir:
+                sizeLimit: 64Mi
+            - name: scripts
+              configMap:
+                name: hermes-backup-scripts

@@ -1,0 +1,60 @@
+name: Hermes Daily Briefing
+
+on:
+  pull_request:
+    branches: [master]
+    paths:
+      - apps/workloads/hermes/**
+      - apps/gitops/clusters/labprod/hermes.yaml
+      - apps/gitops/clusters/labprod/*.yaml
+      - capi/clusters/labprod.yaml
+      - apps/argocd/clusters/labprod/kustomization.yaml
+      - apps/workloads/rom/base/romm.yaml
+      - .github/workflows/hermes-briefing.yml
+  push:
+    branches: [master]
+    paths:
+      - apps/workloads/hermes/**
+      - apps/gitops/clusters/labprod/*.yaml
+      - capi/clusters/labprod.yaml
+      - apps/argocd/clusters/labprod/kustomization.yaml
+      - apps/workloads/rom/base/romm.yaml
+      - .github/workflows/hermes-briefing.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Install isolated test dependencies
+        run: python -m pip install PyYAML==6.0.3 croniter==6.2.4 discord.py==2.7.1
+      - name: Exercise state, UI, schedules, collectors and snapshots
+        run: python -m unittest discover -s apps/workloads/hermes/tests -v
+      - name: Check release inventory
+        run: python apps/workloads/hermes/build_inventory.py --check
+      - uses: azure/setup-kubectl@v4
+        with:
+          version: v1.36.1
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.19.4
+      - name: Render pinned chart through Kustomize
+        run: |
+          kubectl kustomize --enable-helm apps/workloads/hermes/clusters/labprod > /tmp/hermes.yaml
+          python apps/workloads/hermes/tests/check_render.py < /tmp/hermes.yaml
+          kubectl kustomize apps/gitops/clusters/labprod >/dev/null
+      - name: Load plugin and cron using the pinned Hermes image without network
+        run: |
+          docker pull nousresearch/hermes-agent:v0.23.5
+          docker run --rm --network none --user 10000:10000 --read-only --cap-drop ALL \
+            --security-opt no-new-privileges --tmpfs /tmp:mode=1777,size=64m \
+            --mount "type=bind,src=$PWD/apps/workloads/hermes,dst=/workspace,readonly" \
+            -e HERMES_SOURCE_DIR=/opt/hermes --entrypoint /opt/hermes/.venv/bin/python \
+            nousresearch/hermes-agent:v0.23.5 -B /workspace/tests/native_contract.py
