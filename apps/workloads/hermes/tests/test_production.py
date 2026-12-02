@@ -17,7 +17,7 @@ from unittest.mock import AsyncMock, Mock, patch
 from test_briefings import Store, load_script, HERE
 from labops_daily_test.incidents import Incidents, normalize, start_receiver
 from labops_daily_test.production_ui import ProductionRuntime, incident_card, register
-from labops_daily_test.repository import Repository, allowed_path, create_draft_pr, propose
+from labops_daily_test.repository import Repository, allowed_path, readable_path, create_draft_pr, propose
 
 
 def alert(status="firing"):
@@ -184,7 +184,9 @@ class RepositoryTests(unittest.TestCase):
 
     def test_paths_stale_bases_credentials_and_plaintext_secrets_are_rejected(self):
         self.assertTrue(allowed_path("apps/example/config.yaml"))
-        for path in ["apps/../.env", "apps/example/secrets.yaml", ".github/workflows/test.yml", "apps/example/charts/chart/a.yaml", "terraform/proxmox/main.tf"]:
+        self.assertTrue(readable_path("AGENTS.md"))
+        self.assertTrue(readable_path("apps/example/AGENTS.md"))
+        for path in ["AGENTS.md", "apps/example/AGENTS.md", "apps/../.env", "apps/example/secrets.yaml", ".github/workflows/test.yml", "apps/example/charts/chart/a.yaml", "terraform/proxmox/main.tf"]:
             self.assertFalse(allowed_path(path))
         bad = copy.deepcopy(self.params); bad["edits"][0]["expected_sha256"] = "stale"
         with self.assertRaises(ValueError): propose(self.incidents, self.repository, bad)

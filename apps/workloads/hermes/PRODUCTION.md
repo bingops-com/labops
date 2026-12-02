@@ -49,12 +49,14 @@ Alertmanager conserve ses alertes et réessaie son récepteur interne.
    ponctuelle native Hermes. Aucun modèle n'est appelé à la simple réception
    d'une alerte. Le callback vérifie l'ID exact du propriétaire et du serveur.
 2. L'agent relit l'alerte, observe Pods/Argo/events avec le RBAC existant et consulte
-   les YAML/docs de LabOps à un commit immuable. Il distingue observations actuelles,
+   les instructions `AGENTS.md`, README et YAML/docs de LabOps à un commit immuable.
+   Les fichiers d'instructions sont accessibles en lecture, jamais modifiables.
+   Il distingue observations actuelles,
    anciens Jobs et compteurs cumulés. Il peut expliquer qu'il manque des preuves ;
    il ne doit pas fabriquer de correctif pour une cause non établie.
 3. Si justifié, il prépare un patch de cinq fichiers existants maximum, limité aux
    YAML/Markdown sous `apps/` ou `docs/`. Pas de Secrets, credentials, workflows,
-   code exécutable, Terraform ou charts vendus. Empreintes des fichiers et syntaxe
+   code exécutable, Terraform ou charts embarqués générés. Empreintes des fichiers et syntaxe
    YAML sont vérifiées ; le diff est borné à 30 000 caractères. Ces vérifications
    ne remplacent pas le rendu et la CI du dépôt.
 4. **Voir le correctif** parcourt le diff dans Discord, en privé. **Créer la PR**,
