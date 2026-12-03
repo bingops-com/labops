@@ -76,6 +76,9 @@ spec:
                   - receiver: "null"
                     matchers:
                       - {name: alertname, matchType: "=~", value: Watchdog|InfoInhibitor}
+                  - receiver: "null"
+                    matchers:
+                      - {name: severity, matchType: "=~", value: info|none}
                   - receiver: discord-critical
                     groupWait: 10s
                     repeatInterval: 2h

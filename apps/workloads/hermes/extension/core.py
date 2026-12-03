@@ -88,7 +88,21 @@ def load_config(path):
     if production.get("enabled", False):
         if set(production.get("channels", {})) != {"critical", "infrastructure", "applications"}:
             raise ValueError("configure all three production notification routes")
-        if any(not re.fullmatch(r"[0-9]{15,22}", str(ident)) for ident in [production.get("category_id", ""), *production["channels"].values()]):
+        ids = list(production['channels'].values())
+        if production.get('category'):
+            if production['category'] not in categories or len(set(ids))!=1:
+                raise ValueError('merged notifications require one channel in a managed category')
+            channel_name('alerts', production)
+            archive=production.get('archive',{})
+            if archive:
+                ids += [archive.get('category_id',''), *archive.get('channel_ids',[])]
+                if set(map(str,archive.get('channel_ids',[]))) & set(map(str,production['channels'].values())):
+                    raise ValueError('active alerts cannot be archived')
+                channel_name('archive',dict(discord_name=archive.get('name','')))
+                channel_name('previous archive',dict(discord_name=archive.get('previous_name','')))
+        else:
+            ids.append(production.get('category_id',''))
+        if any(not re.fullmatch(r"[0-9]{15,22}", str(ident)) for ident in ids):
             raise ValueError("invalid production category/channel IDs")
         notification = production.get("notifications", {})
         for field, low, high, default in [("change_cooldown_seconds", 60, 3600, 300), ("critical_reminder_seconds", 1800, 86400, 7200),

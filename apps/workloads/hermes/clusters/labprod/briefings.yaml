@@ -33,8 +33,20 @@ discord:
     labops: 〔🛟〕 labops
 production:
   enabled: true
+  category: labops
+  discord_name: 「🚨」alertes
+  archive:
+    category_id: '1340144815068938240'
+    previous_name: 〔🚨〕 production
+    name: 〔🗄️〕 archives
+    channel_ids:
+      - '1340149419852697722'
+      - '1340152752000729109'
+      - '1558473408981901433'
   notifications:
     enabled: true
+    threaded: true
+    mention_owner_critical: true
     change_cooldown_seconds: 300
     critical_reminder_seconds: 7200
     reminder_hour: 8
@@ -58,11 +70,10 @@ production:
       affine: [affine-backup]
       gaming: [gaas-state-backup]
       rom: [rom-files-r2-backup]
-  category_id: '1340144815068938240'
   channels:
-    critical: '1340149419852697722'
+    critical: '1340152721533308988'
     infrastructure: '1340152721533308988'
-    applications: '1340152752000729109'
+    applications: '1340152721533308988'
 channels:
   saas-ideas:
     title: Cinq idées d'applications personnelles à construire
@@ -189,7 +200,7 @@ channels:
     heading: Labprod, en un regard
     layout: infrastructure
     repeat_sources: true
-    title: LabOps · état et événements
+    title: LabOps · bilan quotidien
     emoji: 🛟
     color: 3073938
     schedule: 42 7 * * *
@@ -206,7 +217,7 @@ channels:
       des vérifications en lecture seule, sans action corrective automatique.'
     cluster:
       endpoint: https://192.168.10.160:6443
-    discord_name: 「🛟」labops-status
+    discord_name: 「📊」status
   software-updates:
     repeat_sources: true
     category: labops

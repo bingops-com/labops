@@ -151,10 +151,13 @@ class ProductionRuntime:
             if guild is None:
                 raise ValueError("configured guild unavailable")
             production = self.config["production"]
-            for ident in production["channels"].values():
-                channel = guild.get_channel(int(ident))
-                if not isinstance(channel, discord.TextChannel) or str(channel.category_id) != str(production["category_id"]):
-                    raise ValueError("production channel is outside the configured existing category")
+            if production.get('category'):
+                await self.ensure_destination(guild)
+            else:
+                for ident in set(production["channels"].values()):
+                    channel = guild.get_channel(int(ident))
+                    if not isinstance(channel, discord.TextChannel) or str(channel.category_id) != str(production["category_id"]):
+                        raise ValueError("production channel is outside the configured existing category")
             server = await asyncio.to_thread(start_receiver, self.incidents, os.environ.get("HERMES_ALERTS_TOKEN", ""))
             with self.store.db() as db:
                 repaint = [row[0] for row in db.execute("SELECT id FROM production_incidents WHERE message_id IS NOT NULL")]
@@ -197,6 +200,83 @@ class ProductionRuntime:
     def owned(self, message, marker):
         return message.author.id == self.bot.user.id and any(e.footer.text == marker for e in message.embeds)
 
+    async def ensure_destination(self, guild):
+        cfg=self.config['production']
+        # The briefing worker owns category creation/access; wait for its persisted
+        # identity rather than racing a second category creator on fresh installs.
+        category_id=self.store.get('categories',{}).get(cfg['category'])
+        category=guild.get_channel(int(category_id)) if category_id else None
+        if not isinstance(category,discord.CategoryChannel):
+            raise ValueError('managed notification category not ready')
+        marker='labops-production-alerts'
+        ident=self.store.get('production_channel_id') or cfg['channels']['infrastructure']
+        target=guild.get_channel(int(ident))
+        if target is None:
+            try:target=await guild.fetch_channel(int(ident))
+            except discord.NotFound:pass
+        if target is None:
+            matches=[c for c in category.text_channels if c.topic==marker]
+            if len(matches)>1:raise ValueError('ambiguous notification destination')
+            target=matches[0] if matches else await guild.create_text_channel(cfg['discord_name'],category=category,topic=marker,overwrites=category.overwrites)
+        allowed={str(category.id),str(cfg.get('archive',{}).get('category_id',''))}
+        if not isinstance(target,discord.TextChannel) or str(target.category_id) not in allowed or (target.topic and target.topic!=marker):
+            raise ValueError('refusing to adopt an unrelated notification channel')
+        await target.edit(name=cfg['discord_name'],category=category,overwrites=category.overwrites,topic=marker,reason='Git-owned LabOps notification consolidation')
+        self.store.put('production_channel_id',str(target.id))
+        archive=cfg.get('archive',{})
+        source=guild.get_channel(int(archive['category_id'])) if archive else None
+        if source is None:return
+        if not isinstance(source,discord.CategoryChannel) or source.id==category.id or source.name not in {archive['previous_name'],archive['name']}:
+            raise ValueError('refusing to archive an unrelated category')
+        expected=set(map(str,archive['channel_ids']))
+        # Discord cache may still include the just-moved channel during this turn.
+        if any(str(c.id) not in expected|{str(target.id)} for c in source.channels):
+            raise ValueError('unmanaged channels remain in the legacy category')
+        owner=guild.get_member(int(self.config['discord']['owner_id'])) or await guild.fetch_member(int(self.config['discord']['owner_id']))
+        readonly={guild.default_role:discord.PermissionOverwrite(view_channel=False),
+                  owner:discord.PermissionOverwrite(view_channel=True,read_message_history=True,send_messages=False,send_messages_in_threads=False),
+                  guild.me:discord.PermissionOverwrite(view_channel=True,read_message_history=True,send_messages=True,send_messages_in_threads=True,manage_channels=True)}
+        for old_id in archive['channel_ids']:
+            old=guild.get_channel(int(old_id))
+            if old is None:continue
+            if not isinstance(old,discord.TextChannel) or str(old.category_id)!=str(source.id):
+                raise ValueError('legacy channel moved outside its expected archive')
+            await old.edit(overwrites=readonly,reason='Keep historic notifications read-only')
+        await source.edit(name=archive['name'],overwrites=readonly,reason='Preserve production history in archives')
+
+    def ping(self, incident):
+        if (self.config['production'].get('notifications',{}).get('mention_owner_critical',False)
+                and incident['payload']['route']=='critical' and incident['payload']['labels'].get('severity')=='critical'
+                and incident['payload']['status']=='firing'):
+            owner=int(self.config['discord']['owner_id'])
+            return f'<@{owner}>',discord.AllowedMentions(everyone=False,roles=False,users=[discord.Object(id=owner)],replied_user=False)
+        return None,NONE
+
+    async def incident_thread(self, incident, message=None, *, activate=False):
+        parent=int(incident['channel_id']) if incident.get('channel_id') else message.channel.id
+        thread=None
+        if incident.get('thread_id'):
+            try:thread=self.bot.get_channel(int(incident['thread_id'])) or await self.bot.fetch_channel(int(incident['thread_id']))
+            except discord.NotFound:pass
+            if thread and (not isinstance(thread,discord.Thread) or thread.parent_id!=parent or thread.owner_id!=self.bot.user.id):
+                raise ValueError('incident thread is outside its owned destination')
+        if thread is None:
+            channel=self.bot.get_channel(parent)
+            message=message or await channel.fetch_message(int(incident['message_id']))
+            if not self.owned(message,incident_footer(incident)):
+                raise ValueError('incident thread requires its owned card')
+            thread=message.thread or self.bot.get_channel(message.id)
+            if thread is None:
+                try:thread=await self.bot.fetch_channel(message.id)
+                except discord.NotFound:pass
+            if thread is None:
+                thread=await message.create_thread(name=clipped('Incident · '+incident['payload']['labels']['alertname'],100),auto_archive_duration=1440)
+            if not isinstance(thread,discord.Thread) or thread.parent_id!=parent or thread.owner_id!=self.bot.user.id:
+                raise ValueError('refusing an unrelated thread')
+            self.incidents.attach_thread(incident['id'],incident['cycle'],thread.id)
+        if activate and thread.archived:await thread.edit(archived=False)
+        return thread
+
     async def recover(self, channel, message_id, marker):
         if message_id:
             try:
@@ -212,7 +292,8 @@ class ProductionRuntime:
         return None
 
     async def publish(self, incident):
-        channel = self.bot.get_channel(int(self.config["production"]["channels"][incident["payload"]["route"]]))
+        ident=self.store.get('production_channel_id') if self.config['production'].get('category') else None
+        channel = self.bot.get_channel(int(ident or self.config["production"]["channels"][incident["payload"]["route"]]))
         if channel is None:
             raise ValueError("production destination unavailable")
         message = await self.recover(channel, incident["message_id"], incident_footer(incident))
@@ -222,7 +303,10 @@ class ProductionRuntime:
         if message:
             await message.edit(embed=embed, view=view, allowed_mentions=NONE)
         else:
-            message = await channel.send(embed=embed, view=view, allowed_mentions=NONE)
+            content,mentions=self.ping(incident)
+            message = await channel.send(content=content,embed=embed, view=view, allowed_mentions=mentions)
+        if self.config['production'].get('notifications',{}).get('threaded') and incident['payload']['status']=='firing':
+            await self.incident_thread(incident,message)
         self.incidents.delivered(incident, channel.id, message.id)
         key = "production-notice:"+incident["id"]
         checkpoint = self.store.get(key, {})
@@ -240,10 +324,14 @@ class ProductionRuntime:
         checkpoint = self.store.get(key, {})
         if checkpoint.get("cycle") != incident["cycle"]:
             return
+        kind = notice_kind(incident, checkpoint, policy, now)
+        if not checkpoint.get('pending') and not kind and not checkpoint.get('cleanup_id'):
+            return
         channel = self.bot.get_channel(int(incident["channel_id"]))
+        if policy.get('threaded'):
+            channel=await self.incident_thread(incident)
         await self.cleanup_notice(channel, key)
         checkpoint = self.store.get(key, {})
-        kind = notice_kind(incident, checkpoint, policy, now)
         pending = checkpoint.get("pending")
         snapshot = incident_snapshot(incident)
         if pending and (pending["snapshot"] != snapshot or
@@ -259,6 +347,8 @@ class ProductionRuntime:
             checkpoint["pending"] = pending
             self.store.put(key, checkpoint)  # Durable intent precedes Discord send.
         kind = pending["kind"]
+        if policy.get('threaded') and channel.archived:
+            await channel.edit(archived=False)
         message = await self.recover(channel, None, pending["marker"])
         if message is None:
             title = {"changed": "L’incident évolue", "resolved": "Incident résolu", "reminder": "Incident toujours actif"}[kind]
@@ -269,7 +359,8 @@ class ProductionRuntime:
             embed.set_footer(text=pending["marker"])
             view = discord.ui.View(timeout=None)
             view.add_item(discord.ui.Button(label="Voir l’incident", url=url))
-            message = await channel.send(embed=embed, view=view, allowed_mentions=NONE)
+            content,mentions=self.ping(incident)
+            message = await channel.send(content=content,embed=embed, view=view, allowed_mentions=mentions)
         previous_id, previous_marker = checkpoint.get("notice_id"), checkpoint.get("notice_marker")
         self.store.put(key, dict(cycle=incident["cycle"], snapshot=snapshot, last_sent=now, notice_id=str(message.id), notice_marker=pending["marker"],
                                  cleanup_id=previous_id, cleanup_marker=previous_marker))

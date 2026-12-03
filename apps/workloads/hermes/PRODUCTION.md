@@ -10,8 +10,11 @@ incidents. **Aucune PR et aucun token GitHub ne sont nécessaires à ces opérat
 Alertmanager conserve routes, groupes, inhibitions, délais, répétitions et
 résolutions. Les trois destinations sont des récepteurs HTTP internes authentifiés :
 `http://hermes-alerts.hermes.svc.cluster.local:8788/alertmanager/<route>` avec les
-routes `critical`, `infrastructure`, `applications`. Leurs IDs ciblent les salons
-existants de `〔🚨〕 production`, sans modifier les permissions ni le salon status.
+routes `critical`, `infrastructure`, `applications`. Les trois routes ciblent désormais **un même salon `「🚨」alertes` dans
+`〔🛟〕 labops`**. `「📊」status` conserve le bilan quotidien de 07:42 et ne
+reçoit pas les publications d’incident ; `software-updates` conserve son rôle.
+Les niveaux `info`/`none` restent dans Prometheus et sont exclus de la notification
+Discord. Les avertissements et critiques conservent leurs groupes/délais natifs.
 Le Service est ClusterIP uniquement ; aucun webhook Discord n'est utilisé.
 
 Le bearer `hermes_alerts_relay_token` est récupéré dans Bitwarden, projet `labprod`,
@@ -27,7 +30,9 @@ HTTP 200 suit la validation et la transaction SQLite ; une erreur de stockage
 renvoie 503 pour permettre la reprise. Corps et champs sont bornés, annotations
 traitées comme données non fiables, en-têtes et credentials non journalisés.
 Une carte est créée par groupe/épisode, rééditée lors des répétitions et résolutions.
-Les répétitions identiques rééditent seulement la carte. Les évolutions utiles
+Les répétitions identiques rééditent seulement la carte. Les évolutions, rappels
+et résolutions sont publiés dans son fil, avec un seul message principal par
+groupe/épisode dans le salon. Les évolutions utiles
 et rappels suivent la politique décrite ci-dessous.
 Après résolution, une nouvelle occurrence ouvre un nouvel épisode/message.
 L'outbox récupère ses propres messages après un accusé d'envoi perdu ; les anciens
@@ -51,8 +56,10 @@ explicite et ses limites habituelles. La carte ne prétend pas diagnostiquer la 
 - Les incidents non critiques encore présents font l’objet d’un rappel à partir
   de 08:00 Europe/Paris le jour suivant le dernier signal. Un événement dans la
   journée repousse donc son rappel au lendemain. Les critiques sont rappelés
-  toutes les deux heures. Aucun ping de rôle, everyone ou utilisateur n’est envoyé.
-- Le signal renvoie vers la carte et remplace le signal précédent du même groupe.
+  toutes les deux heures. Seuls une nouvelle critique active et ses signaux actifs
+  peuvent mentionner l’ID exact du propriétaire. Jamais de mention de rôle ou everyone ;
+  les avertissements, résolutions et réaffichages restent sans ping.
+- Le signal dans le fil renvoie vers la carte et remplace le signal précédent du même groupe.
   L’ancien signal est supprimé seulement après livraison du nouveau, avec contrôle
   d’auteur et de marqueur exact ; cartes, messages humains et fils restent intacts.
 - L’intention est persistée avant envoi. Un accusé perdu est récupéré par marqueur ;
@@ -87,6 +94,42 @@ Un état Argo Healthy ne vaut pas absence d’alerte ou sauvegarde valide.
 arrêt total sur Discord. Prometheus/Alertmanager et Grafana portent alors la preuve,
 et l’outbox reprend au redémarrage. Aucune seconde destination n’est configurée.
 Ne pas utiliser ces métriques comme preuve d’un test de notification de bout en bout.
+
+## Organisation et migration Discord
+
+`production.category` référence la catégorie gérée `labops`, créée uniquement par
+le worker des briefings. Le worker des alertes attend son ID persistant avant
+création/adoption du salon, ce qui évite deux créations concurrentes. Son ID généré
+est conservé dans `production_channel_id` ; les IDs déclarés des routes servent
+à réutiliser le salon existant lors de la migration. Après reconstruction sur un
+serveur où ces anciens IDs n’existent plus, le marqueur `labops-production-alerts`
+permet de récupérer/créer la destination, sans recopier de nouvel ID dans Git.
+
+La migration déplace et renomme le salon infrastructure en `alertes`, avec les
+permissions privées de labops. Elle conserve tous ses messages, l’ID des deux
+incidents existants et le fil de correction déjà créé. Le bilan conserve son
+salon/message et seule sa présentation devient `「📊」status`.
+
+`production.archive` déclare l’ancienne catégorie production et les IDs exacts de
+criticals, applications et status. Le bot vérifie type, ancien nom/nom d’archive
+et absence de salon inattendu, puis renomme cette catégorie en `〔🗄️〕 archives`
+et applique la lecture seule aux trois anciens salons. Il ne supprime ni catégorie,
+ni message, ni fil. Une catégorie déjà renommée est acceptée ; une catégorie
+absente lors d’une reconstruction est simplement ignorée. Une ressource déplacée
+hors de son périmètre bloque sa modification. Administrateurs Discord exceptés,
+seuls le propriétaire et le bot voient ces archives privées.
+
+Chaque nouvel incident reçoit un fil attaché à sa carte. Une création de fil dont
+l’accusé est perdu est retrouvée par l’ID de message, et les anciens fils de
+correction sont réutilisés s’ils appartiennent au bot dans ce salon. Ouvrir un fil
+n’accorde aucun droit de réparation et ne lance pas Codex. Les fils archivés ne
+sont rouverts que pour un nouveau signal ou un clic de correction, pas à chaque
+poll de supervision. La carte et l’outbox restent durables après redémarrage.
+
+La carte peut mentionner uniquement le propriétaire déclaré pour une nouvelle
+critique ; une simple réédition ne renvoie pas cette mention. Les paramètres
+Discord de notifications et de silence restent sous le contrôle du propriétaire.
+Aucun paramètre de serveur ne garantit à lui seul une notification mobile.
 
 ## Un clic autorise une correction
 
