@@ -209,6 +209,15 @@ class CollectorTests(unittest.TestCase):
 
 
 class DiscordTests(unittest.IsolatedAsyncioTestCase):
+    async def test_old_default_signature_remains_owned_after_a_display_name_change(self):
+        import discord
+        old=discord.Embed();old.set_footer(text='03 déc. · 12:00 Paris / Hubertnetes · saas ideas')
+        message=Mock(author=types.SimpleNamespace(id=123),embeds=[old])
+        self.assertTrue(self.runtime.owned(message,'saas-ideas'))
+        self.assertFalse(self.runtime.owned(message,'weather'))
+        message.author.id=999
+        self.assertFalse(self.runtime.owned(message,'saas-ideas'))
+
     async def test_native_handler_attachment_bootstraps_an_already_connected_bot(self):
         bot = Mock()
         bot.is_ready.return_value = True

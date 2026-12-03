@@ -355,7 +355,8 @@ class Runtime:
 
     def owned(self, message, key):
         return message.author.id == self.bot.user.id and any(
-            (embed.footer.text or "").endswith(("labops-briefing:" + key, signature(key))) for embed in message.embeds)
+            (embed.footer.text or "").endswith(("labops-briefing:" + key, signature(key),
+                "Hubertnetes · " + key.replace("-", " "))) for embed in message.embeds)
 
     async def cleanup(self):
         # Only duplicate extension boards, never user posts, favourites or conversation threads.
