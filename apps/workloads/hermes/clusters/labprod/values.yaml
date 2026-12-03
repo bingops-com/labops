@@ -191,6 +191,9 @@ extraVolumeMounts:
   - name: briefing-extension
     mountPath: /opt/data/plugins/labops-daily-briefing
     readOnly: true
+  - name: briefing-extension
+    mountPath: /opt/data/scripts/labops-music
+    readOnly: true
   - name: observer-token
     mountPath: /var/run/hermes-observer
     readOnly: true

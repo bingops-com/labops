@@ -117,3 +117,21 @@ class SpotifyTests(unittest.TestCase):
         outcome=subprocess.run([sys.executable,str(bundle),'--help'],cwd=self.temp.name,check=True,capture_output=True,text=True)
         self.assertIn('--output',outcome.stdout)
         self.assertNotIn('TEST_ONLY_REFRESH',bundle.read_text())
+
+    def test_pvc_lock_serializes_native_script_and_gateway_processes(self):
+        import time
+        ready=Path(self.temp.name)/'ready';acquired=Path(self.temp.name)/'acquired'
+        script='''import sys
+from pathlib import Path
+sys.path.insert(0,sys.argv[1])
+from spotify_client import credential_lock
+Path(sys.argv[3]).write_text('ready')
+with credential_lock(Path(sys.argv[2])):Path(sys.argv[4]).write_text('acquired')
+'''
+        with client.credential_lock(self.path):
+            process=subprocess.Popen([sys.executable,'-c',script,str(HERE/'extension'),str(self.path),str(ready),str(acquired)])
+            self.addCleanup(lambda:process.kill() if process.poll() is None else None)
+            deadline=time.monotonic()+3
+            while not ready.exists() and time.monotonic()<deadline:time.sleep(.01)
+            self.assertTrue(ready.exists());self.assertFalse(acquired.exists())
+        self.assertEqual(process.wait(timeout=3),0);self.assertTrue(acquired.exists())
