@@ -133,3 +133,14 @@ token or object names. After exact destructive confirmation, empty the bucket:
 The purge is safe to retry while the bucket exists. Then create a new reviewed
 Terraform plan and apply it to remove the empty bucket. If the helper reports
 `absent`, skip the purge and let Terraform refresh the absent resource.
+
+## KubeQuest product hostname
+
+`kubequest.lab.bingo` is the canonical study application hostname. The existing
+`cka.lab.bingo` record is retained only for a permanent HTTP redirect; it must
+not be deleted or moved to an unrelated service. The new record shares the
+existing tunnel target and credential/state ownership. During activation, apply
+only a fresh reviewed plan adding that record with no unrelated changes. The
+[KubeQuest runbook](../../apps/workloads/kubequest/README.md) owns DNS/SSO/web/
+tunnel ordering, verification and rollback. HTTP hostname activation does not
+verify a sending domain and must not modify existing mail DNS.
