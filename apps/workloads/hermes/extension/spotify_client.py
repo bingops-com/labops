@@ -10,12 +10,28 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
+from contextlib import contextmanager
 from urllib.parse import urlencode
 
 CLIENT_ID='eeb022b993b94aef94a3fcc529d89eac'
 REDIRECT_URI='http://127.0.0.1:8765/callback'
 SCOPES={'playlist-read-private'}
 MAX_BYTES=1024*1024
+
+
+@contextmanager
+def credential_lock(path):
+    # Native no_agent cron scripts are separate processes. Serialize their
+    # refresh/rotation with the gateway and the consent callback on the PVC.
+    import fcntl
+    path=Path(path);path.parent.mkdir(parents=True,exist_ok=True,mode=0o700)
+    if path.parent.is_symlink():raise SpotifyError('unsafe_credential_path')
+    descriptor=os.open(str(path.with_suffix('.lock')),os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW,0o600)
+    try:
+        fcntl.flock(descriptor,fcntl.LOCK_EX)
+        yield
+    finally:
+        fcntl.flock(descriptor,fcntl.LOCK_UN);os.close(descriptor)
 
 
 class SpotifyError(RuntimeError):
@@ -122,7 +138,7 @@ class Client:
         return dict(initial,seed_fingerprint=fingerprint)
 
     def token(self,force=False):
-        with self.lock:
+        with self.lock,credential_lock(self.path):
             # Re-read the seed before returning a cached token, so rotation takes effect.
             saved=self._state()
             fingerprint=saved['seed_fingerprint']

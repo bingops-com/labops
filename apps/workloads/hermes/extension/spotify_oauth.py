@@ -12,9 +12,9 @@ from pathlib import Path
 from urllib.parse import urlencode,urlsplit
 
 try:
-    from .spotify_client import CLIENT_ID,SCOPES,SpotifyError,access_response,atomic_private_json,credential,request_json
+    from .spotify_client import CLIENT_ID,SCOPES,SpotifyError,access_response,atomic_private_json,credential,credential_lock,request_json
 except ImportError:  # Operator CLI, directly from the mounted ConfigMap.
-    from spotify_client import CLIENT_ID,SCOPES,SpotifyError,access_response,atomic_private_json,credential,request_json
+    from spotify_client import CLIENT_ID,SCOPES,SpotifyError,access_response,atomic_private_json,credential,credential_lock,request_json
 
 CALLBACK_URI='https://lab.bingo/integrations/spotify/callback'
 PORT=8790
@@ -50,7 +50,7 @@ class Consent:
     def complete(self,state,code=None,denied=False):
         # Share the refresh client's lock: an in-flight old refresh must never
         # overwrite a newly consented grant or its revocation tombstone.
-        with self.lock:return self._complete(state,code,denied)
+        with self.lock,credential_lock(self.credentials):return self._complete(state,code,denied)
 
     def _complete(self,state,code,denied):
         if os.environ.get('HERMES_SPOTIFY_CREDENTIALS'):raise SpotifyError('bitwarden_seed_present')

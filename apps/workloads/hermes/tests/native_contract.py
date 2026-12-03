@@ -31,12 +31,12 @@ def main():
         manager._load_plugin(manifest)
         loaded = manager._plugins[manifest.name]
         assert loaded.enabled and not loaded.error, loaded.error
-        assert len(manager._platform_handler_factories["discord"]) == 4
+        assert len(manager._platform_handler_factories["discord"]) == 5
         assert len(manager._plugin_tool_names) == 13
         assert "labops.daily-briefing" in manager._system_prompt_sections
         # Hermes deduplicates by plugin and qualname, not module/function identity.
         factories=manager.get_platform_handler_factories("discord")
-        assert len({(plugin,factory.__qualname__) for factory,plugin in factories})==4
+        assert len({(plugin,factory.__qualname__) for factory,plugin in factories})==5
         from gateway.platforms.base import BasePlatformAdapter
         from types import SimpleNamespace
         adapter=SimpleNamespace(platform=SimpleNamespace(value="discord"),name="Discord",_plugin_handler_native=None,_plugin_handlers_wired=None)
@@ -44,19 +44,37 @@ def main():
         with patch("hermes_cli.plugins.get_plugin_manager",return_value=manager):
             BasePlatformAdapter._wire_plugin_handlers(adapter,bot)
             BasePlatformAdapter._wire_plugin_handlers(adapter,bot)
-        assert len(adapter._plugin_handlers_wired)==4 and bot.add_listener.call_count==8
+        assert len(adapter._plugin_handlers_wired)==5 and bot.add_listener.call_count==10
 
         from cron import jobs
         core = sys.modules[loaded.module.__name__ + ".core"]
         config = core.load_config(ROOT/"clusters/labprod/briefings.yaml")
         core.reconcile_jobs(config, jobs)
+        music = sys.modules[loaded.module.__name__ + ".spotify_music"]
+        music.reconcile(config, jobs)
         first = jobs.list_jobs(include_disabled=True)
-        assert len(first) == 8
+        assert len(first) == 9
+        musical = next(j for j in first if j["name"]==music.JOB)
+        assert musical["no_agent"] is True and musical["script"]==music.SCRIPT
+        assert musical["enabled_toolsets"]==[]
         slots = {job["id"]: job["next_run_at"] for job in first}
         core.reconcile_jobs(config, jobs)
+        music.reconcile(config, jobs)
         assert slots == {job["id"]: job["next_run_at"] for job in jobs.list_jobs(include_disabled=True)}
         assert all(job["timezone"] == "Europe/Paris" for job in first)
         assert all(job["deliver"] == "local" for job in first)
+        # Exercise the actual no_agent runner, not only its registration. The
+        # disabled fixture proves entry-point execution without API/model calls.
+        import json
+        from cron.scheduler import _run_no_agent_job
+        disabled=json.loads(json.dumps(config));disabled['music_briefing']['enabled']=False
+        disabled_path=home/'music-disabled.json';disabled_path.write_text(json.dumps(disabled))
+        script_directory=home/'scripts/labops-music'
+        shutil.copytree(ROOT/'extension',script_directory,ignore=shutil.ignore_patterns('__pycache__'))
+        runnable=dict(musical,script=str(script_directory/'spotify_music.py'),interpreter=sys.executable)
+        with patch.dict(os.environ,{'BRIEFING_CONFIG':str(disabled_path)}):
+            ok,_,output,error=_run_no_agent_job(runnable,musical['id'],music.JOB,None)
+        assert ok and error is None and json.loads(output)['disabled'] is True, error or output
         # Exercise the actual owner callback with real native job validation.
         # Only Discord transport is mocked, and all state lives in this temporary home.
         from types import SimpleNamespace
@@ -81,7 +99,7 @@ def main():
             assert created["wrap_response"] is False
             assert store.get("incident-thread:333")["grant_id"]=="offline-contract-click"
             await runtime.on_interaction(click)
-            assert len(jobs.list_jobs(True))==9, "repeat callback created a second repair job"
+            assert len(jobs.list_jobs(True))==10, "repeat callback created a second repair job"
         async def software_owner_callback():
             import json,time
             software=sys.modules[loaded.module.__name__+".software_updates"]
@@ -108,7 +126,7 @@ def main():
         asyncio.run(owner_callback())
         asyncio.run(software_owner_callback())
         manager.unload()
-        print("PASS: native plugin registration and 8 idempotent Europe/Paris cron jobs and owner callback through native one-shot scheduling.")
+        print("PASS: native plugin registration and 9 idempotent Europe/Paris cron jobs (music without a model) and owner callback through native one-shot scheduling.")
 
 
 if __name__ == "__main__":

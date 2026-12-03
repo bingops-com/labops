@@ -125,3 +125,7 @@ def register(ctx):
     if config.get("spotify",{}).get("enabled",False):
         from .spotify_auth import register as register_spotify
         register_spotify(ctx,config,store)
+
+    if 'music_briefing' in config:
+        from .music_ui import register as register_music
+        register_music(ctx,config,store)

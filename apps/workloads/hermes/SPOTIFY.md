@@ -6,12 +6,13 @@ connexion quotidienne ni copie manuelle de jeton. Le Client Secret n’est pas
 nécessaire : l’intégration utilise OAuth PKCE S256. Un flux Client Credentials
 seul ne permet pas de lire les playlists privées.
 
-Cette livraison prépare l’authentification en lecture seule. Elle n’ajoute ni
-salon musique ni tâche de recommandation et ne transmet aucune donnée Spotify
-à Codex. Les préférences musicales pour un futur briefing doivent être fournies
-directement par le propriétaire ; la [politique Spotify, III.13–14](https://developer.spotify.com/policy)
-interdit l’analyse de contenu pour construire un profil et son ingestion dans
-un modèle IA. Le worker ne collecte aucun nom de playlist ou titre.
+L'authentification sert aussi au [briefing musical déterministe](MUSIC.md),
+qui consulte les sorties des artistes des playlists personnelles et vérifie
+que les titres proposés n'y figurent pas. Ce chemin n'injecte aucune donnée
+Spotify dans Codex, ses outils ou ses prompts et ne construit aucun profil de
+genres par IA. Les préférences sont les choix Plus/Moins fournis explicitement
+dans Discord. La [politique Spotify, III.13–14](https://developer.spotify.com/policy)
+reste la référence concernant l'analyse de contenu et son ingestion dans une IA.
 
 ## Prérequis externes
 
@@ -169,7 +170,7 @@ n’est journalisé.
 
 Pour déconnecter le compte, révoquer l’application depuis
 [Spotify → Applications](https://www.spotify.com/account/apps/), désactiver
-`spotify.enabled` et `spotify.hosted_oauth`, puis retirer les routes et le Service
+`spotify.enabled`, `spotify.hosted_oauth` et `music_briefing.enabled`, puis retirer les routes et le Service
 Spotify par GitOps. Le propriétaire confirme séparément l’effacement exact des
 fichiers Spotify et, si utilisé, du Secret et de sa valeur Bitwarden. Retirer les
 copies locales. Les archives chiffrées existantes expirent selon la rétention de

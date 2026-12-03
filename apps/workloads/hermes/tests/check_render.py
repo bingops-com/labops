@@ -10,6 +10,8 @@ def check(documents):
     assert deploy["spec"]["replicas"] in {0, 1}
     assert deploy["spec"]["strategy"]["type"] == "Recreate"
     pod = deploy["spec"]["template"]["spec"]
+    script_mount=next(m for m in pod['containers'][0]['volumeMounts'] if m['mountPath']=='/opt/data/scripts/labops-music')
+    assert script_mount['name']=='briefing-extension' and script_mount['readOnly'] is True
     assert pod["automountServiceAccountToken"] is False
     assert pod["securityContext"]["runAsNonRoot"]
     maps = {doc["metadata"]["name"] for doc in docs if doc["kind"] == "ConfigMap"}

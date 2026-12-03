@@ -6,6 +6,13 @@ spotify:
   client_id: eeb022b993b94aef94a3fcc529d89eac
   redirect_uri: http://127.0.0.1:8765/callback
 timezone: Europe/Paris
+music_briefing:
+  enabled: true
+  discord_name: 「🎧」music-discovery
+  schedule: 57 7 * * *
+  max_playlist_pages: 200
+  max_artists_per_run: 16
+  max_api_calls: 400
 software_updates:
   enabled: true
 archive_days: 90

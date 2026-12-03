@@ -94,6 +94,13 @@ expired or revoked grants require consent again. Follow
 [the Spotify runbook](../apps/workloads/hermes/SPOTIFY.md). Missing Spotify
 authorization does not block Discord notifications or the other briefings.
 
+The daily music board uses the same grant and PVC, with its own
+`integrations/spotify/music.sqlite3` state. Restore this database with the OAuth
+cache and remount the Git-owned code read-only under `scripts/labops-music`
+before enabling the native `no_agent` cron. Credentials rotate under a shared
+process lock; lock files are disposable. No extra API secret or model access to
+music metadata is required. See [the music runbook](../apps/workloads/hermes/MUSIC.md).
+
 
 1. Restore operator credentials, Proxmox networking and Tailscale routing.
 2. Recreate Terraform-owned `labmgmt`; verify Talos and Kubernetes APIs.
