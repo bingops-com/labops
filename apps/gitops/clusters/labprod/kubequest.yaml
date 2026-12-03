@@ -10,7 +10,7 @@ spec:
   source:
     repoURL: https://github.com/bingops-com/labops.git
     targetRevision: master
-    path: apps/workloads/cka/labprod
+    path: apps/workloads/kubequest/labprod
     kustomize:
       images:
         - ghcr.io/bingops-com/cka-web=ghcr.io/bingops-com/cka-web:0c2f4cf072f559e2617b54bdadbb68d2d64c4874

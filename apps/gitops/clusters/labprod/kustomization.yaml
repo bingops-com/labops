@@ -30,7 +30,7 @@ resources:
   - slots.yaml
   - arcade.yaml
   - games.yaml
-  - cka.yaml
+  - kubequest.yaml
   - ghost.yaml
   - rom.yaml
   - pz-server.yaml

@@ -75,7 +75,7 @@ owner-only Authentik proxy and OIDC. Its daily complete archive and CNPG
 backups retain 14 days; see [the AFFiNE runbook](workloads/affine/README.md).
 
 CKA: public simulations and SSO-owned Proxmox labs. Source/images are owned by
-[bingops-com/cka](https://github.com/bingops-com/cka); see [the deployment runbook](workloads/cka/README.md).
+[bingops-com/kubequest](https://github.com/bingops-com/kubequest); see [the deployment runbook](workloads/kubequest/README.md).
 
 Hermes Agent is prepared by `hermes-labprod` through Kustomize and the pinned
 community Helm chart. One private Discord bot serves eight interactive daily

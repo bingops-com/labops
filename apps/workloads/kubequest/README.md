@@ -1,11 +1,12 @@
-# CKA on labprod
+# KubeQuest on labprod
 
-Private application source: https://github.com/bingops-com/cka.
-Argo reads the deployment-only snapshot under apps/workloads/cka/labprod in
-LabOps and pins both GHCR images in apps/gitops/clusters/labprod/cka.yaml.
-Public hostname cka.lab.bingo routes through Cloudflare directly to cka/cka:80.
+Private KubeQuest source: https://github.com/bingops-com/kubequest.
+Argo reads the deployment-only snapshot under apps/workloads/kubequest/labprod/upstream in
+LabOps and pins both GHCR images in apps/gitops/clusters/labprod/kubequest.yaml.
+Public hostname kubequest.lab.bingo routes through Cloudflare to the retained cka/cka:80 Service.
+The former cka.lab.bingo is retained only for an HTTPS 308 redirect.
 Simulations are public; application OIDC protects /labs and all lab APIs.
-Authentik owns public PKCE client cka and group cka-lab-users (initially bingops).
+Authentik owns public PKCE client kubequest and group kubequest-lab-users (initially bingops).
 
 Two separate Recreate Deployments run web and the private controller.
 The web talks to cka-controller:8443 using a dedicated cert-manager CA and
@@ -15,14 +16,14 @@ the old monolithic web Pod before wave 1 starts the retained singleton
 controller; a global state lock also prevents simultaneous writers.
 Only the controller mounts cka-controller-inputs and the retained controller PVC.
 The external Secret is bootstrapped from backed-up retained-home credentials by
-the CKA helper; no plaintext secret is stored in either Git repository. This
+the KubeQuest helper; no plaintext secret is stored in either Git repository. This
 external input has not yet been migrated into Bitwarden.
 
 Before initial activation, stop and fence the retired Coder controller, adopt
 its existing SQLite/Terraform state and write the migration marker. Never run
 two independent states against the common image/pool/storage. The production
 PVC is the sole active state owner; preserve retired private snapshots.
-The [owning runbook](https://github.com/bingops-com/cka/blob/main/docs/production.md)
+The [owning runbook](https://github.com/bingops-com/kubequest/blob/main/docs/production.md)
 defines inputs, safe bootstrap, recovery and limitations. Local-path persistence
 needs private retained-home snapshots for off-site recovery; no automatic
 controller-volume off-site backup exists yet.
@@ -33,14 +34,86 @@ return 401; /labs returns an ordinary 404 to unauthorized visitors;
 mutually authenticated TLS endpoint. Positive login uses the learner's browser. Do not inspect secret
 values, tokens or raw Terraform output in verification.
 
-Private snapshots can be created with hacks/backup-cka-controller.py when no
+Private snapshots can be created with hacks/backup-kubequest-controller.py when no
 lifecycle job is running. Hash-checked snapshots enter the existing daily
 retained-home backup scope. This helper is operator-triggered, not a scheduled
 controller-volume backup, and does not back up disposable guest disks.
 
+## Product/domain cutover and recovery
+
+Git owns the canonical DNS hostname, tunnel routes, new Authentik blueprint,
+identity overlay and bounded redirect workload. `labprod/upstream` retains the
+seven immutable release manifests and their checksums; `identity.patch.yaml`
+changes the public web origin above that release. The default patch keeps the
+legacy provider identity until a compatible new source release is pinned.
+`canonical-sso.patch.yaml` prepares the subsequent client/group switch but is
+intentionally not listed in Kustomize resources or patches. The wrapper must
+survive subsequent calls to `hacks/package-kubequest-release.py`.
+
+The Argo Application remains `cka-labprod` and the namespace remains `cka`.
+Its canonical manifest is `apps/gitops/clusters/labprod/kubequest.yaml` and its
+source path is `apps/workloads/kubequest/labprod`. Keeping the existing resource
+identities prevents old-Application finalizers/pruning from deleting the web,
+the singleton controller, the PVC or Secrets. Database schema/roles, existing
+VM/state identities and current image pins are compatibility identities;
+renaming the product never authorizes destroying or recreating them.
+
+Deployment order, after explicit publication/deployment approval:
+
+1. Publish and pin the reviewed source release implementing
+   `KUBEQUEST_SSO_IDENTITY_ISSUER`, then the new Authentik blueprint. Wait for
+   `kubequest` discovery and exact callback/group configuration. The mapping
+   includes both `kubequest_labs` and legacy `cka_labs` for the pinned web release;
+   both grant only the existing exact operator, never all signed-in users.
+   Verify the old provider uses `sub_mode: hashed_user_id` and keep that exact
+   mode for the new provider. The new source must derive the same actor ID from
+   the original issuer namespace and subject while verifying real tokens against
+   the new issuer. Otherwise shared-account binding and private-lab ownership
+   would change. Do not repair this with a new account or a username-only link.
+   Only after that compatible web image is published and pinned, replace the
+   active `identity.patch.yaml` reference with `canonical-sso.patch.yaml` in
+   Kustomize. Keep the legacy patch for rollback. The old pinned image may use
+   the canonical public domain with the legacy provider, but must never receive
+   the new issuer before this source update.
+2. Add only `cloudflare_record.lab_tunnel_routes["kubequest.lab.bingo"]` using a
+   fresh saved/reviewed Terraform plan and the existing protected state and
+   credential inputs. Keep the old record. The plan must not replace the tunnel,
+   modify mail DNS, change other records or delete resources. The owning
+   [Cloudflare runbook](../../../docs/infrastructure/cloudflare.md) defines
+   credential recovery and state reuse; the new isolated checkout has no second
+   Terraform state.
+3. Reconcile the existing `cka-labprod` Application to its new path. Root Argo
+   may preserve an ignored child source path; inspect it and explicitly adopt
+   the reviewed child manifest during the authorized rollout when necessary.
+   Verify the rendered old resource IDs remain present. Never create a second
+   Application/controller owner. Confirm the new web origin and the redirect
+   Deployment are Ready before switching the tunnel hostnames.
+4. Reconcile the tunnel: `kubequest.lab.bingo` goes to the existing web Service;
+   `cka.lab.bingo` goes to `kubequest-redirect.cka.svc.cluster.local:80`.
+   Verify canonical `/healthz`, sign-in location/callback, anonymous lab API
+   rejection and the old hostname's 308 preserving path and query. Verify a
+   real positive login through the user's browser; never print credentials.
+
+The redirect reuses the already pinned web image's Node runtime with a read-only
+filesystem, no credentials/PVC, dropped capabilities and no service-account token.
+It never forwards cookies or accepts an alternate redirect origin. Browser
+host-only cookies do not cross hostnames, so a fresh sign-in is expected. Existing
+account IDs, progress, passwords and session encryption keys remain unchanged.
+The old provider is retained during rollback/active-flow compatibility; no live
+OIDC object is deleted by this change. Retain the already verified mail sender
+until a new mail domain has separately been verified.
+
+Git contains no new private prerequisite. Reuse existing Cloudflare inputs/state,
+retained controller data/Secrets, account backups and the recovered encryption
+key from the established private backup locations below. Re-running the cutover
+is additive/idempotent and must never rotate a differing key. Rollback restores
+the previous web origin/client/group and tunnel routes while retaining both DNS
+records, provider objects and all data. No restore from an older identity dump
+is needed. No SQL, PVC, VM or Terraform-state migration is part of this cutover.
+
 ## Private source and release manifests
 
-CKA code, scenario preparation and worked solutions stay in the private CKA
+KubeQuest code, scenario preparation and worked solutions stay in the private KubeQuest
 repository. GitHub organization policy disables deploy keys, so Argo reads only
 non-secret deployment manifests from the existing LabOps GitOps source. No new
 Git credential, broad user PAT, policy relaxation or application secret is
@@ -51,36 +124,36 @@ contents, including controller preparation code. This release keeps those
 packages; confidential image distribution requires new private packages and
 durable registry pull credentials before changing the pinned image names.
 
-For each release, run python3 hacks/package-cka-release.py --source /path/to/cka
+For each release, run python3 hacks/package-kubequest-release.py --source /path/to/kubequest
 --revision FULL_COMMIT_SHA, then pin both images to that same source commit in
-the CKA Application. The helper reads seven fixed deploy/ files from that exact
+the KubeQuest Application. The helper reads seven fixed deploy/ files from that exact
 local Git object, never uncommitted files, fault injection or solutions. Review
 the snapshot and release.json checksums, render Kustomize, and publish the
 LabOps release only after CI/image publication succeeds. Re-running the helper
 at the same commit is deterministic; it performs no cluster operations.
 
-When adopting this source from the earlier CKA-repository Application, apply
-the reviewed apps/gitops/clusters/labprod/cka.yaml once during the authorized
+When adopting this source from the earlier KubeQuest-repository Application, apply
+the reviewed apps/gitops/clusters/labprod/kubequest.yaml once during the authorized
 rollout. The root Application deliberately respects ignored targetRevision
-fields, so it can preserve the old CKA commit after the repository URL changes;
+fields, so it can preserve the old KubeQuest commit after the repository URL changes;
 that commit does not exist in LabOps. The adoption sets targetRevision to the
-declared master branch. Refresh CKA comparison afterward, verify the new image
+declared master branch. Refresh KubeQuest comparison afterward, verify the new image
 revisions, then wait for the rollout. Do not confuse an old healthy Pod with a
 completed deployment. This adoption needs no PVC or guest VM operation.
 
 The snapshot is generated release state committed to Git. Rebuild requires
 only LabOps, the pinned published images, existing Authentik inputs and the
-existing controller Secret/PVC recovery described above. The private CKA source
+existing controller Secret/PVC recovery described above. The private KubeQuest source
 is needed to develop a new release, not to reconcile the deployed manifests.
-GitOps owns runtime configuration; CKA owns application code and upstream
+GitOps owns runtime configuration; KubeQuest owns application code and upstream
 manifest templates. Compare release.json hashes before the image rollout and
 verify health, source/image revisions and anonymous SSO rejection afterward.
 
 Study accounts use the canonical Arcade directory and shared profile contract.
 Recover Arcade through its [owning runbook](../arcade/README.md) before web
 account/profile/progress access. CNPG owns cka_app and its generated password;
-hacks/bootstrap-cka-study.py reconciles the web-only URI and trusted database
-CA. On a fresh initialization, apply db/001-study.sql from the pinned CKA source
+hacks/bootstrap-kubequest-study.py reconciles the web-only URI and trusted database
+CA. On a fresh initialization, apply db/001-study.sql from the pinned KubeQuest source
 with an operator connection, then the canonical/profile contracts as the arcade
 owner, before activating web account access. Existing common backups restore
 these contracts together; never rerun the historical source import.
@@ -101,14 +174,14 @@ completed before claiming full regulatory compliance.
 The account-services release adds verified-email sign-in and recovery, public
 pseudonymous gaming profiles, data-rights requests, bounded retention and encrypted
 persistent SSO. Public profile DTOs exclude personal free-text fields and private labs.
-Its [account-services runbook](https://github.com/bingops-com/cka/blob/main/docs/account-privacy.md)
+Its [account-services runbook](https://github.com/bingops-com/kubequest/blob/main/docs/account-privacy.md)
 owns activation order, additive 003/004 migrations, Resend sender/domain checks,
 secret recovery and rotation, public privacy settings, erasure/restore procedures
 and verification. It supersedes the memory-only/no-new-migration assumptions
 above only when that release is activated.
 
 The new web template consumes `cka/cka-account-services` and `cka/cka-privacy`;
-the private input is bootstrapped by `hacks/bootstrap-cka-account-services.py`.
+the private input is bootstrapped by `hacks/bootstrap-kubequest-account-services.py`.
 Run it with `--apply` after restoring the named Resend vault entry and the private
 `.runtime/cka-account-services/session-key` from the retained-home backup.
 A first activation generates that key with mode 0600. The helper creates only an
@@ -129,7 +202,7 @@ gates existing unverified KubeQuest accounts, so deploy working mail first.
 The owning runbook also records the separate Games offline-code cutover gap. Do not grant the application a broader Resend management
 key merely to list domains. Its privacy CronJob starts suspended pending review.
 For SQL activation, create a completed CNPG plugin Backup of arcade-postgresql,
-then run `hacks/migrate-cka-account-services.py --source /path/to/cka --revision SHA
+then run `hacks/migrate-kubequest-account-services.py --source /path/to/kubequest --revision SHA
 --backup NAME --target rehearsal --apply`. It restores an actual private logical
 snapshot with its actual ACLs into a disposable loopback PostgreSQL, restores
 the observed ownership of the three legacy 002 objects, applies 002/003/004 twice

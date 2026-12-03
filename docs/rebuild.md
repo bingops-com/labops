@@ -320,10 +320,10 @@ owns reconstruction order, generated inputs, 14-day retention and recovery.
 ## CKA training
 
 For the prepared account-services release, also follow the owning
-[account-services runbook](https://github.com/bingops-com/cka/blob/main/docs/account-privacy.md).
+[account-services runbook](https://github.com/bingops-com/kubequest/blob/main/docs/account-privacy.md).
 Recover its reviewed 003/004 privacy/email schema, Resend sending-only key, verified sender
 and the separate SSO key from the backed-up retained-home file using
-`hacks/bootstrap-cka-account-services.py --apply` before activating durable SSO.
+`hacks/bootstrap-kubequest-account-services.py --apply` before activating durable SSO.
 Use the owning migration helper with a completed canonical Backup and restored
 logical-data rehearsal receipt; never run the progress reset as part of recovery.
 004 requires existing KubeQuest accounts to verify an email; restore delivery
@@ -333,18 +333,25 @@ safe preview, and reapply completed erasures when restoring old account backups.
 The local preparation is not evidence that this release has been deployed;
 the pinned LabOps image/snapshot remains the deployed source of truth.
 
-The private CKA source and published images live in bingops-com/cka. Argo
-reads the deployment-only snapshot in apps/workloads/cka/labprod from LabOps,
+The private KubeQuest source is bingops-com/kubequest. Existing image coordinates
+are retained for compatibility. Argo reads the deployment-only snapshot under
+apps/workloads/kubequest/labprod/upstream and its identity overlay from LabOps,
 with image pins and source checksums documented by its README. No private Git
 credential is required for reconciliation. Apply the Authentik CKA
 blueprint and DNS/tunnel declaration, bootstrap the private controller input
 Secret, then adopt the retired Coder Terraform/SQLite state before enabling
 the controller. The retained PVC is the sole production writer. Recovery,
 credential rotation and current limitations are documented in the CKA
-[production runbook](https://github.com/bingops-com/cka/blob/main/docs/production.md).
+[production runbook](https://github.com/bingops-com/kubequest/blob/main/docs/production.md).
+Rebuild the public origin as `kubequest.lab.bingo`, with the old hostname redirected
+only after new DNS, Authentik discovery, web health and authorization pass. Follow
+the additive migration order in the owning runbook; preserve `cka-labprod`, its
+namespace/PVC, existing database roles and the independently recovered session key.
+No data deletion, second controller owner or stale identity restore is involved.
+
 Recover the common Arcade identities and cka.progress schema before enabling
 account login/progress, then reconcile the generated cka_app credential with
-hacks/bootstrap-cka-study.py. cert-manager owns the dedicated controller TLS
+hacks/bootstrap-kubequest-study.py. cert-manager owns the dedicated controller TLS
 CA and certificates; deploy web wave 0 before singleton controller wave 1.
 Public simulations must stay usable without SSO; all real-lab APIs require SSO.
 

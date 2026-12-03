@@ -1,0 +1,32 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cka
+spec:
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: kubequest
+    spec:
+      containers:
+        - name: web
+          env:
+            # Activate only with the source release preserving the stable SSO identity.
+            - name: KUBEQUEST_SSO_IDENTITY_ISSUER
+              value: https://auth.lab.bingo/application/o/cka/
+            - name: CKA_PUBLIC_ORIGIN
+              value: https://kubequest.lab.bingo
+            - name: KUBEQUEST_PUBLIC_ORIGIN
+              value: https://kubequest.lab.bingo
+            - name: CKA_OIDC_ISSUER
+              value: https://auth.lab.bingo/application/o/kubequest/
+            - name: KUBEQUEST_OIDC_ISSUER
+              value: https://auth.lab.bingo/application/o/kubequest/
+            - name: CKA_OIDC_CLIENT_ID
+              value: kubequest
+            - name: KUBEQUEST_OIDC_CLIENT_ID
+              value: kubequest
+            - name: CKA_LAB_GROUP
+              value: kubequest-lab-users
+            - name: KUBEQUEST_LAB_GROUP
+              value: kubequest-lab-users
