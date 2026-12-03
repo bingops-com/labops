@@ -44,10 +44,9 @@ controller-volume backup, and does not back up disposable guest disks.
 Git owns the canonical DNS hostname, tunnel routes, new Authentik blueprint,
 identity overlay and bounded redirect workload. `labprod/upstream` retains the
 seven immutable release manifests and their checksums; `identity.patch.yaml`
-changes the public web origin above that release. The default patch keeps the
-legacy provider identity until a compatible new source release is pinned.
-`canonical-sso.patch.yaml` prepares the subsequent client/group switch but is
-intentionally not listed in Kustomize resources or patches. The wrapper must
+changes the public web origin above that release. The staged domain cutover used `identity.patch.yaml` with the legacy provider.
+The compatible source release now activates `canonical-sso.patch.yaml`; the
+legacy patch is retained only for rollback. The wrapper must
 survive subsequent calls to `hacks/package-kubequest-release.py`.
 
 The Argo Application remains `cka-labprod` and the namespace remains `cka`.
@@ -131,6 +130,24 @@ local Git object, never uncommitted files, fault injection or solutions. Review
 the snapshot and release.json checksums, render Kustomize, and publish the
 LabOps release only after CI/image publication succeeds. Re-running the helper
 at the same commit is deterministic; it performs no cluster operations.
+
+When a release changes both the upstream templates and Application image overrides,
+prevent the two Argo reconciliations from mixing old images with new configuration.
+During the explicitly authorized rollout, first verify no controller lifecycle job
+or Argo sync is running, then temporarily set
+`argocd.argoproj.io/skip-reconcile: "true"` on `labops-labprod` and `cka-labprod`.
+This pauses reconciliation, while the existing workloads keep serving. Merge the
+reviewed release, apply the child Application as one object with the merged Git
+commit temporarily pinned as targetRevision and the reviewed image overrides.
+Verify those pins, remove both temporary annotations and hard-refresh the child.
+The immutable revision prevents a cached branch lookup from mixing versions;
+after the rollout is Healthy, apply the declared Application again to restore
+master and verify the same release. The root respects that temporary revision.
+Never commit or leave pause annotations as the steady state. If
+publication fails before merge, remove both pauses against the unchanged source;
+if it already merged, finish the compatible child-spec adoption before resuming.
+This uses Argo's [documented reconciliation pause](https://argo-cd.readthedocs.io/en/stable/user-guide/skip_reconcile/)
+and changes no workload ownership or persistent data.
 
 When adopting this source from the earlier KubeQuest-repository Application, apply
 the reviewed apps/gitops/clusters/labprod/kubequest.yaml once during the authorized

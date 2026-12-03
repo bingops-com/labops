@@ -317,7 +317,7 @@ the server and its daily archive job; retain the old data until the isolated
 restore check and OIDC acceptance pass. The [AFFiNE runbook](../apps/workloads/affine/README.md)
 owns reconstruction order, generated inputs, 14-day retention and recovery.
 
-## CKA training
+## KubeQuest training
 
 For the prepared account-services release, also follow the owning
 [account-services runbook](https://github.com/bingops-com/kubequest/blob/main/docs/account-privacy.md).
@@ -337,11 +337,11 @@ The private KubeQuest source is bingops-com/kubequest. Existing image coordinate
 are retained for compatibility. Argo reads the deployment-only snapshot under
 apps/workloads/kubequest/labprod/upstream and its identity overlay from LabOps,
 with image pins and source checksums documented by its README. No private Git
-credential is required for reconciliation. Apply the Authentik CKA
+credential is required for reconciliation. Apply the Authentik KubeQuest
 blueprint and DNS/tunnel declaration, bootstrap the private controller input
 Secret, then adopt the retired Coder Terraform/SQLite state before enabling
 the controller. The retained PVC is the sole production writer. Recovery,
-credential rotation and current limitations are documented in the CKA
+credential rotation and current limitations are documented in the KubeQuest
 [production runbook](https://github.com/bingops-com/kubequest/blob/main/docs/production.md).
 Rebuild the public origin as `kubequest.lab.bingo`, with the old hostname redirected
 only after new DNS, Authentik discovery, web health and authorization pass. Follow

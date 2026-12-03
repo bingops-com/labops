@@ -26,7 +26,8 @@ class IdentityMigration(unittest.TestCase):
   for text in ['client_id: kubequest','slug: kubequest','https://kubequest.lab.bingo/api/auth/callback','name: kubequest-lab-users','"kubequest_labs":','"cka_labs":','[username, bingops]']:self.assertIn(text,blueprint)
   self.assertIn('cka.yaml',data)
   base=ROOT/'apps/workloads/kubequest/labprod'
-  self.assertNotIn('canonical-sso.patch.yaml',(base/'kustomization.yaml').read_text())
+  self.assertIn('canonical-sso.patch.yaml',(base/'kustomization.yaml').read_text())
+  app=yaml.safe_load((ROOT/'apps/gitops/clusters/labprod/kubequest.yaml').read_text());release=json.loads((base/'upstream/release.json').read_text());self.assertTrue(all(image.endswith(':'+release['revision']) for image in app['spec']['source']['kustomize']['images']))
   self.assertIn('KUBEQUEST_SSO_IDENTITY_ISSUER',(base/'canonical-sso.patch.yaml').read_text())
   self.assertIn('sub_mode: hashed_user_id',blueprint)
 if __name__=='__main__':unittest.main()

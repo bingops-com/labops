@@ -49,14 +49,14 @@ spec:
         - name: private
           mountPath: /run/private
         - name: private
-          mountPath: /home/cka
+          mountPath: /home/kubequest
         - name: controller-tmp
           mountPath: /tmp
         - name: control-tls
           mountPath: /run/cka-tls
           readOnly: true
         env:
-        - name: CKA_CONTROL_LISTEN
+        - name: KUBEQUEST_CONTROL_LISTEN
           value: 0.0.0.0:8443
         ports:
         - name: https

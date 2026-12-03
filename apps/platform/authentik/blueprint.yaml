@@ -156,7 +156,7 @@ data:
         attrs:
           name: KubeQuest
           provider: !KeyOf cka-provider
-          meta_launch_url: https://cka.lab.bingo/labs
+          meta_launch_url: https://kubequest.lab.bingo/labs
           policy_engine_mode: all
       - model: authentik_policies.policybinding
         identifiers:
