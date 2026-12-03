@@ -123,6 +123,8 @@ spec:
                             name: observability-hermes
                             key: token
         grafana:
+          podAnnotations:
+            labops.bingops.com/dashboards-sha256: dc4bcb542788aba7d64cfe269f84bae45648bfff40e2cfa986435da3b91d1fa9
           readinessProbe:
             httpGet:
               path: /api/health

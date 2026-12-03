@@ -1,7 +1,10 @@
 """Validate Grafana JSON and exercise the real PromQL with the deployed promtool version."""
 import json
+import hashlib
 import os
+import re
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -25,10 +28,26 @@ def expectation(name, when, labels=None):
 
 def main():
     rule = yaml.safe_load(RULES.read_text())['spec']
-    for path in (ROOT/'apps/platform/observability/base').glob('grafana*.yaml'):
-        for value in yaml.safe_load(path.read_text()).get('data', {}).values():
+    dashboards = {}
+    for path in sorted((ROOT/'apps/platform/observability/base').glob('grafana*.yaml')):
+        dashboards[path.name] = yaml.safe_load(path.read_text()).get('data', {})
+        for value in dashboards[path.name].values():
             data = json.loads(value)
             assert len({p['id'] for p in data['panels']}) == len(data['panels'])
+    digest=hashlib.sha256(json.dumps(dashboards,sort_keys=True).encode()).hexdigest()
+    monitoring=ROOT/'apps/gitops/clusters/labprod/monitoring.yaml'
+    annotation='labops.bingops.com/dashboards-sha256'
+    if '--update-dashboard-revision' in sys.argv:
+        content=monitoring.read_text()
+        if annotation in content:
+            content=re.sub(r'('+re.escape(annotation)+r': )[^\n]+',r'\g<1>'+digest,content)
+        else:
+            content=content.replace('        grafana:\n','        grafana:\n          podAnnotations:\n            '+annotation+': '+digest+'\n')
+        monitoring.write_text(content)
+        print('Updated declarative Grafana dashboard revision; no deployment performed.')
+        return
+    grafana=yaml.safe_load(monitoring.read_text())['spec']['source']['helm']['valuesObject']['grafana']
+    assert grafana.get('podAnnotations',{}).get(annotation)==digest, 'Run check_observability.py --update-dashboard-revision after editing dashboards'
     with tempfile.TemporaryDirectory() as temp:
         directory=Path(temp)
         (directory/'rules.yaml').write_text(yaml.safe_dump(rule))

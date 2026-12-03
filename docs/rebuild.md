@@ -89,6 +89,9 @@ The generated extension ConfigMap explicitly opts into Argo server-side apply;
 its code exceeds the 256 KiB annotation limit of client-side last-applied state.
 Do not remove that annotation or introduce a client-side apply recovery command
 for this object. The render check verifies this contract before deployment.
+Grafana's init-only dashboard loading is paired with a Git-owned dashboard digest
+in its Pod annotations, validated by the observability check; dashboard changes
+therefore trigger a declarative rollout without requiring a remembered restart.
 For a stale GAAS state backup lock, use the operator-only recovery procedure in
 [the GAAS runbook](../apps/workloads/gaas/production/README.md#récupération-dun-verrou-de-sauvegarde).
 Its helper uses the existing Bitwarden-backed R2 inputs; never bypass active
