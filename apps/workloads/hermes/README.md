@@ -289,6 +289,9 @@ apps/workloads/hermes/tests/native_contract.py`. Le test de chiffrement local
 utilise rclone s'il est disponible. La readiness vérifie le heartbeat du worker,
 pas une fausse réponse de modèle. Toute mise à jour des ConfigMaps modifie leur
 empreinte, donc le Pod adopte le code et la configuration en passant par Argo.
+La ConfigMap du code utilise explicitement `ServerSideApply=true` : son contenu
+dépasse 256 Kio et ne doit pas être dupliqué dans l’annotation client
+`last-applied-configuration`, limitée par Kubernetes à 262144 octets.
 
 Références : [plugins Hermes](https://hermes-agent.nousresearch.com/docs/user-guide/features/plugins),
 [cron natif](https://hermes-agent.nousresearch.com/docs/user-guide/features/cron),

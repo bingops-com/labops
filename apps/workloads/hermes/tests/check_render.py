@@ -17,6 +17,8 @@ def check(documents):
     assert pod["automountServiceAccountToken"] is False
     assert pod["securityContext"]["runAsNonRoot"]
     maps = {doc["metadata"]["name"] for doc in docs if doc["kind"] == "ConfigMap"}
+    extension_map = next(doc for doc in docs if doc['kind']=='ConfigMap' and 'production_ui.py' in doc.get('data',{}))
+    assert 'ServerSideApply=true' in extension_map['metadata'].get('annotations',{}).get('argocd.argoproj.io/sync-options',''), 'Large extension ConfigMaps must not use the 256 KiB last-applied annotation'
     for volume in pod["volumes"]:
         if "configMap" in volume:
             assert volume["configMap"]["name"] in maps
