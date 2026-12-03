@@ -293,3 +293,12 @@ multiple de versions puis lance un agent propriétaire. Le workflow et Argo
 valident séparément préparation et déploiement. La connexion GitHub dédiée reste
 un prérequis explicite : [configuration et limites](UPDATES.md). La veille est
 quotidienne à 07:46 Paris et les versions encore en attente restent présentes.
+
+## Connexion Spotify
+
+Une autorisation OAuth PKCE initiale permet de stocker le refresh token dans
+Bitwarden puis de renouveler l'accès automatiquement sur le PVC. Aucun Client
+Secret ni reconnexion quotidienne n'est requis. La procédure, l'expiration à six
+mois et la récupération sont décrites dans [SPOTIFY.md](SPOTIFY.md). Cette base
+d'authentification ne crée pas encore de briefing musical et ne donne aucune
+donnée Spotify au modèle.

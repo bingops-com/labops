@@ -31,12 +31,12 @@ def main():
         manager._load_plugin(manifest)
         loaded = manager._plugins[manifest.name]
         assert loaded.enabled and not loaded.error, loaded.error
-        assert len(manager._platform_handler_factories["discord"]) == 3
+        assert len(manager._platform_handler_factories["discord"]) == 4
         assert len(manager._plugin_tool_names) == 13
         assert "labops.daily-briefing" in manager._system_prompt_sections
         # Hermes deduplicates by plugin and qualname, not module/function identity.
         factories=manager.get_platform_handler_factories("discord")
-        assert len({(plugin,factory.__qualname__) for factory,plugin in factories})==3
+        assert len({(plugin,factory.__qualname__) for factory,plugin in factories})==4
         from gateway.platforms.base import BasePlatformAdapter
         from types import SimpleNamespace
         adapter=SimpleNamespace(platform=SimpleNamespace(value="discord"),name="Discord",_plugin_handler_native=None,_plugin_handlers_wired=None)
@@ -44,7 +44,7 @@ def main():
         with patch("hermes_cli.plugins.get_plugin_manager",return_value=manager):
             BasePlatformAdapter._wire_plugin_handlers(adapter,bot)
             BasePlatformAdapter._wire_plugin_handlers(adapter,bot)
-        assert len(adapter._plugin_handlers_wired)==3 and bot.add_listener.call_count==7
+        assert len(adapter._plugin_handlers_wired)==4 and bot.add_listener.call_count==8
 
         from cron import jobs
         core = sys.modules[loaded.module.__name__ + ".core"]
