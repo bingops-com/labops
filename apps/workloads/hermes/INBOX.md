@@ -82,3 +82,12 @@ manquants restent récupérables via Relancer. Les vérifications ordinaires lis
 compteurs de santé et états des jobs, jamais les notes ou credentials. Les tests
 utilisent des textes fictifs et couvrent autorisation, déduplication, dates/DST,
 clarification, rappels reportés/terminés et reprise des jobs.
+
+## Preuve de mise en service
+
+Le 3 décembre 2026, une entrée synthétique a été classée par le véritable agent
+Codex via ses outils bornés. L'échéance calculée était à 120 secondes de la
+capture ; le cron natif a produit l'outbox et le message Discord a été vérifié
+par REST. Les deux messages et les lignes de fixture ont ensuite été retirés,
+sans laisser de tâche de test dans le tableau. La capture d'un véritable message
+humain est couverte par les tests du listener, pas par cette fixture opérateur.
