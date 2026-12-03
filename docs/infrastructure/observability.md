@@ -104,6 +104,14 @@ transport errors. Its original historical Pod inventory is labelled accordingly.
 The non-sensitive checks are target UP, operational rules loaded with no errors,
 and current Discord incident content matching the persisted source group.
 
+Grafana fetches dashboards using init containers to avoid permanent sidecar
+resource use. Its `podAnnotations` therefore include a verified digest of both
+Git-owned dashboard ConfigMaps. After any dashboard edit, run
+`python3 apps/workloads/hermes/tests/check_observability.py --update-dashboard-revision`
+with PyYAML and commit the updated monitoring Application together with the
+dashboard. CI rejects a stale digest. Argo then rolls Grafana declaratively to
+load the new dashboard files; no manual restart or extra credential is needed.
+
 Run `PROMTOOL=/path/to/promtool python3 apps/workloads/hermes/tests/check_observability.py`
 with PyYAML to validate the real expressions, daily/half-hourly thresholds,
 never-successful and suspended jobs, recovery and notice-backlog detection. CI
