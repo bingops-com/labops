@@ -121,3 +121,7 @@ def register(ctx):
     if config.get("software_updates",{}).get("enabled",False):
         from .software_updates import register as register_updates
         register_updates(ctx,config,store)
+
+    if config.get("spotify",{}).get("enabled",False):
+        from .spotify_auth import register as register_spotify
+        register_spotify(ctx,config,store)

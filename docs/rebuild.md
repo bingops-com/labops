@@ -83,6 +83,13 @@ For the owner-selected software update workflow, restore the dedicated GitHub
 App key or Actions PAT through Bitwarden before enabling dispatch. This is separate
 from Codex OAuth and incident repairs; see [the update runbook](../apps/workloads/hermes/UPDATES.md).
 
+For optional Spotify authorization, recover the Bitwarden credential bundle and
+the latest rotated cache from the encrypted Hermes PVC snapshot before starting
+one replica. Only the public Client ID, loopback redirect URI and secret UUID
+mapping are in Git. Expired or revoked grants require owner consent again;
+follow [the Spotify runbook](../apps/workloads/hermes/SPOTIFY.md). Missing Spotify
+authorization does not block Discord notifications or the other briefings.
+
 
 1. Restore operator credentials, Proxmox networking and Tailscale routing.
 2. Recreate Terraform-owned `labmgmt`; verify Talos and Kubernetes APIs.

@@ -64,6 +64,9 @@ extraEnvFrom:
   - secretRef:
       name: hermes-github-updates
       optional: true
+  - secretRef:
+      name: hermes-spotify
+      optional: true
 extraEnv:
   - name: POD_UID
     valueFrom:
