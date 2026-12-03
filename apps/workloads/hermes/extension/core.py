@@ -66,12 +66,21 @@ def load_config(path):
     if not isinstance(config.get("channels"), dict) or not 1 <= len(config["channels"]) <= 20:
         raise ValueError("configure between 1 and 20 channels")
     categories = category_names(config)
+    retired = config["discord"].get("retired_channels", {})
+    if not isinstance(retired, dict) or set(retired) & set(config["channels"]) or any(
+            not KEY.fullmatch(key) or not re.fullmatch(r"[0-9]{15,22}", str(ident)) for key, ident in retired.items()):
+        raise ValueError("retired channels require explicit IDs and must not remain active")
     production = config.get("production", {})
     if production.get("enabled", False):
         if set(production.get("channels", {})) != {"critical", "infrastructure", "applications"}:
             raise ValueError("configure all three production notification routes")
         if any(not re.fullmatch(r"[0-9]{15,22}", str(ident)) for ident in [production.get("category_id", ""), *production["channels"].values()]):
             raise ValueError("invalid production category/channel IDs")
+        notification = production.get("notifications", {})
+        for field, low, high, default in [("change_cooldown_seconds", 60, 3600, 300), ("critical_reminder_seconds", 1800, 86400, 7200),
+                                           ("reminder_hour", 0, 23, 8), ("source_stale_seconds", 43200, 86400, 46800)]:
+            if not isinstance(notification.get(field, default), int) or not low <= notification.get(field, default) <= high:
+                raise ValueError("invalid bounded production notification policy")
         policy = production.get("remediation", {})
         if policy.get("enabled"):
             from .remediation import DENIED_NAMESPACES
@@ -86,6 +95,9 @@ def load_config(path):
         channel_name(key, channel)
         if channel.get("category", "default") not in categories:
             raise ValueError("channel refers to an unknown category")
+        if channel.get("layout") == "trends":
+            if set(channel.get("trends", {})) != {"IA", "DevOps", "Crypto"} or channel.get("max_items") != 3:
+                raise ValueError("trends requires exactly the three configured topics")
         from croniter import croniter
         if not croniter.is_valid(channel["schedule"]):
             raise ValueError(f"invalid schedule for {key}")
@@ -238,6 +250,8 @@ class Store:
                 if not entry["title"] or not entry["summary"] or len(entry["title"]) > 180 or len(entry["summary"]) > 650 or len(entry["why"]) > 250:
                     raise ValueError("invalid item text lengths")
                 entry.update(source_id=ident, url=source["url"], tags=source.get("tags", [channel]))
+                if source.get("topic"):
+                    entry.update(topic=source["topic"], discussion_url=source.get("discussion_url", ""))
                 clean.append(entry)
                 seen.add(ident)
             payload = dict(channel=channel, summary=summary, items=clean)

@@ -4,6 +4,8 @@ kind: Service
 metadata:
   name: hermes-alerts
   namespace: hermes
+  labels:
+    app.kubernetes.io/name: hermes-alerts
 spec:
   type: ClusterIP
   selector:
@@ -14,3 +16,18 @@ spec:
       port: 8788
       targetPort: 8788
       protocol: TCP
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: hermes-alerts
+  namespace: hermes
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: hermes-alerts
+  endpoints:
+    - port: alerts
+      path: /metrics
+      interval: 30s
+      scrapeTimeout: 5s

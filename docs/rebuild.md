@@ -75,6 +75,16 @@ executor token, held only in memory, after an exact owner-click grant; there is 
 credential to configure for these operational repairs. The
 [production notification runbook](../apps/workloads/hermes/PRODUCTION.md) owns
 credential recovery/rotation, owner-click authorization, repair policy and cutover order.
+Hermes notification checkpoints and receipt timestamps are generated SQLite state,
+covered by its encrypted backup; no new external input is needed. Restore the
+Hermes ServiceMonitor plus observability-config's operational rules/dashboard to
+monitor the notification queue and backup freshness. See the
+[observability runbook](infrastructure/observability.md#operational-coverage-and-freshness).
+The Git-owned `discord.retired_channels` list intentionally removes the exact
+former ai-news, devops-news and cka-training channels after verifying their managed
+identity; fresh reconstruction omits them. Their old IDs are deletion tombstones,
+not prerequisites for creating the replacement trends channel. Its channel/message
+IDs are generated and recovered by the existing SQLite/Discord-marker mechanism.
 For a stale GAAS state backup lock, use the operator-only recovery procedure in
 [the GAAS runbook](../apps/workloads/gaas/production/README.md#récupération-dun-verrou-de-sauvegarde).
 Its helper uses the existing Bitwarden-backed R2 inputs; never bypass active

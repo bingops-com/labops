@@ -27,7 +27,7 @@ LabOps master → Argo CD hermes-labprod → Kustomize --enable-helm
   │   └─ image officielle nousresearch/hermes-agent:v0.23.5
   │       ├─ OAuth Codex → auth.json persistant
   │       ├─ gateway Discord natif → un seul bot / une seule connexion
-  │       ├─ cron natif → neuf briefings agent, musique et rappels sans modèle
+  │       ├─ cron natif → sept briefings agent, musique et rappels sans modèle
   │       └─ plugin LabOps → sources, embeds, boutons et préférences
   ├─ ConfigMaps avec empreinte → code et configuration → redémarrage déclaratif
   ├─ PVC hermes-agent /opt/data → configuration, mémoire, sessions, skills, SQLite
@@ -69,18 +69,22 @@ Le bot refuse de récupérer un salon placé dans une catégorie extérieure.
 | Salon Discord | Heure Europe/Paris | Sources par défaut |
 | --- | --- | --- |
 | `「🌤️」weather` | 07:30 | Open-Meteo, Antibes, quatre jours |
-| `「⚙️」devops-news` | 07:34 | Kubernetes, CNCF, Cloudflare |
-| `「🧠」ai-news` | 07:38 | OpenAI, Hugging Face, releases Hermes/Codex |
+| `「🔥」trends` | 07:34 | Un événement majeur par thème IA, DevOps et Crypto ; annonces et discussions publiques mesurées |
 | `「🛟」labops-status` | 07:42 | API Kubernetes et Applications Argo, en lecture seule |
 | `「📦」software-updates` | 07:46 | Releases stables des composants déclarés dans Git |
 | `「🇸🇬」singapore-jobs` | 07:50 | Recherche publique MyCareersFuture |
-| `「⚓」cka-training` | 07:54 | Exercices revus et documentation Kubernetes |
 | `「💡」app-ideas` | 07:56 | Ask HN, Show HN et demandes GitHub · cinq apps à coder pour son usage personnel |
 | `「🎧」music-discovery` | 07:57 | Catalogues des artistes des playlists personnelles, hors titres déjà possédés |
 | `「🔭」tech-discovery` | 07:58 | Recherche GitHub de projets self-hosted récents |
 
+Le salon unique **trends** remplace ai-news et devops-news. CKA training est retiré.
+Les trois suppressions explicites sont déclarées par ID dans
+`discord.retired_channels` ; le bot vérifie leur catégorie et leur marqueur avant
+suppression, sans effacer les archives SQLite ni les favoris. Les anciens crons
+sont mis en pause. [Sélection éditoriale, sources et limites](TRENDS.md).
+
 La sélection musicale est déclarée séparément dans `music_briefing` pour garder
-les données Spotify hors du contexte modèle des neuf autres briefings. Son cron
+les données Spotify hors du contexte modèle des sept autres briefings. Son cron
 natif `no_agent` prépare cinq titres vérifiés et son worker édite une seule carte.
 Le filtrage relit intégralement les playlists personnelles avant chaque sélection,
 y compris manuelle. [Fonctionnement, boutons et récupération](MUSIC.md).
@@ -133,7 +137,7 @@ Un [employeur peut demander un Employment Pass pour un candidat encore à l'étr
 
 ## Utilisation dans Discord
 
-Le plugin crée les deux catégories et leurs onze salons privés pour
+Le plugin crée les deux catégories et leurs neuf salons privés pour
 le propriétaire et le bot. Les administrateurs du serveur conservent leurs
 privilèges Discord habituels. Les callbacks vérifient explicitement l'ID du
 serveur et l'ID du propriétaire, même si les permissions du serveur changent.
@@ -196,10 +200,8 @@ Une évolution du réseau du cluster doit suivre son propre cycle de changement.
 
 Commandes sans mention, dans un salon géré : `!briefing refresh`, `!briefing
 status`, `!briefing history`, `!briefing saved`. Les deux dernières livrent un
-index en DM ; les boutons donnent accès aux fiches complètes. Pour la CKA,
-l'exercice initial ne donne pas sa correction. Après la tentative, communiquer
-le temps, l'aide et les erreurs pour enregistrer le suivi et la prochaine revue.
-Les exercices qui modifient ou cassent un cluster se font sur un cluster jetable.
+index en DM ; les boutons donnent accès aux fiches complètes. Le salon CKA et son cron sont retirés ; ses données restent dans les sauvegardes.
+Les favoris déjà enregistrés restent consultables depuis les salons actifs.
 
 ## Messages, archives et préférences
 

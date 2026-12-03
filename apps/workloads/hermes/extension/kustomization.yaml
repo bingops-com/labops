@@ -9,6 +9,7 @@ configMapGenerator:
       - __init__.py
       - core.py
       - collectors.py
+      - trends.py
       - discord_ui.py
       - health.py
       - incidents.py

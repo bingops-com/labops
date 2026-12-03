@@ -44,6 +44,9 @@ def register(ctx):
         key = params["channel"]
         authorize(key)
         channel = config["channels"][key]
+        if channel.get("layout") == "trends":
+            from .trends import validate_items
+            validate_items(store, params["items"])
         minimum=channel.get('required_items',0)
         if params['items'] and len(params['items'])!=minimum and minimum:
             raise ValueError('publish the complete configured selection or an explicit empty edition')

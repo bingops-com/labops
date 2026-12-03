@@ -86,7 +86,7 @@ spec:
                       - {name: namespace, matchType: "=~", value: kube-system|monitoring|logging|argocd-system|cert-manager|traefik|local-path-storage|cnpg-system|private-dns}
                   - receiver: discord-infrastructure
                     matchers:
-                      - {name: alertname, matchType: "=~", value: Kube.*|Node.*|Host.*|Machine.*|Etcd.*|Prometheus.*|Alertmanager.*|Grafana.*|Elasticsearch.*|FluentBit.*|ArgoCD.*|CertManager.*|Traefik.*}
+                      - {name: alertname, matchType: "=~", value: Kube.*|Node.*|Host.*|Machine.*|Etcd.*|Prometheus.*|Alertmanager.*|Grafana.*|Elasticsearch.*|FluentBit.*|ArgoCD.*|CertManager.*|Traefik.*|Hermes.*|LabOpsBackup.*}
               receivers:
                 - name: "null"
                 - name: discord-critical

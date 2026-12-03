@@ -43,9 +43,13 @@ the notification inputs. The former Discord webhook mappings remain retained
 without an active consumer, pending explicit credential retirement.
 
 Alertmanager's grouping, inhibition, delays and resolved delivery remain native.
-The bot updates a persistent card on repeated/resolved events; identical repeats
-do not create a new Discord push every two hours. Reopening an incident creates
-a new episode/message. The owner-only **Corriger avec un agent** button starts
+The bot updates a persistent card on repeated/resolved events. Material membership
+changes and source-confirmed resolution create a short notice linking to that card;
+changes coalesce over five minutes. Noncritical incidents receive one reminder from
+08:00 Europe/Paris on the next day after the last notice; critical reminders use a
+two-hour interval. One rolling notice per incident is retained alongside its card.
+Identical source renewals do not count as changes. Reopening creates a new episode.
+The detailed policy is Git-owned in `production.notifications`. The owner-only **Corriger avec un agent** button starts
 diagnosis, a targeted operational repair and result verification. The click
 authorizes a bounded incident grant; no intermediate PR or GitHub credential is
 required. Workload Pod eviction and selected backup CronJob recovery use a
@@ -67,3 +71,49 @@ replica the cluster stays yellow, Argo CD reports
 Confirm the `fluent-bit` Prometheus target, the `LabOps / Logging` dashboard,
 recent `logs-labprod-*` documents and firing/resolved Discord notifications
 after reconciliation.
+
+## Operational coverage and freshness
+
+`labprod/operations-rules.yaml` owns heartbeat/scrape, delivery backlog and stale
+incident receipt checks for Hermes. Its internal ServiceMonitor exposes aggregate
+metrics only, without credentials or incident content. These rules still depend
+on Prometheus being available. If Hermes is entirely down, its own Discord route
+cannot warn immediately: inspect Alertmanager/Grafana directly. There is no
+independent notification destination in this setup.
+
+Backup freshness is tracked separately from failed Job history:
+
+| Profile | Selected active CronJobs | Maximum age |
+| --- | --- | --- |
+| Daily | affine/affine-backup, rom/rom-files-r2-backup, hermes/hermes-backup | 30 hours |
+| Game worlds | gaming/gaas-i-* generated CronJobs | 30 hours |
+| GaaS state | gaming/gaas-state-backup | 2 hours |
+
+Suspended CronJobs are excluded. Never-successful active jobs get their first
+profile window after creation before an alert can start. Both freshness alerts
+must persist for 15 minutes. A successful Job proves execution completion, not
+backup integrity or recoverability; keep restore acceptance tests separately.
+Deleting the CronJob removes its series; this policy does not prove inventory
+completeness. Extend the explicit profile selectors when adding backup families.
+Existing KubeJobFailed evidence is retained; the new rules do not clean failed
+Jobs, silence them, or claim to fix a backup.
+
+The Operations dashboard now distinguishes active alert scope, backup age,
+never-successful backups, Hermes worker/heartbeat/outbox and Alertmanager
+transport errors. Its original historical Pod inventory is labelled accordingly.
+The non-sensitive checks are target UP, operational rules loaded with no errors,
+and current Discord incident content matching the persisted source group.
+
+Run `PROMTOOL=/path/to/promtool python3 apps/workloads/hermes/tests/check_observability.py`
+with PyYAML to validate the real expressions, daily/half-hourly thresholds,
+never-successful and suspended jobs, recovery and notice-backlog detection. CI
+uses Prometheus 3.13.1's promtool, matching the current deployed image family.
+
+Reconstruction contract: Git contains manifests, thresholds, selectors, dashboards
+and notification policy; the runbooks require no chat history. The existing
+Bitwarden relay/bot credentials and persisted Codex OAuth remain the only external
+inputs, recovered through Hermes SETUP/PRODUCTION. The receipt-column migration,
+message adoption, notice retry and already-absent channel retirement are idempotent.
+Argo owns Kubernetes resources, Hermes owns generated SQLite/Discord state, and
+monitoring must precede its ServiceMonitor/rule reconciliation. Safe verification
+reads target/rule statuses, aggregate metrics and bot-owned cards, without Secrets.

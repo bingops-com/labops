@@ -7,6 +7,7 @@ on:
       - apps/workloads/hermes/**
       - apps/cloudflare/bingops/values.yaml
       - apps/platform/observability/labprod/**
+      - apps/platform/observability/base/**
       - apps/gitops/clusters/labprod/hermes.yaml
       - apps/gitops/clusters/labprod/*.yaml
       - capi/clusters/labprod.yaml
@@ -20,6 +21,7 @@ on:
       - apps/workloads/hermes/**
       - apps/cloudflare/bingops/values.yaml
       - apps/platform/observability/labprod/**
+      - apps/platform/observability/base/**
       - apps/gitops/clusters/labprod/*.yaml
       - capi/clusters/labprod.yaml
       - apps/argocd/clusters/labprod/kustomization.yaml
@@ -45,6 +47,13 @@ jobs:
         run: python -m unittest discover -s apps/workloads/hermes/tests -v
       - name: Check release inventory
         run: python apps/workloads/hermes/build_inventory.py --check
+      - name: Exercise operational alert rules with Prometheus 3.13.1
+        run: |
+          docker pull quay.io/prometheus/prometheus:v3.13.1-distroless
+          container=$(docker create quay.io/prometheus/prometheus:v3.13.1-distroless)
+          docker cp "$container:/bin/promtool" /tmp/promtool
+          docker rm "$container"
+          PROMTOOL=/tmp/promtool python apps/workloads/hermes/tests/check_observability.py
       - name: Check namespace-scoped direct repair RBAC
         run: python apps/workloads/hermes/build_remediation_rbac.py --check
       - uses: azure/setup-kubectl@v4
