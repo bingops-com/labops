@@ -27,7 +27,7 @@ LabOps master → Argo CD hermes-labprod → Kustomize --enable-helm
   │   └─ image officielle nousresearch/hermes-agent:v0.23.5
   │       ├─ OAuth Codex → auth.json persistant
   │       ├─ gateway Discord natif → un seul bot / une seule connexion
-  │       ├─ cron natif → huit tâches agent et une sélection musicale sans modèle
+  │       ├─ cron natif → neuf briefings agent, musique et rappels sans modèle
   │       └─ plugin LabOps → sources, embeds, boutons et préférences
   ├─ ConfigMaps avec empreinte → code et configuration → redémarrage déclaratif
   ├─ PVC hermes-agent /opt/data → configuration, mémoire, sessions, skills, SQLite
@@ -58,7 +58,7 @@ ou salon créé par le bot n'a besoin d'être recopié dans Git : ils sont conse
 dans SQLite et récupérés après redémarrage. `configure.py` ne demande que les
 IDs Discord et les UUID Bitwarden, jamais les valeurs des secrets.
 
-Les sept salons personnels restent dans **〔📰〕 daily briefing**. Les deux salons
+Les salons personnels restent dans **〔📰〕 daily briefing**. Les deux salons
 propres au dépôt, `labops-status` et `software-updates`, sont dans
 **〔🛟〕 labops**. `discord.categories` déclare les catégories supplémentaires ;
 le champ `category` d'un salon référence leur clé. Sans ce champ, le salon utilise
@@ -75,11 +75,12 @@ Le bot refuse de récupérer un salon placé dans une catégorie extérieure.
 | `「📦」software-updates` | 07:46 | Releases stables des composants déclarés dans Git |
 | `「🇸🇬」singapore-jobs` | 07:50 | Recherche publique MyCareersFuture |
 | `「⚓」cka-training` | 07:54 | Exercices revus et documentation Kubernetes |
+| `「💡」saas-ideas` | 07:56 | Ask HN, Show HN et demandes GitHub · cinq hypothèses de produits |
 | `「🎧」music-discovery` | 07:57 | Catalogues des artistes des playlists personnelles, hors titres déjà possédés |
 | `「🔭」tech-discovery` | 07:58 | Recherche GitHub de projets self-hosted récents |
 
 La sélection musicale est déclarée séparément dans `music_briefing` pour garder
-les données Spotify hors du contexte modèle des huit autres briefings. Son cron
+les données Spotify hors du contexte modèle des neuf autres briefings. Son cron
 natif `no_agent` prépare cinq titres vérifiés et son worker édite une seule carte.
 Le filtrage relit intégralement les playlists personnelles avant chaque sélection,
 y compris manuelle. [Fonctionnement, boutons et récupération](MUSIC.md).
@@ -132,7 +133,7 @@ Un [employeur peut demander un Employment Pass pour un candidat encore à l'étr
 
 ## Utilisation dans Discord
 
-Le plugin crée les deux catégories et leurs neuf salons privés pour
+Le plugin crée les deux catégories et leurs onze salons privés pour
 le propriétaire et le bot. Les administrateurs du serveur conservent leurs
 privilèges Discord habituels. Les callbacks vérifient explicitement l'ID du
 serveur et l'ID du propriétaire, même si les permissions du serveur changent.
@@ -311,3 +312,13 @@ reconnexion quotidienne n'est requis. Le parcours local avec Bitwarden reste
 disponible comme alternative. La procédure, l'expiration à six mois et la
 récupération sont décrites dans [SPOTIFY.md](SPOTIFY.md). Le [briefing musical](MUSIC.md)
 utilise le catalogue Spotify de façon déterministe, sans donner ces données au modèle.
+
+## Vide-tête et idées de produits
+
+Le [vide-tête personnel](INBOX.md) capture les messages texte sans mention dans
+`「🧠」vide-tete`, les classe avec un agent natif borné et conserve tâches, idées
+et rappels. Un tableau propose trois priorités et les boutons Fait, Reporter et
+Rappeler. La notification des rappels utilise un cron natif sans modèle.
+
+Le briefing [idées d'apps/SaaS](IDEAS.md) propose cinq pistes à 07:56 Paris :
+cible, problème, MVP et monétisation hypothétique, avec sources et historique.

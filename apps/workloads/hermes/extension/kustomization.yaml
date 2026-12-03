@@ -24,3 +24,5 @@ configMapGenerator:
       - spotify_oauth.py
       - spotify_music.py
       - music_ui.py
+      - inbox.py
+      - inbox_ui.py

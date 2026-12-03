@@ -31,12 +31,12 @@ def main():
         manager._load_plugin(manifest)
         loaded = manager._plugins[manifest.name]
         assert loaded.enabled and not loaded.error, loaded.error
-        assert len(manager._platform_handler_factories["discord"]) == 5
-        assert len(manager._plugin_tool_names) == 13
+        assert len(manager._platform_handler_factories["discord"]) == 6
+        assert len(manager._plugin_tool_names) == 15
         assert "labops.daily-briefing" in manager._system_prompt_sections
         # Hermes deduplicates by plugin and qualname, not module/function identity.
         factories=manager.get_platform_handler_factories("discord")
-        assert len({(plugin,factory.__qualname__) for factory,plugin in factories})==5
+        assert len({(plugin,factory.__qualname__) for factory,plugin in factories})==6
         from gateway.platforms.base import BasePlatformAdapter
         from types import SimpleNamespace
         adapter=SimpleNamespace(platform=SimpleNamespace(value="discord"),name="Discord",_plugin_handler_native=None,_plugin_handlers_wired=None)
@@ -44,7 +44,7 @@ def main():
         with patch("hermes_cli.plugins.get_plugin_manager",return_value=manager):
             BasePlatformAdapter._wire_plugin_handlers(adapter,bot)
             BasePlatformAdapter._wire_plugin_handlers(adapter,bot)
-        assert len(adapter._plugin_handlers_wired)==5 and bot.add_listener.call_count==10
+        assert len(adapter._plugin_handlers_wired)==6 and bot.add_listener.call_count==13
 
         from cron import jobs
         core = sys.modules[loaded.module.__name__ + ".core"]
@@ -52,14 +52,17 @@ def main():
         core.reconcile_jobs(config, jobs)
         music = sys.modules[loaded.module.__name__ + ".spotify_music"]
         music.reconcile(config, jobs)
+        inbox = sys.modules[loaded.module.__name__ + ".inbox"]
+        inbox.reconcile(config, jobs)
         first = jobs.list_jobs(include_disabled=True)
-        assert len(first) == 9
+        assert len(first) == 11
         musical = next(j for j in first if j["name"]==music.JOB)
         assert musical["no_agent"] is True and musical["script"]==music.SCRIPT
         assert musical["enabled_toolsets"]==[]
         slots = {job["id"]: job["next_run_at"] for job in first}
         core.reconcile_jobs(config, jobs)
         music.reconcile(config, jobs)
+        inbox.reconcile(config, jobs)
         assert slots == {job["id"]: job["next_run_at"] for job in jobs.list_jobs(include_disabled=True)}
         assert all(job["timezone"] == "Europe/Paris" for job in first)
         assert all(job["deliver"] == "local" for job in first)
@@ -67,7 +70,7 @@ def main():
         # disabled fixture proves entry-point execution without API/model calls.
         import json
         from cron.scheduler import _run_no_agent_job
-        disabled=json.loads(json.dumps(config));disabled['music_briefing']['enabled']=False
+        disabled=json.loads(json.dumps(config));disabled['music_briefing']['enabled']=False;disabled['personal_inbox']['enabled']=False
         disabled_path=home/'music-disabled.json';disabled_path.write_text(json.dumps(disabled))
         script_directory=home/'scripts/labops-music'
         shutil.copytree(ROOT/'extension',script_directory,ignore=shutil.ignore_patterns('__pycache__'))
@@ -75,6 +78,10 @@ def main():
         with patch.dict(os.environ,{'BRIEFING_CONFIG':str(disabled_path)}):
             ok,_,output,error=_run_no_agent_job(runnable,musical['id'],music.JOB,None)
         assert ok and error is None and json.loads(output)['disabled'] is True, error or output
+        inbox_job=next(j for j in first if j['name']==inbox.TICK)
+        with patch.dict(os.environ,{'BRIEFING_CONFIG':str(disabled_path)}):
+            ok,_,output,error=_run_no_agent_job(dict(inbox_job,script=str(script_directory/'inbox.py'),interpreter=sys.executable),inbox_job['id'],inbox.TICK,None)
+        assert ok and json.loads(output)['disabled'] is True, error or output
         # Exercise the actual owner callback with real native job validation.
         # Only Discord transport is mocked, and all state lives in this temporary home.
         from types import SimpleNamespace
@@ -99,7 +106,7 @@ def main():
             assert created["wrap_response"] is False
             assert store.get("incident-thread:333")["grant_id"]=="offline-contract-click"
             await runtime.on_interaction(click)
-            assert len(jobs.list_jobs(True))==10, "repeat callback created a second repair job"
+            assert len(jobs.list_jobs(True))==12, "repeat callback created a second repair job"
         async def software_owner_callback():
             import json,time
             software=sys.modules[loaded.module.__name__+".software_updates"]
@@ -125,8 +132,17 @@ def main():
             assert store.get('software-thread:333')==ident
         asyncio.run(owner_callback())
         asyncio.run(software_owner_callback())
+        personal=inbox.Inbox(home/'inbox-native-fixture.sqlite3')
+        personal.capture('123456789','TEST_ONLY_NATIVE_CAPTURE')
+        inbox.queue(personal,jobs)
+        first_message_job=personal.message('123456789')['job']
+        inbox.queue(personal,jobs)
+        assert personal.message('123456789')['job']==first_message_job
+        created=next(j for j in jobs.list_jobs(True) if j['id']==first_message_job)
+        assert created['schedule']['kind']=='once' and created['repeat']['times']==1
+        assert created['enabled_toolsets']==['personal_inbox'] and created['deliver']=='local'
         manager.unload()
-        print("PASS: native plugin registration and 9 idempotent Europe/Paris cron jobs (music without a model) and owner callback through native one-shot scheduling.")
+        print("PASS: native plugin registration and 11 idempotent Europe/Paris cron jobs (music/reminders without a model) and owner callback through native one-shot scheduling.")
 
 
 if __name__ == "__main__":

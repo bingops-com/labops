@@ -36,7 +36,7 @@ def register(ctx):
         sources.sort(key=lambda item: (item["already_published"], -sum(scores.get(t, 0) for t in item.get("tags", []))))
         return dict(channel=key, instructions=config["channels"][key]["instructions"],
                     sources=sources[:30], source_errors=errors, preferences=preferences,
-                    previous=[row["payload"] for row in store.archive(key, limit=2)],
+                    previous=[row["payload"] for row in store.archive(key, limit=min(7,config['channels'][key].get('previous_editions',2)))],
                     training_attempts=store.training() if key == "cka-training" else [],
                     collected_at=datetime.now(timezone.utc).isoformat())
 
@@ -44,6 +44,9 @@ def register(ctx):
         key = params["channel"]
         authorize(key)
         channel = config["channels"][key]
+        minimum=channel.get('required_items',0)
+        if params['items'] and len(params['items'])!=minimum and minimum:
+            raise ValueError('publish the complete configured selection or an explicit empty edition')
         summary = params["summary"]
         errors = store.get("source-errors:" + key, [])
         if errors:
@@ -129,3 +132,7 @@ def register(ctx):
     if 'music_briefing' in config:
         from .music_ui import register as register_music
         register_music(ctx,config,store)
+
+    if 'personal_inbox' in config:
+        from .inbox_ui import register as register_inbox
+        register_inbox(ctx,config,store)

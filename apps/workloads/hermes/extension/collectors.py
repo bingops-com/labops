@@ -190,6 +190,23 @@ def discovery(config):
                  tags=(item.get("topics") or ["self-hosted"])[:8], source="GitHub repository search") for item in data.get("items", []) if not item.get("archived")]
 
 
+def product_requests(config):
+    from datetime import timedelta
+    since=(datetime.now(timezone.utc)-timedelta(days=config.get('days',14))).date().isoformat()
+    query='is:issue is:open label:enhancement comments:>2 updated:>='+since
+    data=fetch('https://api.github.com/search/issues?'+urlencode(dict(q=query,sort='updated',order='desc',per_page=15)),json_data=True)
+    result=[]
+    for row in data.get('items',[])[:15]:
+        if row.get('pull_request') or row.get('state')!='open':continue
+        url=row.get('html_url','')
+        if urlsplit(url).hostname!='github.com' or not re.fullmatch(r'/[^/]+/[^/]+/issues/[0-9]+',urlsplit(url).path):continue
+        result.append(dict(title=text(row.get('title'),180),url=canonical_url(url),published=row.get('created_at','date inconnue'),
+            excerpt=json.dumps(dict(request=text(row.get('body'),1600),updated=row.get('updated_at'),comments=row.get('comments'),
+                interpretation='Demande publique individuelle, pas une validation de marché ni une volonté de payer.'),ensure_ascii=False),
+            source='GitHub feature requests',tags=['besoin-produit','demande-utilisateur']))
+    return result
+
+
 def compact_observation(result):
     """Keep complete counters and each source; never truncate JSON after Pods."""
     pods, apps, events = result["pods"], result["applications"], result["events"]
@@ -250,11 +267,14 @@ def collect(channel):
         tasks.append(("MyCareersFuture", lambda: jobs(channel["jobs"])))
     if "discovery" in channel:
         tasks.append(("GitHub discovery", lambda: discovery(channel["discovery"])))
+    if 'product_requests' in channel:
+        tasks.append(('GitHub feature requests',lambda:product_requests(channel['product_requests'])))
     if "cluster" in channel:
         tasks.append(("Kubernetes observer", lambda: cluster_status(channel["cluster"])))
     for label, task in tasks:
         try:
-            candidates.extend(task())
+            rows=task()
+            candidates.extend(rows[:channel['per_source_limit']] if 'per_source_limit' in channel else rows)
         except Exception as error:
             # Exception messages and URLs can contain upstream credentials: record type only.
             errors.append(dict(source=label, error=type(error).__name__))
