@@ -111,7 +111,13 @@ Its helper uses the existing Bitwarden-backed R2 inputs; never bypass active
 clients, restore a backend implicitly or enable agent access to backup credentials.
 For the owner-selected software update workflow, restore the dedicated GitHub
 App key or Actions PAT through Bitwarden before enabling dispatch. This is separate
-from Codex OAuth and incident repairs; see [the update runbook](../apps/workloads/hermes/UPDATES.md).
+from Codex OAuth and incident repairs; see [the update runbook](../apps/workloads/hermes/UPDATES.md). The update selector
+re-reads the immutable Git pins and verifies published same-major upstream releases,
+independently of the model's daily news selection. Those public lookups require no
+new credential. A same Git version, an older proposal, a major migration and an
+upstream lookup failure have separate states; only the dedicated Actions connection
+can dispatch the owner-selected workflow. Rebuilding the bot does not authorize or
+replay a software upgrade.
 
 For optional Spotify authorization, restore the latest grant/rotation from the
 encrypted Hermes PVC snapshot before starting one replica. The hosted callback

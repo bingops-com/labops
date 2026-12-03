@@ -11,13 +11,14 @@ import urllib.request
 import uuid
 from datetime import datetime,timedelta,timezone
 from pathlib import Path
+from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import unquote,urlsplit,quote
 import discord
 from . import collectors
 from .core import Store
 from .discord_ui import NONE,clipped
 from .repository import Repository
-from .update_catalog import CATALOG,validate_items
+from .update_catalog import CATALOG,validate_items,eligibility
 from .update_github import GitHub,available
 
 log=logging.getLogger(__name__)
@@ -51,7 +52,28 @@ class Updates:
         board=self.store.board('software-updates')
         if not board or board['briefing_id']!=briefing_id:raise ValueError('Use the current software-updates message')
         base=self.github.read('/commits/master')['sha']
-        candidates=[];excluded=[]
+        candidates=[];excluded=[];pins={}
+        from .core import parse_yaml
+        for key,(_,_,path,application) in CATALOG.items():
+            source=self.github.read('/contents/'+path+'?ref='+base)
+            data=parse_yaml(base64.b64decode(source['content']).decode())
+            if data.get('metadata',{}).get('name')!=application:raise ValueError('Unexpected catalogue Application')
+            pins[key]=str(data['spec']['source']['targetRevision'])
+        # Candidate scope comes from the immutable catalogue, not the LLM's subset
+        # of news. Public upstream reads are independent of the dedicated credential.
+        def find(key):
+            repo,prefix,_,application=CATALOG[key]
+            try:
+                release=collectors.compatible_release(repo,prefix,pins[key])
+                if release is None:return key,None,None
+                item=dict(component=key,before=pins[key],after=release['tag_name'][len(prefix):],release_url=release['html_url'],application=application)
+                validate_items([item])
+            except Exception as error:return key,None,type(error).__name__
+            return key,item,None
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            for key,item,error in pool.map(find,CATALOG):
+                if error:excluded.append(key+' : vérification des versions indisponible ('+error+').')
+                elif item:candidates.append(item)
         for entry in self.store.briefing(briefing_id)['payload']['items']:
             url=urlsplit(entry['url']);parts=url.path.strip('/').split('/')
             if url.scheme!='https' or url.hostname!='github.com' or len(parts)!=5 or parts[2:4]!=['releases','tag']:continue
@@ -59,17 +81,13 @@ class Updates:
             key=next((k for k,v in CATALOG.items() if v[0].lower()==repo.lower()),None)
             if key is None:
                 excluded.append(clipped(entry['title'],90)+' : procédure dédiée');continue
-            _,prefix,path,application=CATALOG[key]
+            _,prefix,_,_=CATALOG[key]
             if not tag.startswith(prefix):continue
-            source=self.github.read('/contents/'+path+'?ref='+base)
-            from .core import parse_yaml
-            data=parse_yaml(base64.b64decode(source['content']).decode())
-            before=str(data['spec']['source']['targetRevision'])
-            item=dict(component=key,before=before,after=tag[len(prefix):],release_url=entry['url'],application=data['metadata']['name'])
-            try:validate_items([item])
-            except ValueError:
-                excluded.append(clipped(entry['title'],90)+' : version déjà appliquée ou revue majeure nécessaire');continue
-            if not any(x['component']==key for x in candidates):candidates.append(item)
+            before,after=pins[key],tag[len(prefix):]
+            status=eligibility(before,after)
+            messages=dict(already_declared='déjà déclarée dans Git',outdated_proposal='proposition plus ancienne que le pin Git',
+                          major_review='migration majeure : revue dédiée requise',unsupported_version='format de version non pris en charge')
+            if status in messages:excluded.append(clipped(entry['title'],90)+' · Git '+before+' → '+after+' : '+messages[status]+'.')
         ident=uuid.uuid4().hex[:16];now=time.time()
         with self.store.db() as db:
             db.execute('INSERT INTO software_updates VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)',(ident,str(actor),base,json.dumps(candidates),'[]','choosing',now,now+3600,None,None,None,None,None,None))
@@ -108,13 +126,17 @@ def deployment_verified(app,item):
 
 
 def description(request):
-    return '\n'.join('• **'+i['component']+'** : '+i['before']+' → **'+i['after']+'**' for i in request['selected'])
+    return '\n'.join('• **'+component_name(i['component'])+'** : '+i['before']+' → **'+i['after']+'**' for i in request['selected'])
+
+
+def component_name(key):
+    return 'kube-prometheus-stack' if key=='monitoring' else key
 
 
 def selection_view(request):
     view=discord.ui.View(timeout=None)
     if request['candidates']:
-        view.add_item(discord.ui.Select(custom_id='lsu:select:'+request['id'],placeholder='Choisir une ou plusieurs mises à jour',min_values=1,max_values=len(request['candidates']),options=[discord.SelectOption(label=clipped(i['component']+' : '+i['before']+' → '+i['after'],100),value=i['component'],default=any(j['component']==i['component'] for j in request['selected'])) for i in request['candidates']]))
+        view.add_item(discord.ui.Select(custom_id='lsu:select:'+request['id'],placeholder='Choisir une ou plusieurs mises à jour',min_values=1,max_values=min(5,len(request['candidates'])),options=[discord.SelectOption(label=clipped(component_name(i['component'])+' : '+i['before']+' → '+i['after'],100),value=i['component'],default=any(j['component']==i['component'] for j in request['selected'])) for i in request['candidates']]))
         view.add_item(discord.ui.Button(label='Lancer la mise à jour',custom_id='lsu:start:'+request['id'],style=discord.ButtonStyle.primary,disabled=not request['selected']))
     return view
 
@@ -141,9 +163,10 @@ class Runtime:
             async with self.lock:
                 if action=='choose':
                     request,excluded=await asyncio.to_thread(self.updates.create,int(value),interaction.user.id)
-                    text='Choisis les versions à appliquer. L’agent vérifiera leur compatibilité et le workflow validera les manifests avant publication GitOps.'
+                    text='Versions stables plus récentes dans la même branche majeure, vérifiées sur Git. Choisis au maximum cinq composants. L’agent vérifiera leur compatibilité avant validation GitOps.'
                     if excluded:text+='\n\n'+ '\n'.join(excluded)
-                    if not request['candidates']:text='Aucune mise à jour applicable par ce parcours.\n'+'\n'.join(excluded)
+                    if not request['candidates']:text='Aucune version automatisable vérifiée dans la branche majeure actuelle.\n'+'\n'.join(excluded)
+                    if not available(self.config.get('software_updates',{})):text+='\n🔌 Connexion GitHub dédiée à configurer pour lancer l’agent.'
                     await interaction.followup.send(embed=discord.Embed(title='Mises à jour LabOps',description=text,color=0x7890AE),view=selection_view(request),ephemeral=True,allowed_mentions=NONE)
                 elif action=='select':
                     request=await asyncio.to_thread(self.updates.choose,value,interaction.data['values'])
