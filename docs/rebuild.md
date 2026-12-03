@@ -85,6 +85,10 @@ former ai-news, devops-news and cka-training channels after verifying their mana
 identity; fresh reconstruction omits them. Their old IDs are deletion tombstones,
 not prerequisites for creating the replacement trends channel. Its channel/message
 IDs are generated and recovered by the existing SQLite/Discord-marker mechanism.
+The generated extension ConfigMap explicitly opts into Argo server-side apply;
+its code exceeds the 256 KiB annotation limit of client-side last-applied state.
+Do not remove that annotation or introduce a client-side apply recovery command
+for this object. The render check verifies this contract before deployment.
 For a stale GAAS state backup lock, use the operator-only recovery procedure in
 [the GAAS runbook](../apps/workloads/gaas/production/README.md#récupération-dun-verrou-de-sauvegarde).
 Its helper uses the existing Bitwarden-backed R2 inputs; never bypass active
