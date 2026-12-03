@@ -95,6 +95,8 @@ def load_config(path):
             channel_name('alerts', production)
             archive=production.get('archive',{})
             if archive:
+                if type(archive.get('remove',False)) is not bool:
+                    raise ValueError('archive removal must be an explicit boolean')
                 ids += [archive.get('category_id',''), *archive.get('channel_ids',[])]
                 if set(map(str,archive.get('channel_ids',[]))) & set(map(str,production['channels'].values())):
                     raise ValueError('active alerts cannot be archived')

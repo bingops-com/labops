@@ -216,6 +216,31 @@ class ProductionUiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(channel.send.await_count,1)
         self.assertFalse(existing.edit.call_args.kwargs['allowed_mentions'].to_dict()['parse'])
 
+    async def test_explicit_archive_removal_deletes_only_legacy_channels_and_empty_category(self):
+        self.config['production'].update(category='labops',discord_name='「🚨」alertes',archive=dict(remove=True,category_id='42',previous_name='Production',name='Archives',channel_ids=['900']))
+        self.config['production']['channels']['infrastructure']='777'
+        self.store.put('categories',dict(labops=43))
+        category=Mock(spec=discord.CategoryChannel,id=43,category_id=None,overwrites={},text_channels=[])
+        target=Mock(spec=discord.TextChannel,id=777,category_id=43,topic='labops-production-alerts',edit=AsyncMock(),delete=AsyncMock())
+        old=Mock(spec=discord.TextChannel,id=900,category_id=42,delete=AsyncMock())
+        source=Mock(spec=discord.CategoryChannel,id=42,channels=[old],delete=AsyncMock());source.name='Archives'
+        lookup={42:source,43:category,777:target,900:old}
+        guild=Mock(get_channel=Mock(side_effect=lookup.get),fetch_channels=AsyncMock(return_value=[category,target]))
+        old.category_id=99
+        with self.assertRaises(ValueError):await self.runtime.ensure_destination(guild)
+        old.delete.assert_not_awaited();source.delete.assert_not_awaited()
+        old.category_id=42
+        guild.fetch_channels.return_value=[category,target,Mock(id=999,category_id=42)]
+        with self.assertRaises(ValueError):await self.runtime.ensure_destination(guild)
+        old.delete.assert_awaited_once();source.delete.assert_not_awaited();target.delete.assert_not_awaited()
+        old.delete.reset_mock()
+        guild.fetch_channels.return_value=[category,target]
+        await self.runtime.ensure_destination(guild)
+        old.delete.assert_awaited_once();source.delete.assert_awaited_once();target.delete.assert_not_awaited()
+        lookup.pop(42);lookup.pop(900)
+        await self.runtime.ensure_destination(guild)
+        self.assertEqual(source.delete.await_count,1)
+
     async def test_notice_goes_to_incident_thread_and_idle_poll_does_not_reopen_it(self):
         import time
         self.config['production']['notifications']=dict(threaded=True)
