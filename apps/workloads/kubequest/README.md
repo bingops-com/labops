@@ -139,10 +139,19 @@ or Argo sync is running, then temporarily set
 This pauses reconciliation, while the existing workloads keep serving. Merge the
 reviewed release, apply the child Application as one object with the merged Git
 commit temporarily pinned as targetRevision and the reviewed image overrides.
-Verify those pins, remove both temporary annotations and hard-refresh the child.
-The immutable revision prevents a cached branch lookup from mixing versions;
-after the rollout is Healthy, apply the declared Application again to restore
-master and verify the same release. The root respects that temporary revision.
+Verify those pins, then resume and hard-refresh the parent `labops-labprod`
+first. Keep the child paused until the parent reports the merged revision as
+Synced and the live child still has both reviewed image overrides. Resuming
+both together can let the parent's cached old manifest queue a stale image sync.
+Only then resume and hard-refresh `cka-labprod`. The immutable child revision
+prevents a cached branch lookup from mixing versions. After the rollout is
+Healthy, apply the declared Application again to restore master and verify the
+same release. The root respects that temporary revision. If a stale operation
+is already running with old image overrides, terminate that operation before
+retrying the declared release; `status.operationState.phase: Terminating` is
+the cancellation transition on the existing Application, not a workload deletion.
+Confirm the next operation's `syncResult.source.kustomize.images` and the actual
+Deployment images match the reviewed release before accepting Healthy status.
 Never commit or leave pause annotations as the steady state. If
 publication fails before merge, remove both pauses against the unchanged source;
 if it already merged, finish the compatible child-spec adoption before resuming.
