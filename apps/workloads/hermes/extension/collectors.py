@@ -7,11 +7,13 @@ import json
 import os
 import re
 import socket
+import sqlite3
 import ssl
 import time
 import urllib.request
 import xml.etree.ElementTree as ET
 from collections import Counter
+from contextlib import closing
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
@@ -212,7 +214,7 @@ def compact_observation(result):
     pods, apps, events = result["pods"], result["applications"], result["events"]
     attention = [p for p in pods if p["phase"] not in {"Running", "Succeeded"} or (p["phase"] == "Running" and not p.get("ready", True))]
     unhealthy = [a for a in apps if a["health"] != "Healthy" or a["sync"] != "Synced"]
-    return dict(format="labops-observation-v2", collected_at=datetime.now(timezone.utc).isoformat(),
+    observation = dict(format="labops-observation-v2", collected_at=datetime.now(timezone.utc).isoformat(),
                 pods=dict(total=len(pods), phases=dict(Counter(p["phase"] for p in pods)),
                           attention=attention[:12], attention_omitted=max(0, len(attention)-12),
                           highest_restarts=sorted((p for p in pods if p["restarts"]), key=lambda p: p["restarts"], reverse=True)[:5],
@@ -220,6 +222,22 @@ def compact_observation(result):
                 applications=dict(total=len(apps), healthy=len(apps)-len(unhealthy), attention=unhealthy[:12],
                                   attention_omitted=max(0, len(unhealthy)-12)),
                 events=dict(total=len(events), recent=sorted(events, key=lambda e: e.get("last_observed") or "", reverse=True)[:12]))
+    if 'incidents' in result:
+        observation['incidents'] = result['incidents']
+    return observation
+
+
+def tracked_incidents(path):
+    try:
+        with closing(sqlite3.connect(Path(path).resolve().as_uri()+'?mode=ro', uri=True, timeout=2)) as db:
+            rows = db.execute('SELECT payload,last_received FROM production_incidents').fetchall()
+        active = [(json.loads(payload), received) for payload, received in rows if json.loads(payload)['status']=='firing']
+        return dict(available=True, origin='Derniers états reçus par Hermes, pas une requête directe à Prometheus',
+            groups=len(active), alerts=sum(sum(a['status']=='firing' for a in payload['alerts']) for payload,_ in active),
+            oldest_receipt_age_seconds=max([time.time()-received for _,received in active] or [0]),
+            items=[dict(alertname=p['labels']['alertname'], namespace=p['labels'].get('namespace'), severity=p['labels'].get('severity')) for p,_ in active][:8])
+    except (OSError, sqlite3.Error, ValueError, KeyError):
+        return dict(available=False, origin='Suivi des incidents indisponible ; ne pas conclure à zéro alerte')
 
 
 def cluster_status(config):
@@ -246,11 +264,18 @@ def cluster_status(config):
         else:
             result[label] = [dict(name=a["metadata"]["name"], health=a.get("status", {}).get("health", {}).get("status"),
                                   sync=a.get("status", {}).get("sync", {}).get("status")) for a in data["items"]]
+    result['incidents'] = tracked_incidents(Path(os.environ.get('HERMES_HOME', '/opt/data'))/'daily-briefing/state.sqlite3')
     return [dict(title="LabOps · état observé", url="https://status.lab.bingo/?snapshot=" + str(int(time.time()//3600)),
                  published=datetime.now(timezone.utc).isoformat(), excerpt=json.dumps(compact_observation(result)), tags=["labprod"], source="Kubernetes observer (read-only)")]
 
 
 def collect(channel):
+    if "trends" in channel:
+        from .trends import collect as collect_trends
+        rows, errors = collect_trends(channel["trends"])
+        for row in rows:
+            row["seen_at"] = time.time()
+        return rows, errors
     candidates, errors = [], []
     tasks = []
     for source in channel.get("feeds", []):

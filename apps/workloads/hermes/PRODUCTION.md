@@ -27,11 +27,66 @@ HTTP 200 suit la validation et la transaction SQLite ; une erreur de stockage
 renvoie 503 pour permettre la reprise. Corps et champs sont bornés, annotations
 traitées comme données non fiables, en-têtes et credentials non journalisés.
 Une carte est créée par groupe/épisode, rééditée lors des répétitions et résolutions.
-Les répétitions identiques ne produisent pas de nouvelle notification push.
+Les répétitions identiques rééditent seulement la carte. Les évolutions utiles
+et rappels suivent la politique décrite ci-dessous.
 Après résolution, une nouvelle occurrence ouvre un nouvel épisode/message.
 L'outbox récupère ses propres messages après un accusé d'envoi perdu ; les anciens
 messages webhook restent intacts. Les mappings webhook historiques restent
 conservés sans consommateur actif jusqu'à leur révocation explicite.
+
+## Lisibilité, évolutions et rappels
+
+La carte sépare gravité, durée de l’épisode, nombre **d’alertes actives**, cibles,
+fait confirmé et heure de la dernière réception. Les membres résolus d’un groupe
+ne sont pas comptés actifs. Pour KubeJobFailed, la cible est `job_name` plutôt que
+le Pod de kube-state-metrics qui expose la métrique. **Détails** ouvre les éléments
+reçus dans une réponse privée ; **Corriger avec un agent** conserve son autorisation
+explicite et ses limites habituelles. La carte ne prétend pas diagnostiquer la cause.
+
+`production.notifications` centralise la politique :
+
+- Une nouvelle carte signale le premier épisode. Un changement de cibles actives
+  produit ensuite un signal court, regroupé avec un délai minimal de cinq minutes.
+  La résolution confirmée est signalée sans ce délai.
+- Les incidents non critiques encore présents font l’objet d’un rappel à partir
+  de 08:00 Europe/Paris le jour suivant le dernier signal. Un événement dans la
+  journée repousse donc son rappel au lendemain. Les critiques sont rappelés
+  toutes les deux heures. Aucun ping de rôle, everyone ou utilisateur n’est envoyé.
+- Le signal renvoie vers la carte et remplace le signal précédent du même groupe.
+  L’ancien signal est supprimé seulement après livraison du nouveau, avec contrôle
+  d’auteur et de marqueur exact ; cartes, messages humains et fils restent intacts.
+- L’intention est persistée avant envoi. Un accusé perdu est récupéré par marqueur ;
+  les états intermédiaires non livrés sont regroupés vers l’état courant. Une
+  suppression retardée est retentée. Au premier déploiement, les cartes existantes
+  sont adoptées sans rafale rétrospective.
+- Au-delà de treize heures sans confirmation source, les rappels de l’ancien état
+  sont suspendus. Une règle de monitoring signale cette absence de confirmation.
+  Le délai est supérieur à deux répétitions Alertmanager normales de six heures.
+
+Un nouveau message rend une évolution visible dans le salon. Une notification mobile
+reste dépendante des réglages Discord du propriétaire ; une édition seule ne la
+remplace pas. L’historique des événements est conservé dans SQLite, même lorsque
+le signal précédent est nettoyé.
+
+## Supervision de la chaîne
+
+Le GET interne `/metrics` sur `hermes-alerts:8788` n’expose que des compteurs et
+horodatages agrégés : worker, heartbeat, cartes/signaux en attente, âge maximal,
+erreurs et incidents actifs. Il ne contient aucun ID Discord, token, annotation,
+contenu privé ou label d’incident. Le POST d’Alertmanager reste authentifié.
+Le ServiceMonitor et l’ingress NetworkPolicy ciblent Prometheus dans monitoring ;
+aucun ingress public ni credential supplémentaire n’est créé.
+
+Les règles et le dashboard sont possédés par observability-config. Le dashboard
+[LabOps / Operations](https://grafana.lab.bingo/d/labops-operations/labops-operations)
+présente les alertes, sauvegardes et erreurs de la chaîne. Le relevé quotidien LabOps
+inclut aussi les derniers états reçus par Hermes, avec leur limite de fraîcheur.
+Un état Argo Healthy ne vaut pas absence d’alerte ou sauvegarde valide.
+
+**Limite de disponibilité :** le même bot ne peut pas annoncer immédiatement son
+arrêt total sur Discord. Prometheus/Alertmanager et Grafana portent alors la preuve,
+et l’outbox reprend au redémarrage. Aucune seconde destination n’est configurée.
+Ne pas utiliser ces métriques comme preuve d’un test de notification de bout en bout.
 
 ## Un clic autorise une correction
 

@@ -55,7 +55,7 @@ def main():
         inbox = sys.modules[loaded.module.__name__ + ".inbox"]
         inbox.reconcile(config, jobs)
         first = jobs.list_jobs(include_disabled=True)
-        assert len(first) == 11
+        assert len(first) == len(config["channels"])+2
         musical = next(j for j in first if j["name"]==music.JOB)
         assert musical["no_agent"] is True and musical["script"]==music.SCRIPT
         assert musical["enabled_toolsets"]==[]
@@ -106,7 +106,7 @@ def main():
             assert created["wrap_response"] is False
             assert store.get("incident-thread:333")["grant_id"]=="offline-contract-click"
             await runtime.on_interaction(click)
-            assert len(jobs.list_jobs(True))==12, "repeat callback created a second repair job"
+            assert len(jobs.list_jobs(True))==len(first)+1, "repeat callback created a second repair job"
         async def software_owner_callback():
             import json,time
             software=sys.modules[loaded.module.__name__+".software_updates"]
@@ -142,7 +142,7 @@ def main():
         assert created['schedule']['kind']=='once' and created['repeat']['times']==1
         assert created['enabled_toolsets']==['personal_inbox'] and created['deliver']=='local'
         manager.unload()
-        print("PASS: native plugin registration and 11 idempotent Europe/Paris cron jobs (music/reminders without a model) and owner callback through native one-shot scheduling.")
+        print("PASS: native plugin registration and idempotent Europe/Paris cron jobs (music/reminders without a model) and owner callback through native one-shot scheduling.")
 
 
 if __name__ == "__main__":

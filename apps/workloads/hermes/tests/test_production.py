@@ -16,7 +16,7 @@ from unittest.mock import AsyncMock, Mock, patch
 
 from test_briefings import Store, load_script, HERE
 from labops_daily_test.incidents import Incidents, normalize, start_receiver
-from labops_daily_test.production_ui import ProductionRuntime, incident_card, repair_run_card, register
+from labops_daily_test.production_ui import ProductionRuntime, incident_card, repair_run_card, register, incident_snapshot, notice_kind
 from labops_daily_test.repository import Repository, allowed_path, readable_path
 
 
@@ -76,6 +76,10 @@ class IntakeTests(unittest.TestCase):
         saved = Incidents(Store(self.store.path)).pending()
         self.assertEqual(len(saved), 1)
         self.assertNotIn("password", saved[0]["payload"]["alerts"][0]["labels"])
+        with urllib.request.urlopen(f"http://127.0.0.1:{server.server_port}/metrics", timeout=5) as response:
+            metrics=response.read().decode()
+        self.assertIn('hermes_discord_pending_incidents 1', metrics)
+        self.assertNotIn('EXCLUDED_TEST_DATA', metrics)
 
     def test_retries_renewals_and_resolution_during_send_are_not_lost(self):
         ident = self.incidents.accept("critical", alert())
@@ -97,6 +101,51 @@ class IntakeTests(unittest.TestCase):
         self.assertEqual(reopened["cycle"], 2)
         self.assertIsNone(reopened["message_id"])
         self.assertIsNone(reopened["thread_id"])
+
+    def test_metrics_and_source_receipt_do_not_expose_alert_contents(self):
+        ident = self.incidents.accept("critical", alert())
+        before = self.incidents.get(ident)
+        with patch('labops_daily_test.incidents.time.time', return_value=before['last_received']+60):
+            self.incidents.accept('critical', alert())
+        self.assertEqual(self.incidents.get(ident)['last_received'], before['last_received']+60)
+        self.assertEqual(self.incidents.get(ident)['updated'], before['updated'])
+        self.store.put('production_health', dict(ok=True, last_tick=123))
+        metrics = self.incidents.metrics()
+        self.assertIn('hermes_discord_pending_incidents 1', metrics)
+        self.assertIn('hermes_production_heartbeat_timestamp_seconds 123', metrics)
+        self.assertNotIn('EXCLUDED_TEST_DATA', metrics)
+        self.assertNotIn('ExampleDown', metrics)
+        from labops_daily_test.collectors import tracked_incidents
+        tracked=tracked_incidents(self.store.path)
+        self.assertTrue(tracked['available'])
+        self.assertEqual((tracked['groups'], tracked['alerts']), (1,1))
+        self.assertNotIn('EXCLUDED_TEST_DATA', json.dumps(tracked))
+        self.assertFalse(tracked_incidents(Path(self.temp.name)/'absent.db')['available'])
+
+    def test_notification_policy_ignores_renewals_and_reminds_daily_in_paris(self):
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+        def stamp(value):return datetime.fromisoformat(value).replace(tzinfo=ZoneInfo('Europe/Paris')).timestamp()
+        ident = self.incidents.accept('infrastructure', alert())
+        incident = self.incidents.get(ident)
+        incident['last_received'] = stamp('2026-12-03T07:59:00')
+        checkpoint = dict(snapshot=incident_snapshot(incident), last_sent=stamp('2026-12-02T15:00:00'))
+        self.assertIsNone(notice_kind(incident, checkpoint, {}, stamp('2026-12-03T07:59:00')))
+        self.assertEqual(notice_kind(incident, checkpoint, {}, stamp('2026-12-03T08:00:00')), 'reminder')
+        self.assertIsNone(notice_kind(incident, checkpoint, {}, stamp('2026-12-04T08:00:00')))  # Stale source.
+        incident['payload']['status'] = 'resolved'
+        self.assertEqual(notice_kind(incident, checkpoint, {}, checkpoint['last_sent']+1), 'resolved')
+
+    def test_critical_reminder_and_membership_change_are_bounded(self):
+        ident=self.incidents.accept('critical',alert())
+        incident=self.incidents.get(ident)
+        checkpoint=dict(snapshot=incident_snapshot(incident),last_sent=incident['last_received'])
+        start=checkpoint['last_sent']
+        self.assertIsNone(notice_kind(incident,checkpoint,{},start+7199))
+        self.assertEqual(notice_kind(incident,checkpoint,{},start+7200),'reminder')
+        incident['payload']['alerts'][0]['labels']['job_name']='new-target'
+        self.assertIsNone(notice_kind(incident,checkpoint,{},start+299))
+        self.assertEqual(notice_kind(incident,checkpoint,{},start+300),'changed')
 
     def test_orphan_resolutions_invalid_groups_and_unsafe_links(self):
         self.incidents.accept("critical", alert("resolved"))
@@ -203,11 +252,55 @@ class ProductionUiTests(unittest.IsolatedAsyncioTestCase):
         self.bot.get_channel.return_value = channel
         await self.runtime.publish(self.runtime.incidents.get(self.ident))
         existing.edit.assert_awaited_once(); channel.send.assert_not_awaited()
-        self.assertEqual(len(view.children), 2)
+        self.assertEqual(len(view.children), 3)
         self.assertLess(len(embed), 6000)
         existing.author = Mock(id=7)
         with self.assertRaises(ValueError):
             await self.runtime.publish(self.runtime.incidents.get(self.ident))
+
+    async def test_changed_notice_survives_lost_ack_and_replaces_only_its_own_signal(self):
+        import time
+        incident = self.runtime.incidents.get(self.ident)
+        self.runtime.incidents.delivered(incident, 777, 888)
+        incident = self.runtime.incidents.get(self.ident)
+        old_snapshot = dict(status='firing', targets=['old-target'], truncated=0)
+        key = 'production-notice:'+self.ident
+        self.store.put(key, dict(cycle=1, snapshot=old_snapshot, last_sent=time.time()-400))
+        channel = Mock(id=777, send=AsyncMock(side_effect=RuntimeError('lost acknowledgement')))
+        self.bot.get_channel.return_value = channel
+        self.runtime.recover = AsyncMock(return_value=None)
+        with self.assertRaises(RuntimeError):await self.runtime.notify(incident)
+        pending = self.store.get(key)['pending']
+        sent = Mock(id=999)
+        self.runtime.recover.return_value = sent
+        await self.runtime.notify(incident)
+        channel.send.assert_awaited_once()
+        self.assertEqual(self.runtime.recover.call_args.args[2], pending['marker'])
+        self.assertNotIn('pending', self.store.get(key))
+        self.assertEqual(self.store.get(key)['snapshot'], incident_snapshot(incident))
+        self.runtime.recover.reset_mock()
+        await self.runtime.notify(incident)
+        self.runtime.recover.assert_not_awaited()
+        self.runtime.incidents.accept('critical', alert('resolved'))
+        resolved = self.runtime.incidents.get(self.ident)
+        self.runtime.incidents.delivered(resolved, 777, 888)
+        previous = Mock(author=self.bot.user, embeds=[types.SimpleNamespace(footer=types.SimpleNamespace(text=pending['marker']))], delete=AsyncMock())
+        channel.fetch_message = AsyncMock(return_value=previous)
+        self.runtime.recover.return_value = Mock(id=1000)
+        await self.runtime.notify(self.runtime.incidents.get(self.ident))
+        previous.delete.assert_awaited_once()
+
+    async def test_mixed_group_counts_only_active_targets(self):
+        incident = self.runtime.incidents.get(self.ident)
+        a = incident['payload']['alerts'][0]
+        a['labels']['job_name'] = 'actual-failed-job'
+        a['labels']['pod'] = 'metrics-exporter-not-the-target'
+        resolved = copy.deepcopy(a);resolved.update(status='resolved');resolved['labels']['job_name']='old-resolved-job'
+        incident['payload']['alerts'].append(resolved)
+        embed, _ = incident_card(incident)
+        self.assertEqual(next(f.value for f in embed.fields if f.name=='Alertes actives'), '1')
+        self.assertIn('actual-failed-job', str(embed.to_dict()))
+        self.assertNotIn('metrics-exporter-not-the-target', str(embed.to_dict()))
 
 
 class RepositoryTests(unittest.TestCase):

@@ -21,7 +21,7 @@ ICONS = dict(zip(ACTIONS, ("🔎", "🔖", "❌", "👍", "👎", "🔄", "💬"
 NONE = discord.AllowedMentions.none()
 SIGNATURES = {"weather": "météo", "devops-news": "veille DevOps", "ai-news": "veille IA",
               "labops-status": "LabOps", "software-updates": "versions", "singapore-jobs": "Singapour",
-              "cka-training": "pratique CKA", "tech-discovery": "découvertes", "saas-ideas": "apps perso"}
+              "cka-training": "pratique CKA", "tech-discovery": "découvertes", "saas-ideas": "apps perso", "trends": "tendances"}
 MONTHS = ("", "janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc.")
 DAYS = ("Lun.", "Mar.", "Mer.", "Jeu.", "Ven.", "Sam.", "Dim.")
 
@@ -138,6 +138,17 @@ def infrastructure_card(embed, items, store):
     elif apps["healthy"] == apps["total"] and apps["total"]:
         embed.color = discord.Color(0x59BCA0)
         embed.add_field(name="Argo CD", value="Toutes les applications sont synchronisées et saines.", inline=False)
+    incidents = facts.get('incidents', {})
+    if incidents.get('available'):
+        value = f"**{incidents['groups']} incident(s) · {incidents['alerts']} alerte(s)** dans les derniers états reçus."
+        if incidents['groups']:
+            embed.color = discord.Color(0xD5A452)
+            value += '\n'+'\n'.join('• '+safe(i['alertname'],80)+' · '+safe(i.get('namespace') or 'cluster',60) for i in incidents['items'][:4])
+        if incidents.get('oldest_receipt_age_seconds',0)>46800:
+            value += '\n⚠ Au moins une confirmation source a plus de 13 h.'
+        embed.add_field(name='Alertes suivies par Hermes', value=value, inline=False)
+    else:
+        embed.add_field(name='Alertes', value='Suivi indisponible pour ce relevé · ne pas interpréter Argo Healthy comme une absence d’incident.', inline=False)
     failed = pods['phases'].get('Failed', 0)
     if failed:
         embed.add_field(name="À vérifier", value=f"{failed} Pods Failed conservés dans l’inventaire. Un Pod de Job terminé en échec ne prouve pas un incident encore actif.", inline=False)
@@ -161,7 +172,19 @@ def embed_for(briefing, channel, item=-1, *, store=None):
             for i,entry in enumerate(items):
                 embed.add_field(name=f"{i+1:02}  {clipped(entry['title'],85)}",value=(safe(entry['summary'],220)+'\n'+
                     safe(entry.get('why',''),180)+'\n'+f"[Inspiration]({entry['url']})"),inline=False)
-        specialized = (channel.get('layout')=='ideas' or (channel.get("layout") == "weather" and weather_card(embed, items, store)) or
+        if channel.get('layout') == 'trends':
+            for topic, icon in [('IA', '🧠'), ('DevOps', '⚙️'), ('Crypto', '🔐')]:
+                entry = next((e for e in items if e.get('topic') == topic), None)
+                if entry:
+                    value = safe(entry['summary'], 220)+'\n**Pourquoi ça compte** · '+safe(entry.get('why', ''), 180)+f"\n[Source]({entry['url']})"
+                    if entry.get('discussion_url'):
+                        value += f" · [Discussion HN]({entry['discussion_url']})"
+                    embed.add_field(name=f"{icon} {topic} · {clipped(entry['title'], 85)}", value=value, inline=False)
+                else:
+                    errors = store.get('source-errors:'+payload['channel'], []) if store else []
+                    incomplete = any(e['source'].startswith(topic+' · ') for e in errors)
+                    embed.add_field(name=f"{icon} {topic}", value='Veille incomplète · aucun événement suffisamment vérifié retenu.' if incomplete else 'Pas d’événement majeur retenu aujourd’hui.', inline=False)
+        specialized = (channel.get('layout') in {'ideas', 'trends'} or (channel.get("layout") == "weather" and weather_card(embed, items, store)) or
                        (channel.get("layout") == "infrastructure" and infrastructure_card(embed, items, store)))
         if not specialized:
             for i, entry in enumerate(items[:3]):
@@ -169,7 +192,7 @@ def embed_for(briefing, channel, item=-1, *, store=None):
                                 value=f"{safe(entry['summary'], 450 if channel.get('layout') == 'exercise' else 120)}\n[{urlsplit(entry['url']).hostname}]({entry['url']})", inline=False)
             if len(items) > 3:
                 embed.add_field(name=f"+ {len(items)-3} infos à explorer", value="Tous les sujets et leurs détails sont dans le menu ci-dessous.", inline=False)
-        if not items:
+        if not items and channel.get('layout') != 'trends':
             embed.add_field(name=channel.get("empty_title", "Rien de nouveau pour le moment"),
                             value=channel.get("empty_message", "Les contenus précédents restent dans l’historique."), inline=False)
         if "\n⚠" in payload["summary"]:
@@ -294,6 +317,18 @@ class Runtime:
             await target.edit(**options)
             ids[key] = target.id
             self.store.put("channels", ids)
+        await self.retire_channels(guild, set(category_ids.values()))
+
+    async def retire_channels(self, guild, category_ids):
+        for key, ident in self.config['discord'].get('retired_channels', {}).items():
+            try:
+                target = guild.get_channel(int(ident)) or await guild.fetch_channel(int(ident))
+                if (not isinstance(target, discord.TextChannel) or target.category_id not in category_ids
+                        or not (target.topic or '').startswith('labops-daily-briefing:'+key+' ')):
+                    raise ValueError('refusing to retire a channel outside its exact managed identity')
+                await target.delete(reason='Retrait explicitement demandé par le propriétaire, déclaré dans Git')
+            except discord.NotFound:
+                pass
 
     async def refresh_boards(self):
         # Repaint existing messages after a presentation/config rollout, without

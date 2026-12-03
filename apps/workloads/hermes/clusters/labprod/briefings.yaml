@@ -25,10 +25,20 @@ discord:
   guild_id: '1305670300926607370'
   owner_id: '1222718025220755508'
   category: 〔📰〕 daily briefing
+  retired_channels:
+    devops-news: '1577708377390452757'
+    ai-news: '1577708380536184993'
+    cka-training: '1577708401021034617'
   categories:
     labops: 〔🛟〕 labops
 production:
   enabled: true
+  notifications:
+    enabled: true
+    change_cooldown_seconds: 300
+    critical_reminder_seconds: 7200
+    reminder_hour: 8
+    source_stale_seconds: 46800
   remediation:
     enabled: true
     grant_seconds: 900
@@ -115,62 +125,65 @@ channels:
       latitude: 43.5804
       longitude: 7.1251
     discord_name: 「🌤️」weather
-  devops-news:
-    heading: Le point DevOps
-    title: DevOps, Cloud et Kubernetes
-    emoji: ⚙️
-    color: 5217529
+  trends:
+    title: Les tendances à ne pas rater
+    heading: Trois sujets, l’essentiel du jour
+    discord_name: 「🔥」trends
+    layout: trends
+    color: 15105570
     schedule: 34 7 * * *
-    instructions: Sélectionne les nouvelles pertinentes pour un ingénieur DevOps qui
-      utilise Kubernetes, Talos, Argo CD, Terraform, Proxmox et Cloudflare. Privilégie
-      les annonces des mainteneurs; date, source, impact concret et intérêt pour LabOps.
-      Évite les annonces déjà publiées. Différencie annonce et version stable.
-    feeds:
-      - name: Kubernetes
-        url: https://kubernetes.io/feed.xml
-        tags:
-          - Kubernetes
-      - name: Cloudflare
-        url: https://blog.cloudflare.com/rss/
-        tags:
-          - Cloudflare
-          - Cloud
-      - name: CNCF
-        url: https://www.cncf.io/feed/
-        tags:
-          - Cloud-native
-    discord_name: 「⚙️」devops-news
-  ai-news:
-    heading: Le point IA
-    title: IA · modèles, agents et outils
-    emoji: 🧠
-    color: 11044607
-    schedule: 38 7 * * *
-    instructions: 'Nouveautés IA utiles au quotidien : modèles, agents, outils de
-      développement, auto-hébergement et interopérabilité. Présente les limites des
-      annonces et les prérequis réels. N''invente ni benchmark ni accès inclus dans
-      un abonnement. Favorise les sources primaires et les sujets appréciés dans les
-      préférences.'
-    feeds:
-      - name: OpenAI
-        url: https://openai.com/news/rss.xml
-        tags:
-          - OpenAI
-          - Codex
-      - name: HuggingFace
-        url: https://huggingface.co/blog/feed.xml
-        tags:
-          - open-models
-    repositories:
-      - repo: NousResearch/hermes-agent
-        tags:
-          - Hermes
-          - agents
-      - repo: openai/codex
-        tags:
-          - Codex
-          - agents
-    discord_name: 「🧠」ai-news
+    max_items: 3
+    previous_editions: 7
+    instructions: >-
+      Veille éditoriale en français : un événement majeur au maximum pour chacun
+      des trois thèmes IA, DevOps et Crypto, dans cet ordre. Il ne s'agit pas d'une
+      liste de nouveautés ni de releases : repère le changement de fond à ne pas
+      manquer. Compare les candidats des dernières 48 heures selon impact concret,
+      nouveauté, ampleur, qualité des preuves et signaux de discussion mesurés.
+      Les points et commentaires HN mesurent cette communauté seulement ; ils
+      ne représentent ni tout le marché, ni X, ni une preuve de vérité.
+      Un fait majeur documenté reste pertinent sans popularité HN.
+      Écarte tutoriels, petites mises à jour, contenu promotionnel, prédictions de
+      prix, listes de tokens et rumeurs non corroborées. Un sujet déjà traité
+      dans les sept éditions précédentes exige une évolution substantielle.
+      Pour la crypto, surveille notamment chiffrement, cryptographie post-quantique,
+      sécurité des protocoles et des plateformes, incidents, régulation et adoption
+      institutionnelle. Une annonce quantique ne prouve pas qu'une blockchain est
+      cassée. Distingue annonce, résultat démontré et conséquence encore hypothétique.
+      Pour l'IA : changements de capacités, disponibilité et écosystème réellement
+      structurants. Pour DevOps : sécurité, cloud, Kubernetes et changements ayant
+      un impact large sur les pratiques. Le sujet vient obligatoirement du thème
+      attribué par le collecteur, jamais d'un thème inventé par le modèle.
+      title est factuel et court, summary explique le fait et sa date, why explique
+      pourquoi c'est important et la nuance essentielle. N'affirme un effet sur
+      les marchés que s'il est explicitement documenté dans les sources, sans
+      transformer une corrélation en causalité. Aucun conseil d'achat ni promesse.
+      Privilégie l'annonce originale pour le fait et les discussions pour la
+      résonance. Ne déduis aucun détail du seul titre : lis les extraits collectés.
+      S'il n'y a pas de fait assez important ou de preuve suffisante pour un thème,
+      ne publie aucun item pour ce thème et indique-le dans le résumé. La carte
+      affichera explicitement l'absence de sélection ; ne remplis jamais un quota.
+      En cas de panne des sources, parle de veille incomplète, pas d'absence de news.
+    trends:
+      IA:
+        queries: [AI, LLM]
+        feeds:
+          - {name: OpenAI, url: 'https://openai.com/news/rss.xml', tags: [IA]}
+          - {name: Google AI, url: 'https://blog.google/technology/ai/rss/', tags: [IA]}
+          - {name: Hugging Face, url: 'https://huggingface.co/blog/feed.xml', tags: [IA]}
+      DevOps:
+        queries: [Kubernetes, cloud]
+        feeds:
+          - {name: Kubernetes, url: 'https://kubernetes.io/feed.xml', tags: [DevOps]}
+          - {name: Cloudflare, url: 'https://blog.cloudflare.com/rss/', tags: [DevOps]}
+          - {name: CNCF, url: 'https://www.cncf.io/feed/', tags: [DevOps]}
+      Crypto:
+        queries: [cryptography, bitcoin]
+        feeds:
+          - {name: Ethereum Foundation, url: 'https://blog.ethereum.org/feed.xml', tags: [Crypto]}
+          - {name: Bitcoin Optech, url: 'https://bitcoinops.org/feed.xml', tags: [Crypto]}
+          - {name: NIST Cybersecurity, url: 'https://www.nist.gov/news-events/cybersecurity/rss.xml', tags: [Crypto]}
+          - {name: CoinDesk, url: 'https://www.coindesk.com/arc/outboundfeeds/rss/', tags: [Crypto]}
   labops-status:
     category: labops
     heading: Labprod, en un regard
@@ -183,6 +196,9 @@ channels:
     instructions: 'Résume l''observation courante de labprod : applications Argo désynchronisées
       ou dégradées, Pods non Running/Succeeded, redémarrages et événements Warning.
       Distingue incident actuel et événement historique; précise l''heure de collecte.
+      Utilise aussi les derniers états Alertmanager reçus par Hermes : ne confonds
+      jamais Argo Healthy avec zéro alerte. Si le suivi des incidents manque ou si
+      sa confirmation source est ancienne, signale cette limite.
       Si l''API est indisponible, dis-le, ne conclus pas que tout va bien. Propose
       des vérifications en lecture seule, sans action corrective automatique.'
     cluster:
@@ -233,48 +249,6 @@ channels:
         - site reliability engineer
         - platform engineer
     discord_name: 「🇸🇬」singapore-jobs
-  cka-training:
-    heading: Ton défi Kubernetes
-    layout: exercise
-    repeat_sources: true
-    title: CKA · pratique quotidienne
-    emoji: ⚓
-    color: 16764759
-    schedule: 54 7 * * *
-    max_items: 1
-    instructions: Propose un exercice pratique CKA de 15–25 minutes dans un cluster
-      jetable. Donne objectif, contraintes, variante, critères de vérification et
-      lien officiel, sans solution initiale. En discussion, corrige séparément après
-      la tentative. Demande date, temps pris, aide utilisée, erreurs et prochaine
-      révision. Vise 75% pratique et 25% notes. Ne pratique jamais une panne sur labprod.
-      Les notes personnelles ne sont pas supposées autorisées à l'examen.
-    exercises:
-      - title: Diagnostic de Service et endpoints
-        url: https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/
-        excerpt: Sur cluster jetable, crée un Deployment et un Service dont le sélecteur
-          ne correspond pas. Diagnostique puis rétablis le trafic sans recréer les
-          Pods. Vérifie les EndpointSlices et une requête depuis un Pod client.
-      - title: Déploiement et rollback
-        url: https://kubernetes.io/docs/concepts/workloads/controllers/deployment/
-        excerpt: 'Déploie trois réplicas, modifie l''image vers une version invalide,
-          explique le blocage puis reviens à la révision fonctionnelle. Vérifie disponibilité
-          et historique. Variante : contrainte de readiness.'
-      - title: NetworkPolicy de namespace
-        url: https://kubernetes.io/docs/concepts/services-networking/network-policies/
-        excerpt: Dans un cluster jetable avec CNI compatible, isole un namespace.
-          Autorise DNS et un seul client étiqueté vers un serveur HTTP. Prouve les
-          cas autorisé et refusé; conserve les commandes de vérification.
-      - title: ConfigMap et mise à jour
-        url: https://kubernetes.io/docs/tasks/configure-pod-container/configure-pod-configmap/
-        excerpt: Injecte une configuration par variable et par volume. Modifie la
-          valeur, observe les différences de propagation et justifie le redémarrage
-          nécessaire. Vérifie sans afficher de données sensibles.
-      - title: Maintenance de nœud
-        url: https://kubernetes.io/docs/tasks/administer-cluster/safely-drain-node/
-        excerpt: Sur cluster d'entraînement multi-nœuds, prépare un drain avec un
-          PodDisruptionBudget, observe son effet, puis remets le nœud en service.
-          Vérifie disponibilité et placement; n'utilise jamais labprod.
-    discord_name: 「⚓」cka-training
   tech-discovery:
     heading: À essayer dans le lab
     title: Découvertes open source et self-hosted

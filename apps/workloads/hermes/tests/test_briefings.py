@@ -121,9 +121,9 @@ class ScheduleTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 channel_name("weather", dict(discord_name=invalid))
 
-    def test_nine_briefings_in_agreed_window_and_dst(self):
+    def test_seven_briefings_in_agreed_window_and_dst(self):
         config = load_config(HERE / "clusters/labprod/briefings.yaml")
-        self.assertEqual(len(config["channels"]), 9)
+        self.assertEqual(len(config["channels"]), 7)
         for date in ("2026-03-29T00:00:00", "2026-10-25T00:00:00"):
             base = datetime.fromisoformat(date).replace(tzinfo=ZoneInfo("Europe/Paris"))
             for channel in config["channels"].values():

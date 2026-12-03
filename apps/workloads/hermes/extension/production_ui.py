@@ -2,11 +2,13 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import logging
 import os
 import time
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 import discord
 
@@ -24,23 +26,61 @@ def incident_footer(incident):
     return f"Hubertnetes · incident {incident['id']} · épisode {incident['cycle']}"
 
 
+def alert_target(alert):
+    labels = alert["labels"]
+    # kube-state-metrics' pod/instance identify the exporter, not the failed Job.
+    return next((str(labels[k]) for k in ("job_name", "cronjob", "node", "name", "pod", "service", "instance") if labels.get(k)), "Cible non précisée")
+
+
+def incident_snapshot(incident):
+    data = incident["payload"]
+    return dict(status=data["status"], targets=sorted({alert_target(a) for a in data["alerts"] if a["status"] == "firing"}), truncated=data["truncated"])
+
+
+def notice_kind(incident, checkpoint, policy, now):
+    current = incident_snapshot(incident)
+    if current != checkpoint["snapshot"]:
+        if current["status"] == "resolved":
+            return "resolved"
+        if now-checkpoint["last_sent"] >= policy.get("change_cooldown_seconds", 300):
+            return "changed"
+    elif current["status"] == "firing" and now-incident.get("last_received", 0) <= policy.get("source_stale_seconds", 46800):
+        if incident["payload"]["route"] == "critical":
+            if now-checkpoint["last_sent"] >= policy.get("critical_reminder_seconds", 7200):
+                return "reminder"
+        else:
+            local = datetime.fromtimestamp(now, ZoneInfo("Europe/Paris"))
+            previous = datetime.fromtimestamp(checkpoint["last_sent"], ZoneInfo("Europe/Paris"))
+            if local.hour >= policy.get("reminder_hour", 8) and local.date() > previous.date():
+                return "reminder"
+    return None
+
+
 def incident_card(incident):
     data = incident["payload"]
     firing = data["status"] == "firing"
-    title = data["labels"]["alertname"]
+    name = data["labels"]["alertname"]
+    title = {"KubeJobFailed": "Exécutions de Jobs en échec", "LabOpsBackupStale": "Sauvegarde trop ancienne", "LabOpsBackupNeverSucceeded": "Aucune sauvegarde réussie"}.get(name, name)
     color = (0xDA6868 if data["route"] == "critical" else 0xD5A452) if firing else 0x59BCA0
-    embed = discord.Embed(title=clipped(title, 120), description="🔴 Incident actif" if firing else "🟢 Alerte résolue par la source", color=color)
+    active = [a for a in data["alerts"] if a["status"] == "firing"]
+    severity = {"critical": "Critique", "warning": "Attention", "info": "Information"}.get(data["labels"].get("severity"), "Information")
+    description = f"{'🔴' if data['route'] == 'critical' else '🟠'} **{severity} · incident actif**" if firing else "🟢 **Résolu par Alertmanager**"
+    description += f"\nOuvert <t:{int(incident['created'])}:R> · évolution <t:{int(incident['updated'])}:R>"
+    embed = discord.Embed(title=clipped(title, 120), description=description, color=color)
     for label, value in (("Cluster", data["labels"].get("cluster", "labprod")), ("Namespace", data["labels"].get("namespace", "—")),
-                         ("Alertes regroupées", str(len(data["alerts"])) + (f" (+{data['truncated']} non affichées)" if data["truncated"] else ""))):
+                         ("Alertes actives", str(len(active)) + (f" (+{data['truncated']} hors extrait)" if data["truncated"] else ""))):
         embed.add_field(name=label, value=safe(value, 120), inline=True)
-    for alert in data["alerts"][:3]:
-        embed.add_field(name=clipped(alert["summary"] or title, 150), value=safe(alert["description"] or "Consulte le diagnostic pour les observations courantes.", 450), inline=False)
-    if len(data["alerts"]) > 3:
-        embed.add_field(name="Groupe complet", value=f"{len(data['alerts'])-3} autres alertes conservées dans le contexte du diagnostic.", inline=False)
+    targets = sorted({alert_target(a) for a in active or data["alerts"]})
+    embed.add_field(name="Cibles concernées" if firing else "Cibles de cet épisode", value="\n".join("• "+safe(t, 180) for t in targets[:4]) + (f"\n+ {len(targets)-4} autres" if len(targets)>4 else ""), inline=False)
+    summary = "Des Jobs ont terminé en échec. Cela ne prouve pas une panne du service ; vérifier leur rôle et leur dernière réussite." if name == "KubeJobFailed" else (data["alerts"][0]["summary"] or title)
+    embed.add_field(name="Ce que l’on sait", value=safe(summary, 350), inline=False)
+    if incident.get("last_received"):
+        embed.add_field(name="Confirmation de la source", value=f"Dernière réception <t:{int(incident['last_received'])}:R> · détails et historique disponibles ci-dessous.", inline=False)
     embed.set_footer(text=incident_footer(incident))
     view = discord.ui.View(timeout=None)
     view.add_item(discord.ui.Button(label="Corriger avec un agent", style=discord.ButtonStyle.primary,
                                    custom_id=f"lpi:repair:{incident['id']}:{incident['cycle']}", disabled=not firing))
+    view.add_item(discord.ui.Button(label="Détails", custom_id=f"lpi:details:{incident['id']}:{incident['cycle']}"))
     links = {}
     for alert in data["alerts"]:
         for key, label in (("runbook", "Runbook"), ("dashboard", "Dashboard")):
@@ -129,7 +169,17 @@ class ProductionRuntime:
                         except Exception as error:
                             failed = True
                             log.error("Incident delivery failed: %s (status=%s, code=%s)", type(error).__name__, getattr(error, "status", None), getattr(error, "code", None))
+                    with self.store.db() as db:
+                        incident_ids = [r[0] for r in db.execute("SELECT id FROM production_incidents WHERE message_id IS NOT NULL")]
+                    for ident in incident_ids:
+                        try:
+                            await self.notify(self.incidents.get(ident))
+                        except Exception as error:
+                            failed = True
+                            log.error("Incident notice failed: %s", type(error).__name__)
                     await self.refresh_runs()
+                    if failed:
+                        self.store.put("production_delivery_errors", self.store.get("production_delivery_errors", 0)+1)
                     self.store.put("production_health", dict(ok=not failed, last_tick=time.time(), receiver_ready=True))
                 except Exception as error:
                     self.store.put("production_health", dict(ok=False, last_tick=time.time(), receiver_ready=True, error=type(error).__name__))
@@ -174,6 +224,70 @@ class ProductionRuntime:
         else:
             message = await channel.send(embed=embed, view=view, allowed_mentions=NONE)
         self.incidents.delivered(incident, channel.id, message.id)
+        key = "production-notice:"+incident["id"]
+        checkpoint = self.store.get(key, {})
+        if checkpoint.get("cycle") != incident["cycle"]:
+            # Adopt old cards without sending a burst of historical notifications.
+            self.store.put(key, dict(cycle=incident["cycle"], snapshot=incident_snapshot(incident), last_sent=time.time(),
+                                     notice_id=checkpoint.get("notice_id"), notice_marker=checkpoint.get("notice_marker")))
+
+    async def notify(self, incident, now=None):
+        policy = self.config["production"].get("notifications", {})
+        if not policy.get("enabled", True) or incident["digest"] != incident["delivered_digest"]:
+            return
+        now = time.time() if now is None else now
+        key = "production-notice:"+incident["id"]
+        checkpoint = self.store.get(key, {})
+        if checkpoint.get("cycle") != incident["cycle"]:
+            return
+        channel = self.bot.get_channel(int(incident["channel_id"]))
+        await self.cleanup_notice(channel, key)
+        checkpoint = self.store.get(key, {})
+        kind = notice_kind(incident, checkpoint, policy, now)
+        pending = checkpoint.get("pending")
+        snapshot = incident_snapshot(incident)
+        if pending and (pending["snapshot"] != snapshot or
+                        (pending['kind']=='reminder' and now-incident.get('last_received',0)>policy.get('source_stale_seconds',46800))):
+            pending = None  # Coalesce a change superseded before Discord accepted it.
+            checkpoint.pop("pending", None)
+            self.store.put(key, checkpoint)
+        if not pending and not kind:
+            return
+        if not pending:
+            marker = "Hubertnetes · signal "+hashlib.sha256(json.dumps([incident["id"], incident["cycle"], snapshot, now], sort_keys=True).encode()).hexdigest()[:24]
+            pending = dict(marker=marker, snapshot=snapshot, kind=kind, created=now)
+            checkpoint["pending"] = pending
+            self.store.put(key, checkpoint)  # Durable intent precedes Discord send.
+        kind = pending["kind"]
+        message = await self.recover(channel, None, pending["marker"])
+        if message is None:
+            title = {"changed": "L’incident évolue", "resolved": "Incident résolu", "reminder": "Incident toujours actif"}[kind]
+            url = f"https://discord.com/channels/{self.config['discord']['guild_id']}/{incident['channel_id']}/{incident['message_id']}"
+            text = f"**{safe(incident['payload']['labels']['alertname'], 100)}** · {safe(incident['payload']['labels'].get('namespace', 'labprod'), 80)}\n"
+            text += "La source confirme la résolution." if kind == "resolved" else f"{len(snapshot['targets'])} cible(s) active(s). " + ("Le périmètre a changé." if kind == "changed" else "Une intervention reste à examiner.")
+            embed = discord.Embed(title=title, description=text, color=0x59BCA0 if kind == "resolved" else 0xD5A452)
+            embed.set_footer(text=pending["marker"])
+            view = discord.ui.View(timeout=None)
+            view.add_item(discord.ui.Button(label="Voir l’incident", url=url))
+            message = await channel.send(embed=embed, view=view, allowed_mentions=NONE)
+        previous_id, previous_marker = checkpoint.get("notice_id"), checkpoint.get("notice_marker")
+        self.store.put(key, dict(cycle=incident["cycle"], snapshot=snapshot, last_sent=now, notice_id=str(message.id), notice_marker=pending["marker"],
+                                 cleanup_id=previous_id, cleanup_marker=previous_marker))
+        await self.cleanup_notice(channel, key)
+
+    async def cleanup_notice(self, channel, key):
+        checkpoint = self.store.get(key, {})
+        if not checkpoint.get("cleanup_id") or checkpoint["cleanup_id"] == checkpoint.get("notice_id"):
+            return
+        try:
+            message = await channel.fetch_message(int(checkpoint["cleanup_id"]))
+            if self.owned(message, checkpoint["cleanup_marker"]):
+                await message.delete()
+        except discord.NotFound:
+            pass
+        checkpoint.pop("cleanup_id", None)
+        checkpoint.pop("cleanup_marker", None)
+        self.store.put(key, checkpoint)
 
     async def start_agent(self, incident, grant_id):
         from cron import jobs
@@ -265,6 +379,13 @@ class ProductionRuntime:
         try:
             parts = custom.split(":")
             async with self.action_lock:
+                if parts[1] == "details":
+                    incident = self.incidents.get(parts[2])
+                    blocks = [f"**{safe(alert_target(a), 150)} · {safe(a['status'], 20)}**\n{safe(a['description'] or a['summary'], 500)}" for a in incident['payload']['alerts']]
+                    with self.store.db() as db:
+                        events = db.execute("SELECT count(*) FROM production_events WHERE incident_id=?", (incident['id'],)).fetchone()[0]
+                    await interaction.followup.send((f"{events} évolution(s) conservée(s). Épisode courant : {incident['cycle']}.\n"+"\n\n".join(blocks))[:3900], ephemeral=True, allowed_mentions=NONE)
+                    return
                 if parts[1] not in {"repair", "agent"}:
                     await interaction.followup.send("Le parcours PR a été remplacé par la correction directe. Utilise le bouton de la carte d’incident actuelle.", ephemeral=True)
                     return
