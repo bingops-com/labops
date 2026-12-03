@@ -83,11 +83,15 @@ For the owner-selected software update workflow, restore the dedicated GitHub
 App key or Actions PAT through Bitwarden before enabling dispatch. This is separate
 from Codex OAuth and incident repairs; see [the update runbook](../apps/workloads/hermes/UPDATES.md).
 
-For optional Spotify authorization, recover the Bitwarden credential bundle and
-the latest rotated cache from the encrypted Hermes PVC snapshot before starting
-one replica. Only the public Client ID, loopback redirect URI and secret UUID
-mapping are in Git. Expired or revoked grants require owner consent again;
-follow [the Spotify runbook](../apps/workloads/hermes/SPOTIFY.md). Missing Spotify
+For optional Spotify authorization, restore the latest grant/rotation from the
+encrypted Hermes PVC snapshot before starting one replica. The hosted callback
+uses the existing `lab.bingo` DNS/tunnel and an exact-path LAN Ingress with its
+cert-manager certificate. Restore its Hermes Service/listener before the tunnel
+route; no new tunnel, DNS or bot Kubernetes Secret permission is needed. The
+alternative local-consent mode also needs its Bitwarden seed and UUID mapping.
+The Spotify owner must register the hosted redirect URI and approve consent;
+expired or revoked grants require consent again. Follow
+[the Spotify runbook](../apps/workloads/hermes/SPOTIFY.md). Missing Spotify
 authorization does not block Discord notifications or the other briefings.
 
 

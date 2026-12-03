@@ -296,9 +296,12 @@ quotidienne à 07:46 Paris et les versions encore en attente restent présentes.
 
 ## Connexion Spotify
 
-Une autorisation OAuth PKCE initiale permet de stocker le refresh token dans
-Bitwarden puis de renouveler l'accès automatiquement sur le PVC. Aucun Client
-Secret ni reconnexion quotidienne n'est requis. La procédure, l'expiration à six
-mois et la récupération sont décrites dans [SPOTIFY.md](SPOTIFY.md). Cette base
+Une autorisation OAuth PKCE initiale par lien temporaire enregistre le refresh
+token directement sur le PVC sauvegardé, sans script local ni copie manuelle.
+Le callback HTTPS exact est `https://lab.bingo/integrations/spotify/callback`,
+accessible par le tunnel existant et l'Ingress LAN. Aucun Client Secret ni
+reconnexion quotidienne n'est requis. Le parcours local avec Bitwarden reste
+disponible comme alternative. La procédure, l'expiration à six mois et la
+récupération sont décrites dans [SPOTIFY.md](SPOTIFY.md). Cette base
 d'authentification ne crée pas encore de briefing musical et ne donne aucune
 donnée Spotify au modèle.

@@ -5,6 +5,7 @@ on:
     branches: [master]
     paths:
       - apps/workloads/hermes/**
+      - apps/cloudflare/bingops/values.yaml
       - apps/platform/observability/labprod/**
       - apps/gitops/clusters/labprod/hermes.yaml
       - apps/gitops/clusters/labprod/*.yaml
@@ -17,6 +18,7 @@ on:
     branches: [master]
     paths:
       - apps/workloads/hermes/**
+      - apps/cloudflare/bingops/values.yaml
       - apps/platform/observability/labprod/**
       - apps/gitops/clusters/labprod/*.yaml
       - capi/clusters/labprod.yaml

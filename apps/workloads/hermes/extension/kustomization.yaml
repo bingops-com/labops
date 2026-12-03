@@ -21,3 +21,4 @@ configMapGenerator:
       - update_github.py
       - spotify_auth.py
       - spotify_client.py
+      - spotify_oauth.py

@@ -24,12 +24,20 @@ def check(documents):
     auth = next(c for c in pod["initContainers"] if c["name"] == "auth-device-login")
     assert any(e["name"] == "DEVICE_FLOW_KIND" and e["value"] == "openai-codex" for e in auth["env"])
     assert not any(e["name"] == "OPENAI_API_KEY" for e in auth["env"])
-    assert not {doc["kind"] for doc in docs} & {"Ingress", "HTTPRoute", "ExternalSecret"}
+    assert not {doc["kind"] for doc in docs} & {"HTTPRoute", "ExternalSecret"}
+    ingresses=[doc for doc in docs if doc['kind']=='Ingress']
+    assert len(ingresses)==1 and ingresses[0]['metadata']['name']=='hermes-spotify'
+    rule=ingresses[0]['spec']['rules'][0]
+    assert len(ingresses[0]['spec']['rules'])==1 and rule['host']=='lab.bingo'
+    assert rule['http']['paths']==[dict(path='/integrations/spotify/callback',pathType='Exact',backend=dict(service=dict(name='hermes-spotify',port=dict(name='oauth'))))]
+    assert ingresses[0]['spec']['tls']==[dict(hosts=['lab.bingo'],secretName='hermes-spotify-tls')]
     services = [doc for doc in docs if doc["kind"] == "Service"]
-    assert len(services) == 1 and services[0]["metadata"]["name"] == "hermes-alerts"
-    assert services[0]["spec"]["type"] == "ClusterIP"
-    assert services[0]["spec"]["ports"] == [dict(name="alerts", port=8788, targetPort=8788, protocol="TCP")]
-    assert all(deploy["spec"]["template"]["metadata"]["labels"].get(k) == v for k,v in services[0]["spec"]["selector"].items())
+    assert {s['metadata']['name'] for s in services}=={'hermes-alerts','hermes-spotify'}
+    for service in services:
+        assert service['spec']['type']=='ClusterIP'
+        name,port=('alerts',8788) if service['metadata']['name']=='hermes-alerts' else ('oauth',8790)
+        assert service['spec']['ports']==[dict(name=name,port=port,targetPort=port,protocol='TCP')]
+        assert all(deploy['spec']['template']['metadata']['labels'].get(k)==v for k,v in service['spec']['selector'].items())
     for secret in [doc for doc in docs if doc["kind"] == "Secret"]:
         assert not secret.get("data") and not secret.get("stringData")
     for role in [doc for doc in docs if doc["kind"] in {"Role", "ClusterRole"} and "observer" in doc["metadata"]["name"]]:
@@ -55,7 +63,7 @@ def check(documents):
     snapshot = next(c for c in backup_pod["initContainers"] if c["name"] == "snapshot")
     assert not next(m for m in snapshot["volumeMounts"] if m["name"] == "data").get("readOnly", False), "SQLite WAL sidecar creation requires a writable mount even with mode=ro"
     assert all(m["name"] != "data" for c in backup_pod["containers"] for m in c["volumeMounts"])
-    print("PASS: namespace, hash rollouts, restricted init containers, OAuth, authenticated internal intake only, read-only observer, backup activation.")
+    print("PASS: namespace, hash rollouts, restricted init containers, OAuth, exact Spotify callback only, internal authenticated alerts, read-only observer, backup activation.")
 
 
 if __name__ == "__main__":
