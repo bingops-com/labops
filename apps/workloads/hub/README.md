@@ -51,6 +51,14 @@ Traefik VIP, which now serves this same directory. A dedicated private
 `portal.lab.bingo` CoreDNS zone resolves the retained portal to that VIP.
 Tailscale's existing `lab.bingo` split-DNS parent covers both names.
 
+The exact path `/integrations/spotify/callback` is owned by Hermes rather than
+the directory. Its narrowly scoped tunnel rule precedes the general Hub route;
+an exact-path LAN Ingress covers split DNS. It accepts a temporary owner-initiated
+PKCE consent only, without exposing a public start endpoint, agent API or private
+portal. Its state, certificate, reconstruction and safe verification belong to
+[the Spotify runbook](../hermes/SPOTIFY.md). The root and other paths continue to
+serve this static directory.
+
 There is no public DNS record or tunnel route for `portal.lab.bingo`. Its
 Traefik LAN/tailnet allowlist remains enabled; its OIDC editing callback and
 runtime public URL move together. No private portal API, Kubernetes credential,
