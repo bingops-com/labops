@@ -10,6 +10,7 @@ resources:
   - secrets.yaml
   - production-secrets.yaml
   - production-service.yaml
+  - spotify-oauth.yaml
   - ../../extension
   - ../../backup
 helmCharts:

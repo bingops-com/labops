@@ -10,6 +10,9 @@ cloudflare:
     - hostname: cka.lab.bingo
       service: http://cka.cka.svc.cluster.local:80
     - hostname: lab.bingo
+      path: ^/integrations/spotify/callback$
+      service: http://hermes-spotify.hermes.svc.cluster.local:8790
+    - hostname: lab.bingo
       service: http://hub.hub.svc.cluster.local:80
     - hostname: auth.lab.bingo
       service: http://authentik-labprod-server.authentik.svc.cluster.local:80

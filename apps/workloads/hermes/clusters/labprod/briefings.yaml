@@ -2,6 +2,7 @@
 version: 1
 spotify:
   enabled: true
+  hosted_oauth: true
   client_id: eeb022b993b94aef94a3fcc529d89eac
   redirect_uri: http://127.0.0.1:8765/callback
 timezone: Europe/Paris

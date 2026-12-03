@@ -97,21 +97,28 @@ class Client:
         self.path=Path(state_path);self.seed=seed;self.transport=transport
         self.access=None;self.expires=0;self.lock=threading.Lock()
 
-    def configured(self):return bool(self.seed if self.seed is not None else os.environ.get('HERMES_SPOTIFY_CREDENTIALS'))
+    def configured(self):return bool(self.seed if self.seed is not None else os.environ.get('HERMES_SPOTIFY_CREDENTIALS')) or self.path.exists()
 
     def _state(self):
         seed=self.seed if self.seed is not None else os.environ.get('HERMES_SPOTIFY_CREDENTIALS','')
-        try:initial=credential(json.loads(seed))
-        except (ValueError,TypeError):raise SpotifyError('invalid_credential') from None
-        fingerprint=hashlib.sha256(json.dumps(initial,sort_keys=True).encode()).hexdigest()
         if self.path.is_symlink():raise SpotifyError('unsafe_credential_path')
+        saved=None
         if self.path.exists():
             try:saved=json.loads(self.path.read_text())
             except (OSError,ValueError):raise SpotifyError('invalid_local_state') from None
             if not isinstance(saved,dict):raise SpotifyError('invalid_local_state')
-            if saved.get('seed_fingerprint')==fingerprint:
-                if saved.get('reauthorization_required'):raise SpotifyError('reauthorization_required')
-                return dict(credential(saved),seed_fingerprint=fingerprint)
+        if not seed:
+            if not saved or saved.get('origin')!='hosted_oauth':raise SpotifyError('seed_required')
+            if saved.get('reauthorization_required'):raise SpotifyError('reauthorization_required')
+            fingerprint=saved.get('seed_fingerprint')
+            if not isinstance(fingerprint,str) or len(fingerprint)!=64:raise SpotifyError('invalid_local_state')
+            return dict(credential(saved),seed_fingerprint=fingerprint,origin='hosted_oauth')
+        try:initial=credential(json.loads(seed))
+        except (ValueError,TypeError):raise SpotifyError('invalid_credential') from None
+        fingerprint=hashlib.sha256(json.dumps(initial,sort_keys=True).encode()).hexdigest()
+        if saved and saved.get('seed_fingerprint')==fingerprint:
+            if saved.get('reauthorization_required'):raise SpotifyError('reauthorization_required')
+            return dict(credential(saved),seed_fingerprint=fingerprint)
         return dict(initial,seed_fingerprint=fingerprint)
 
     def token(self,force=False):
@@ -126,7 +133,7 @@ class Client:
             except SpotifyError as error:
                 if error.code=='invalid_grant':
                     # Discard the invalid grant while retaining its seed tombstone.
-                    atomic_private_json(self.path,dict(seed_fingerprint=fingerprint,reauthorization_required=True))
+                    atomic_private_json(self.path,dict(seed_fingerprint=fingerprint,reauthorization_required=True,origin=saved.get('origin','bitwarden')))
                     self.access=None;self.expires=0
                 raise
             # Persist a returned refresh-token rotation before issuing subsequent requests.

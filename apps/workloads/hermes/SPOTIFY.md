@@ -1,166 +1,199 @@
 # Spotify : connexion persistante
 
-Le propriétaire autorise Spotify une fois sur son ordinateur. Le bot renouvelle
-ensuite son accès sans connexion interactive à chaque briefing ou redémarrage.
-Le Client Secret n'est pas nécessaire : l'intégration utilise OAuth PKCE S256.
-Le flux Client Credentials seul ne permet pas de lire les playlists privées.
+Le propriétaire autorise Spotify une fois depuis un lien temporaire préparé par
+l’opérateur. Le bot enregistre le refresh token et renouvelle son accès sans
+connexion quotidienne ni copie manuelle de jeton. Le Client Secret n’est pas
+nécessaire : l’intégration utilise OAuth PKCE S256. Un flux Client Credentials
+seul ne permet pas de lire les playlists privées.
 
-Cette livraison prépare uniquement l'authentification en lecture seule. Elle
-n'ajoute ni salon musique ni tâche de recommandation et ne transmet aucune donnée
-Spotify à Codex. Les préférences musicales pour un futur briefing doivent être
-fournies directement par le propriétaire ; la
-[politique Spotify, III.13–14](https://developer.spotify.com/policy)
-interdit l'analyse de contenu pour construire un profil et son ingestion dans
-un modèle IA. Aucun contenu, nom de playlist ou titre n'est collecté par le
-worker d'authentification.
+Cette livraison prépare l’authentification en lecture seule. Elle n’ajoute ni
+salon musique ni tâche de recommandation et ne transmet aucune donnée Spotify
+à Codex. Les préférences musicales pour un futur briefing doivent être fournies
+directement par le propriétaire ; la [politique Spotify, III.13–14](https://developer.spotify.com/policy)
+interdit l’analyse de contenu pour construire un profil et son ingestion dans
+un modèle IA. Le worker ne collecte aucun nom de playlist ou titre.
 
 ## Prérequis externes
 
-Le propriétaire possède l'application dans le
+Le propriétaire possède l’application dans le
 [Developer Dashboard](https://developer.spotify.com/dashboard) :
 
 - Client ID public : `eeb022b993b94aef94a3fcc529d89eac`.
-- Redirect URI exacte : `http://127.0.0.1:8765/callback`.
+- Ajouter la Redirect URI exacte :
+  `https://lab.bingo/integrations/spotify/callback`.
 - Scope minimal : `playlist-read-private`, sans écriture ni modification des
-  playlists. Il n'est pas nécessaire de rendre les playlists publiques.
-- En mode développement, vérifier l'abonnement Premium du propriétaire de
-  l'application et l'autorisation du compte utilisateur dans le dashboard
+  playlists. Il n’est pas nécessaire de rendre les playlists publiques.
+- En mode développement, vérifier l’abonnement Premium du propriétaire de
+  l’application et l’autorisation du compte utilisateur dans le dashboard
   ([règles officielles](https://developer.spotify.com/documentation/web-api/concepts/quota-modes)).
 
-Ces réglages et l'approbation OAuth appartiennent au propriétaire Spotify ; ils
-ne peuvent pas être reconstruits par Kubernetes. Git possède le Client ID, la
-redirect URI et les mappings, jamais le Client Secret ni un jeton.
+L’enregistrement de cette URL et le consentement appartiennent au propriétaire
+Spotify et ne sont pas automatisables sans accès à son dashboard/navigateur.
+Git possède le Client ID, les routes et le code ; aucun jeton ni Client Secret.
 
-## Première autorisation
+## Connexion hébergée, recommandée
 
-Depuis un checkout du dépôt, sur **l'ordinateur qui ouvre le navigateur**,
-avec Python 3.10+ standard :
+Après déploiement GitOps, vérifier le heartbeat `spotify_callback_health` et la
+réponse 400 sans paramètres sur l’URL HTTPS publique. Sur le LAN, vérifier aussi
+l’Ingress et le certificat `hermes-spotify-tls` depuis le réseau concerné. Le
+split DNS de `lab.bingo` aboutit à Traefik ; la route Internet passe par le tunnel
+Cloudflare existant. Aucun DNS, tunnel ou compte externe supplémentaire n’est créé.
+La règle Cloudflare exacte précède la route générale du Hub, qui reste inchangée.
+Le nouveau Service ClusterIP 8790 ne route pas vers le port 8788 des alertes ni
+vers une API/dashboard Hermes.
+
+L’opérateur prépare le lien en exécutant **dans l’unique Pod existant** :
+
+```sh
+kubectl --context labprod -n hermes exec deployment/hermes-agent -c hermes-agent -- /opt/hermes/.venv/bin/python -B /opt/data/plugins/labops-daily-briefing/spotify_oauth.py
+```
+
+Cette commande écrit uniquement un challenge PKCE privé sur le PVC et affiche
+un lien Spotify avec une validité de dix minutes. Transmettre ce lien uniquement
+au propriétaire, qui l’ouvre, se connecte chez Spotify et approuve l’accès.
+Aucun script local, mot de passe ou jeton ne doit être transmis à l’opérateur.
+Ne pas partager le lien avec un autre utilisateur. Aucun endpoint public ne
+permet de générer un lien de consentement.
+
+Le callback vérifie l’hôte, le `state`, sa durée et son usage unique. Il consomme
+la demande avant l’échange de code, vérifie le scope minimal et enregistre le
+refresh token dans `/opt/data/integrations/spotify/credentials.json`, mode `0600`,
+sans écraser une autorisation existante implicitement. Il ne montre aucun jeton
+au navigateur, ne charge aucune ressource externe et désactive les logs d’accès
+HTTP du serveur applicatif. La réponse est non cachable et ne transmet pas de
+Referer. Le code traverse l’edge Cloudflare HTTPS déjà utilisé par LabOps ; PKCE
+lie cet échange au vérificateur resté privé sur le PVC.
+
+Une fois le consentement enregistré, le worker est réveillé pour vérifier le
+renouvellement. Le statut `spotify_auth_health` permet de confirmer `connected:
+true`. La page de retour confirme seulement l’enregistrement de l’autorisation.
+Ne pas affirmer que le compte est connecté avant cette vérification.
+
+Le fichier temporaire `pending-consent.json` est privé et supprimé lors du
+callback. Un lien expiré peut être remplacé par la même commande. Une demande
+encore valide refuse un second démarrage : attendre son expiration évite
+d’invalider une approbation en cours. Un replay ne peut pas rééchanger le code.
+Une erreur réseau après consommation exige un nouveau lien, sans reprise aveugle.
+
+Pour remplacer un grant existant après autorisation explicite du propriétaire,
+utiliser la même commande avec `--replace`. Ce drapeau autorise uniquement le
+remplacement du fichier Spotify connu après un nouveau consentement réussi.
+Ne pas effacer l’ancienne autorisation à l’avance. Les deux modes d’authentification
+sont exclusifs : si `HERMES_SPOTIFY_CREDENTIALS` est fourni par Bitwarden, le
+helper hébergé refuse de remplacer cette source. Suivre alors sa rotation dédiée.
+
+## Alternative : consentement local et graine Bitwarden
+
+Pour garder une copie indépendante dans Bitwarden, l’ancien parcours local reste
+disponible. Ajouter aussi `http://127.0.0.1:8765/callback` au dashboard, puis,
+sur l’ordinateur qui ouvre le navigateur, lancer avec Python 3.10+ standard :
 
 ```sh
 python3 apps/workloads/hermes/spotify_connect.py
 ```
 
-Pour préparer une copie autonome à télécharger sur cet ordinateur depuis un
-environnement distant, sans démarrer OAuth :
+Pour préparer une copie autonome depuis un environnement distant :
 
 ```sh
 python3 apps/workloads/hermes/spotify_connect.py --bundle /tmp/hubertnetes-spotify-connect.py
 ```
 
-Télécharger cette copie puis exécuter localement :
-
-```sh
-python3 hubertnetes-spotify-connect.py
-```
-
-Le programme écoute uniquement sur `127.0.0.1:8765` pendant dix minutes, ouvre
-Spotify et vérifie le paramètre `state` et le challenge PKCE. Le port doit être
-libre. Un serveur lancé dans un terminal distant n'est pas accessible par le
-`127.0.0.1` du navigateur local. Aucun Ingress public, tunnel ou webhook Discord
-n'est nécessaire. `--no-browser` affiche le lien à ouvrir sur le même ordinateur.
-
-Après approbation, le fichier privé
-`~/.config/hubertnetes/spotify-credentials.json` contient le refresh token,
-le Client ID, le scope et la date d'autorisation. Son mode est `0600` sur les
-systèmes POSIX ; sur Windows, conserver le fichier dans le profil personnel avec
-des ACL limitées au propriétaire. Aucun access token n'est sauvegardé. Le
-programme n'affiche jamais le code OAuth ou les jetons. Il refuse d'écraser un
-fichier existant sans `--replace`. `--output` permet de choisir explicitement un
-autre fichier.
+Télécharger cette copie et la lancer avec `python3 hubertnetes-spotify-connect.py`
+sur l’ordinateur du navigateur. Le programme écoute uniquement sur
+`127.0.0.1:8765` pendant dix minutes. Aucun port distant ne doit être confondu
+avec le loopback local. `--no-browser` affiche le lien à ouvrir sur le même
+ordinateur. Le fichier privé `~/.config/hubertnetes/spotify-credentials.json`
+contient le refresh token, le Client ID, le scope et la date d’autorisation, sans
+access token. Son mode POSIX est `0600` ; sur Windows, utiliser les ACL privées
+du profil personnel. `--output` et `--replace` désignent explicitement un autre
+fichier ou son remplacement. Le programme n’affiche jamais les codes ou jetons.
 
 Créer dans **Bitwarden Secrets Manager**, projet `labprod`, un secret
-`hubertnetes_spotify_credentials` dont la valeur est **le JSON complet du fichier**.
-Ne pas le coller dans le chat, une issue ou Git. La machine Bitwarden utilisée
-par les mappings Hermes doit pouvoir lire ce secret. Transmettre uniquement
-l'UUID de ce secret à l'opérateur, puis préparer le mapping :
+`hubertnetes_spotify_credentials` dont la valeur est le JSON complet du fichier.
+Le propriétaire conserve cette valeur dans le coffre et ne transmet que l’UUID :
 
 ```sh
 python3 apps/workloads/hermes/configure_spotify.py --credentials-id UUID_DU_SECRET
 ```
 
-Le helper idempotent ne lit aucun secret. Il déclare un `BitwardenSecret`
-`hermes-spotify`, l'ajoute à Kustomize et annote le Pod pour le redémarrer. Faire
-relire, committer et réconcilier ce changement par le cycle GitOps habituel.
-L'opérateur vérifie la connexion avant que le propriétaire retire sa copie
-locale, si elle n'est plus nécessaire. Le coffre doit rester la source de
-récupération indépendante du cluster.
+Le helper idempotent ne lit aucun secret. Il déclare le `BitwardenSecret`
+`hermes-spotify`, l’ajoute à Kustomize et annote le Pod. Relire, committer et
+réconcilier ce changement par GitOps. La machine Bitwarden des mappings Hermes
+doit pouvoir lire cet item. Après vérification du renouvellement dans le cluster,
+le propriétaire peut retirer la copie locale qui n’est plus nécessaire.
 
-## Runtime et vérification sans divulgation
+## Runtime, expiration et vérification sûre
 
-Le Secret Kubernetes optionnel `hermes-spotify` fournit
-`HERMES_SPOTIFY_CREDENTIALS` au Pod. Tant que le mapping n'est pas créé, le bot
-continue à fonctionner avec `configured: false`.
+Un listener du bot Discord existant lance un worker unique. Toutes les cinq
+minutes, il vérifie l’accès et le renouvelle avant expiration si nécessaire.
+Les access tokens restent en mémoire ; les rotations de refresh token sont
+publiées atomiquement sur le PVC. Le callback réveillant ce worker ne crée
+aucune seconde connexion Discord ni tâche de briefing.
 
-Un listener du **bot Discord existant** lance un worker unique. Toutes les cinq
-minutes, il vérifie l'accès et renouvelle le jeton avant expiration si nécessaire.
-Les access tokens restent en mémoire. Toute rotation de refresh token est
-enregistrée atomiquement, mode `0600`, dans
-`/opt/data/integrations/spotify/credentials.json`, sur le PVC Hermes existant.
-Le cache contient une empreinte de la graine Bitwarden : une nouvelle autorisation
-remplace son état au prochain démarrage avec la nouvelle valeur du Secret.
+Sans variable Bitwarden, le client utilise exclusivement un grant marqué
+`hosted_oauth`. Il ne reprend pas une ancienne graine Bitwarden implicitement
+si le Secret est retiré. Avec `HERMES_SPOTIFY_CREDENTIALS`, la graine Bitwarden
+prime et son empreinte détermine si le cache de rotation peut être réutilisé.
+Une nouvelle valeur prend effet après le redémarrage déclaratif du Pod.
 
-Le worker ne collecte pas de playlists. La méthode opérateur
-`Client.verify_read_access()` permet une vérification bornée de
-`GET /v1/me/playlists?limit=1` et ne retourne que deux booléens ; les métadonnées
-reçues ne sont ni persistées ni exposées au modèle. Ce contrôle n'est pas lancé
-automatiquement et n'est pas un outil agent.
+Le statut `spotify_auth_health`, dans la table `meta` de
+`/opt/data/daily-briefing/state.sqlite3`, ne contient que `configured`, `connected`,
+`authorization_required`, les codes d’erreur autorisés et un heartbeat.
+`spotify_callback_health` indique séparément la disponibilité du serveur.
+Lire ces clés avec `Store.get(...)`, sans afficher l’environnement, le Secret,
+le cache ou les demandes en attente. Aucun des deux statuts ne conditionne la
+readiness du bot ou les alertes de production.
 
-Le statut local `spotify_auth_health`, dans la table `meta` de
-`/opt/data/daily-briefing/state.sqlite3`, contient uniquement `configured`,
-`connected`, `authorization_required`, un éventuel code d'erreur autorisé et le
-dernier heartbeat. Utiliser l'API `Store.get('spotify_auth_health')` dans le
-conteneur pour le consulter ; ne jamais afficher l'environnement, le Secret ou
-le fichier de credentials. `connected: true` prouve un renouvellement OAuth,
-pas la lecture effective d'une playlist. Ce statut ne conditionne pas la
-readiness du bot et ne désactive pas les alertes de production.
-
-## Expiration, rotation et déconnexion
+`connected: true` prouve un renouvellement OAuth, pas la lecture d’une playlist.
+La méthode opérateur `Client.verify_read_access()` permet une vérification bornée
+de `GET /v1/me/playlists?limit=1` et ne retourne que deux booléens. Elle n’est pas
+un outil agent ; ses métadonnées ne sont ni persistées ni exposées au modèle.
 
 Selon la [documentation Spotify](https://developer.spotify.com/documentation/web-api/tutorials/refreshing-tokens),
 les refresh tokens des applications du dashboard expirent **six mois après
-l'autorisation** ; un renouvellement d'access token ne repousse pas cette date.
-Une révocation peut imposer une reconnexion plus tôt. Il n'y a pas de connexion
-manuelle quotidienne.
+l’autorisation** ; renouveler un access token ne repousse pas cette date. Une
+révocation peut imposer une reconnexion plus tôt. Sur `invalid_grant`, le cache
+efface le jeton invalide, conserve un marqueur d’arrêt et indique
+`authorization_required: true`, sans retenter la même graine.
 
-Sur `invalid_grant`, le cache efface le jeton devenu invalide et conserve un
-marqueur d'arrêt. Le worker ne retente pas la même graine. Le statut indique
-`authorization_required: true`. Relancer le helper local avec `--replace` après
-avoir confirmé le fichier visé, remplacer le JSON dans Bitwarden puis redémarrer
-le Deployment par le cycle GitOps. Sans changement de valeur, le marqueur reste
-actif. Pour provoquer un rollout déclaratif après rotation dans le même item,
-modifier `labops.bingops.com/spotify-credential-revision` dans `values.yaml` avec
-une révision publique, par exemple la date de rotation. Un nouvel UUID via le
-helper modifie aussi cette annotation.
+En mode hébergé, préparer un nouveau lien avec `--replace`. En mode Bitwarden,
+refaire le consentement local, remplacer le JSON du coffre puis provoquer un
+rollout déclaratif via l’annotation `labops.bingops.com/spotify-credential-revision`
+de `values.yaml`, par exemple avec une date de rotation publique. Un nouvel UUID
+via le helper modifie aussi cette annotation. Une graine inchangée ne réactive
+pas un grant révoqué. Les pannes réseau sont retentées de façon bornée et un
+`Retry-After` jusqu’à une heure est respecté ; aucun corps de réponse privé
+n’est journalisé.
 
-Les pannes réseau et réponses temporaires sont retentées de façon bornée ;
-`Retry-After` est respecté jusqu'à une heure. Les logs n'incluent que les codes
-d'erreur autorisés et jamais la réponse Spotify ou une valeur privée.
+## Déconnexion, sauvegarde et reconstruction
 
-Pour déconnecter le compte, révoquer l'application depuis
+Pour déconnecter le compte, révoquer l’application depuis
 [Spotify → Applications](https://www.spotify.com/account/apps/), désactiver
-`spotify.enabled` dans `briefings.yaml` et retirer le mapping par GitOps.
-Le propriétaire doit confirmer séparément l'effacement du Secret précis et du
-cache local privé. Retirer également la valeur du coffre et les copies locales.
-Les sauvegardes chiffrées existantes expirent selon la rétention de trente jours ;
-la révocation rend le grant inutilisable immédiatement.
+`spotify.enabled` et `spotify.hosted_oauth`, puis retirer les routes et le Service
+Spotify par GitOps. Le propriétaire confirme séparément l’effacement exact des
+fichiers Spotify et, si utilisé, du Secret et de sa valeur Bitwarden. Retirer les
+copies locales. Les archives chiffrées existantes expirent selon la rétention de
+trente jours ; la révocation rend le grant inutilisable immédiatement.
 
-## Récupération et responsabilités
+Argo possède code, Deployment, Service, Ingress et routage du tunnel. Le
+propriétaire Spotify possède l’application et le consentement ; cert-manager
+possède le certificat LAN. Hermes possède le grant hébergé et son cache de
+rotation sur le PVC. Le mode Bitwarden y ajoute une graine initiale indépendante.
+Aucun droit Kubernetes de lecture/écriture des Secrets n’est ajouté au bot.
 
-Argo possède le Deployment, le code et le mapping ; Bitwarden possède la graine
-initiale, Hermes le cache de rotation sur PVC, et le propriétaire Spotify le
-consentement. L'ordre est : stockage et opérateur Bitwarden → restauration du
-snapshot Hermes → mapping UUID → un seul replica → vérification du statut.
+Le cache et ses rotations sont inclus dans la sauvegarde chiffrée `hermes-files/`
+existante. Ordre : stockage, certificats et opérateur Bitwarden existant →
+restauration du snapshot Hermes et éventuelle graine Bitwarden → un seul replica
+Hermes → routes HTTPS/tunnel → vérification sûre des heartbeats. Ne pas lancer
+deux instances avec le même cache. Une restauration d’une ancienne rotation,
+l’expiration ou la révocation peut imposer une nouvelle autorisation. En mode
+hébergé, il n’y a pas d’UUID Bitwarden à reconstituer : restaurer le snapshot
+chiffré le plus récent, ou refaire le consentement si aucun grant valide n’est
+récupérable. Git seul ne restaure jamais une autorisation OAuth. Le mot de passe
+de chiffrement reste indispensable ; voir SETUP.md pour la restauration.
 
-Le cache est inclus dans la sauvegarde chiffrée `hermes-files/` existante. Restaurer
-**ensemble** le coffre et le cache le plus récent avant de réactiver une instance
-peuplée. Ne jamais lancer deux instances avec le même cache. Une rotation peut
-rendre la graine initiale ou une ancienne sauvegarde inutilisable ; dans ce cas,
-une nouvelle autorisation du propriétaire est la récupération supportée. Git
-seul ne restaure pas un grant OAuth. Le helper, les mappings et la publication du
-cache sont réexécutables après échec partiel sans écrasement implicite du fichier
-de consentement local.
-
-Les tests hors ligne utilisent exclusivement des credentials fictifs et
-vérifient PKCE, rejet d'un mauvais `state`, permissions, rotation persistante,
-arrêt après révocation et mapping UUID idempotent. Ils ne prouvent pas qu'un
-compte réel a été connecté.
+Les tests hors ligne utilisent uniquement des grants fictifs. Ils vérifient
+PKCE, hôte/state, expiration, replay, remplacement explicite, rotation après
+redémarrage, arrêt après révocation et ordre des routes. Ils ne prouvent pas
+qu’un compte réel a été connecté. Le déploiement reste fonctionnel en attente
+du premier consentement du propriétaire.
