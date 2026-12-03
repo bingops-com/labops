@@ -222,19 +222,27 @@ channels:
   software-updates:
     repeat_sources: true
     category: labops
+    layout: updates
     heading: Les versions à surveiller
     title: LabOps · nouvelles versions
     emoji: 📦
     color: 7581695
     schedule: 46 7 * * *
-    instructions: Compare les dernières versions stables aux versions déclarées dans
+    instructions: >-
+      Compare les dernières versions stables aux versions déclarées dans
       l'inventaire LabOps fourni. Ne confonds pas version d'un chart et version de
       l'application. Ne présente pas une version identique ou antérieure comme une
       mise à jour. Indique changements pertinents, compatibilité à vérifier et lien
       release notes. Le bouton Mettre à jour lance uniquement la sélection explicite
       du propriétaire ; les briefings quotidiens ne déclenchent aucun déploiement.
       Les pins viennent du collecteur
-      d'inventaire.
+      d'inventaire. Privilégie les sources dont eligibility vaut eligible : ce sont
+      des patchs/mineures plus récents dans la branche majeure actuelle, encore à
+      valider avant déploiement. Distingue clairement major_review (migration majeure
+      à revoir), already_declared (déjà déclarée dans Git, sans preuve de déploiement)
+      et outdated_proposal (proposition dépassée). Ne présente jamais une majeure
+      comme une version déjà appliquée. Le bouton recherche tout le catalogue géré,
+      même si certaines versions ne figurent pas dans les cinq sujets du briefing.
     inventory: true
     discord_name: 「📦」software-updates
   singapore-jobs:

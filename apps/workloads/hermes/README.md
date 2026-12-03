@@ -122,7 +122,10 @@ Les noms configurés utilisent donc `〔émoji〕 nom en minuscules` pour la
 catégorie et `「émoji」nom-en-minuscules` pour les salons.
 
 L'inventaire des versions est dérivé des pins de Git, pas d'une supposition sur
-les versions réellement déployées. Après une modification de ces pins :
+les versions réellement déployées. Le briefing distingue patch/mineure à valider,
+revue majeure, version déjà déclarée et proposition dépassée. Le bouton recalcule
+les versions éligibles sur tout le catalogue géré, y compris les branches que les
+releases récentes d’un monorepo ne montrent plus. [Détails et connexion GitHub](UPDATES.md). Après une modification de ces pins :
 
 ```sh
 python3 apps/workloads/hermes/build_inventory.py

@@ -17,6 +17,15 @@ def version(value):
     return tuple(map(int,match.groups()))
 
 
+def eligibility(before,after):
+    try:old,new=version(before),version(after)
+    except ValueError:return 'unsupported_version'
+    if new==old:return 'already_declared'
+    if new<old:return 'outdated_proposal'
+    if new[0]!=old[0]:return 'major_review'
+    return 'eligible'
+
+
 def validate_items(items):
     if not isinstance(items,list) or not 1<=len(items)<=5:raise ValueError('Select one to five dependencies')
     seen=set()

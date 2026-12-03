@@ -6,10 +6,45 @@ Les versions encore à appliquer restent visibles les jours suivants ; une nouve
 collecte crée une nouvelle édition même si les versions n'ont pas changé.
 Les collectes quotidiennes n'effectuent aucune mise à jour.
 
+## Versions proposées et raisons d’exclusion
+
+Le briefing et le bouton distinguent désormais :
+
+| État | Sens |
+| --- | --- |
+| Patch/mineure à valider | Version stable plus récente dans la même majeure ; l’agent doit encore lire les prérequis. |
+| Revue majeure requise | Changement de majeure, exclu de l’exécuteur automatique. |
+| Déjà déclarée dans Git | Pin identique ; cela ne prouve pas qu’Argo l’a déployé. |
+| Proposition dépassée | Pin Git déjà plus récent que la proposition. |
+| Vérification indisponible | La recherche a échoué ; ne pas conclure que tout est à jour. |
+
+Le bouton lit **tout le catalogue géré**, au SHA master courant, indépendamment
+du sous-ensemble retenu par le modèle dans les cinq sujets du briefing. Il cherche
+les tags de la majeure déclarée via l’API officielle GitHub matching-refs, les trie
+numériquement, puis vérifie la release publiée (pas de draft/prérelease). Trois
+tags candidats maximum sont vérifiés par composant, avec quatre lectures publiques
+concurrentes au maximum. Une lecture indisponible ne rend jamais une version
+éligible et n’empêche pas les autres composants vérifiés d’être proposés.
+Les lectures de pins restent séquentielles, au même SHA immuable.
+
+La veille fournit aussi une version éligible de la branche courante lorsqu’elle
+diffère de la dernière annonce majeure. C’est important pour les monorepos : une
+ancienne branche peut ne plus figurer parmi leurs trente dernières releases.
+Le message permanent affiche un badge de politique calculé à partir de la source ;
+les anciennes éditions sont aussi réaffichées avec une classification explicite.
+Une version visible dans ce message n’est pas automatiquement autorisée à être
+appliquée. Les règles mêmes-majeures et la sélection explicite restent inchangées.
+
+Exemple vérifié pendant le diagnostic : kube-prometheus-stack 87.19.0 est déclaré
+et Synced/Healthy ; 94.4.1 nécessite une revue majeure. La release publiée 87.21.0
+est une proposition de la branche 87 éligible à la revue par l’agent. L’ancien
+message « version déjà appliquée ou revue majeure nécessaire » était ambigu et
+n’est plus utilisé. L’état réel de déploiement est contrôlé séparément après CI.
+
 ## Parcours propriétaire
 
 1. Cliquer **Mettre à jour** sur le message actuel.
-2. Sélectionner une ou plusieurs dépendances parmi les versions éligibles.
+2. Sélectionner une à cinq dépendances parmi les versions éligibles du catalogue, recalculées depuis Git.
 3. Vérifier la liste exacte des versions affichées et cliquer **Lancer la mise à jour**.
 4. L'agent Hermes, avec le provider Codex OAuth existant, lit les instructions du
    dépôt et les release notes officielles. Un prérequis/migration non vérifiable
@@ -36,7 +71,7 @@ Le parcours ne crée pas de snapshot de base de données et ne force pas de roll
 
 ## Connexion GitHub nécessaire
 
-Le bouton et le parcours de sélection sont déployables sans credential. Le
+Le bouton et le parcours de sélection fonctionnent sans credential pour ce dépôt public. L’écran signale alors explicitement la connexion à configurer. Le
 lancement reste explicitement indisponible jusqu'à la configuration ci-dessous.
 Aucun credential de l'opérateur, jeton GHCR ou OAuth Codex n'est réutilisé.
 

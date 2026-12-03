@@ -18,6 +18,8 @@ from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 from urllib.parse import urlencode, urlsplit
+from urllib.parse import quote
+from urllib.error import HTTPError
 
 from .core import canonical_url, parse_yaml
 
@@ -115,6 +117,31 @@ def weather(config):
     return result
 
 
+def compatible_release(name,prefix,before):
+    """Find a published same-major upgrade, even outside the newest monorepo releases."""
+    from .update_catalog import version,eligibility
+    major=version(before)[0]
+    leading_v='v' if not prefix and str(before).startswith('v') else ''
+    query=prefix+leading_v+str(major)+'.'
+    rows=fetch('https://api.github.com/repos/'+name+'/git/matching-refs/tags/'+quote(query,safe=''),json_data=True)
+    if not isinstance(rows,list):raise ValueError('Expected upstream tag references')
+    tags=set()
+    for row in rows:
+        ref=row.get('ref','')
+        if not ref.startswith('refs/tags/'+prefix):continue
+        tag=ref[len('refs/tags/'):]
+        if eligibility(before,tag[len(prefix):])=='eligible':tags.add(tag)
+    for tag in sorted(tags,key=lambda t:version(t[len(prefix):]),reverse=True)[:3]:
+        try:data=fetch('https://api.github.com/repos/'+name+'/releases/tags/'+quote(tag,safe=''),json_data=True)
+        except HTTPError as error:
+            if error.code==404:continue
+            raise
+        if data.get('tag_name')==tag and data.get('draft') is False and data.get('prerelease') is False:
+            return dict(data,html_url='https://github.com/'+name+'/releases/tag/'+tag)
+    if tags:raise ValueError('No published stable release verified among latest matching tags')
+    return None
+
+
 def releases(repositories):
     result = []
     for repo in repositories:
@@ -129,9 +156,22 @@ def releases(repositories):
                 raise ValueError("no matching stable chart release in latest 30 releases")
         else:
             data = fetch(f"https://api.github.com/repos/{name}/releases/latest", json_data=True)
-        result.append(dict(title=f"{name} · {data['tag_name']}", url=data["html_url"],
-                           published=data.get("published_at"), tags=repo.get("tags", [name.split("/")[1]]), source="GitHub Releases",
-                           excerpt=f"Version déclarée dans LabOps: {repo.get('installed', 'voir inventaire')}. " + text(data.get("body"))))
+        editions=[data]
+        from .update_catalog import CATALOG,eligibility
+        known=next((v for v in CATALOG.values() if v[0].lower()==name.lower()),None)
+        before=None;lookup_error=None
+        if known and repo.get('installed'):
+            before=repo['installed'][len(known[1]):]
+            try:compatible=compatible_release(name,known[1],before)
+            except Exception as error:compatible=None;lookup_error=type(error).__name__
+            if compatible and compatible['tag_name']!=data['tag_name']:editions.insert(0,compatible)
+        for release in editions:
+            facts=dict(declared_in_git=before if before is not None else repo.get('installed'),offered_version=release['tag_name'][len(known[1]):] if known else release['tag_name'],
+                eligibility=eligibility(before,release['tag_name'][len(known[1]):]) if before is not None else 'dedicated_procedure',
+                compatible_lookup_error=lookup_error,notes=text(release.get('body')))
+            result.append(dict(title=f"{name} · {release['tag_name']}", url=release["html_url"],
+                               published=release.get("published_at"), tags=repo.get("tags", [name.split("/")[1]]), source="GitHub Releases",
+                               excerpt=json.dumps(facts,ensure_ascii=False)))
     return result
 
 

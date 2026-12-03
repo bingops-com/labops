@@ -61,6 +61,26 @@ def source_facts(entry, store):
         return {}
 
 
+def update_badge(entry, store):
+    from .update_catalog import CATALOG,eligibility
+    facts=source_facts(entry,store)
+    status=facts.get('eligibility')
+    if not status and store:
+        # Repaint an older edition accurately before its next scheduled refresh.
+        try:
+            source=store.source_detail(entry['source_id'])
+            parts=urlsplit(entry['url']).path.strip('/').split('/')
+            repo='/'.join(parts[:2]);tag=parts[-1]
+            known=next((v for v in CATALOG.values() if v[0].lower()==repo.lower()),None)
+            match=re.search(r'Version déclarée dans LabOps: (\S+)\. ',source.get('excerpt',''))
+            if known and match and tag.startswith(known[1]) and match[1].startswith(known[1]):
+                status=eligibility(match[1][len(known[1]):],tag[len(known[1]):])
+        except (ValueError,KeyError):pass
+    return dict(eligible='🟢 Patch/mineure à valider',major_review='🟠 Revue majeure requise',
+                already_declared='Déjà déclarée dans Git',outdated_proposal='Proposition dépassée',
+                unsupported_version='Procédure dédiée',dedicated_procedure='Procédure dédiée').get(status,'Versions à revérifier dans la sélection')
+
+
 def number(value):
     return f"{value:g}".replace(".", ",") if isinstance(value, (float, int)) else "—"
 
@@ -172,6 +192,9 @@ def embed_for(briefing, channel, item=-1, *, store=None):
             for i,entry in enumerate(items):
                 embed.add_field(name=f"{i+1:02}  {clipped(entry['title'],85)}",value=(safe(entry['summary'],220)+'\n'+
                     safe(entry.get('why',''),180)+'\n'+f"[Inspiration]({entry['url']})"),inline=False)
+        if channel.get('layout')=='updates':
+            for entry in items:
+                embed.add_field(name=clipped(entry['title'],85),value=update_badge(entry,store)+'\n'+safe(entry['summary'],220)+'\n'+f"[Notes de version]({entry['url']})",inline=False)
         if channel.get('layout') == 'trends':
             for topic, icon in [('IA', '🧠'), ('DevOps', '⚙️'), ('Crypto', '🔐')]:
                 entry = next((e for e in items if e.get('topic') == topic), None)
@@ -184,7 +207,7 @@ def embed_for(briefing, channel, item=-1, *, store=None):
                     errors = store.get('source-errors:'+payload['channel'], []) if store else []
                     incomplete = any(e['source'].startswith(topic+' · ') for e in errors)
                     embed.add_field(name=f"{icon} {topic}", value='Veille incomplète · aucun événement suffisamment vérifié retenu.' if incomplete else 'Pas d’événement majeur retenu aujourd’hui.', inline=False)
-        specialized = (channel.get('layout') in {'ideas', 'trends'} or (channel.get("layout") == "weather" and weather_card(embed, items, store)) or
+        specialized = (channel.get('layout') in {'ideas', 'trends', 'updates'} or (channel.get("layout") == "weather" and weather_card(embed, items, store)) or
                        (channel.get("layout") == "infrastructure" and infrastructure_card(embed, items, store)))
         if not specialized:
             for i, entry in enumerate(items[:3]):
