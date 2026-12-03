@@ -7,8 +7,10 @@ cloudflare:
       service: http://portfolio.portfolio.svc.cluster.local:80
     - hostname: corentinguyon.com
       service: http://portfolio.portfolio.svc.cluster.local:80
-    - hostname: cka.lab.bingo
+    - hostname: kubequest.lab.bingo
       service: http://cka.cka.svc.cluster.local:80
+    - hostname: cka.lab.bingo
+      service: http://kubequest-redirect.cka.svc.cluster.local:80
     - hostname: lab.bingo
       path: ^/integrations/spotify/callback$
       service: http://hermes-spotify.hermes.svc.cluster.local:8790
