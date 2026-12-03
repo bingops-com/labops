@@ -199,6 +199,9 @@ channels:
       Utilise aussi les derniers états Alertmanager reçus par Hermes : ne confonds
       jamais Argo Healthy avec zéro alerte. Si le suivi des incidents manque ou si
       sa confirmation source est ancienne, signale cette limite.
+      Publie exactement un item pour le snapshot courant, synthétisant applications
+      et incidents ; n''utilise jamais deux fois son source_id. Les compteurs et
+      les alertes sont affichés directement depuis ce snapshot par la carte.
       Si l''API est indisponible, dis-le, ne conclus pas que tout va bien. Propose
       des vérifications en lecture seule, sans action corrective automatique.'
     cluster:
