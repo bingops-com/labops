@@ -7,7 +7,7 @@ publiés, une restauration R2 a été vérifiée sur un volume distinct et les a
 de production passent par le bot. La section « État des preuves » de SETUP.md
 distingue ces vérifications des clics propriétaire encore à effectuer.
 
-Les notifications de `production` et leur bouton de diagnostic/correctif utilisent
+Les notifications de `「🚨」alertes` et leur bouton de diagnostic/correctif utilisent
 le même bot. Après le clic du propriétaire, l'agent peut exécuter des réparations
 opérationnelles ciblées et les vérifier, sans étape PR ni token GitHub.
 Le périmètre et les droits sont décrits dans [PRODUCTION.md](PRODUCTION.md).
@@ -59,18 +59,28 @@ dans SQLite et récupérés après redémarrage. `configure.py` ne demande que l
 IDs Discord et les UUID Bitwarden, jamais les valeurs des secrets.
 
 Les salons personnels restent dans **〔📰〕 daily briefing**. Les deux salons
-propres au dépôt, `labops-status` et `software-updates`, sont dans
+propres au dépôt, `status`, `alertes` et `software-updates`, sont dans
 **〔🛟〕 labops**. `discord.categories` déclare les catégories supplémentaires ;
 le champ `category` d'un salon référence leur clé. Sans ce champ, le salon utilise
 `discord.category`. Changer cette affectation déplace le salon existant entre
 catégories gérées, sans recréer son ID, ses messages, ses fils ou ses favoris.
 Le bot refuse de récupérer un salon placé dans une catégorie extérieure.
 
+Dans `〔🛟〕 labops`, `「📊」status` porte le bilan quotidien de 07:42,
+`「🚨」alertes` reçoit les incidents en temps réel et `「📦」software-updates`
+reste consacré aux versions et mises à jour. `labops-status` reste la clé interne
+du bilan, pour conserver sa carte, son historique et ses références. Les trois
+routes Alertmanager partagent une destination unique ; ce regroupement conserve
+l’ID du salon infrastructure, ses messages et ses fils de correction. La catégorie
+production est renommée `〔🗄️〕 archives`, avec ses trois anciens salons en lecture
+seule. Aucune copie ni suppression d’historique n’est effectuée.
+Le [runbook des alertes](PRODUCTION.md) possède cette migration idempotente.
+
 | Salon Discord | Heure Europe/Paris | Sources par défaut |
 | --- | --- | --- |
 | `「🌤️」weather` | 07:30 | Open-Meteo, Antibes, quatre jours |
 | `「🔥」trends` | 07:34 | Un événement majeur par thème IA, DevOps et Crypto ; annonces et discussions publiques mesurées |
-| `「🛟」labops-status` | 07:42 | API Kubernetes et Applications Argo, en lecture seule |
+| `「📊」status` | 07:42 | API Kubernetes et Applications Argo, en lecture seule |
 | `「📦」software-updates` | 07:46 | Releases stables des composants déclarés dans Git |
 | `「🇸🇬」singapore-jobs` | 07:50 | Recherche publique MyCareersFuture |
 | `「💡」app-ideas` | 07:56 | Ask HN, Show HN et demandes GitHub · cinq apps à coder pour son usage personnel |
@@ -331,3 +341,20 @@ Rappeler. La notification des rappels utilise un cron natif sans modèle.
 
 Le briefing [idées d'apps personnelles](IDEAS.md) propose cinq pistes à 07:56 Paris :
 usage quotidien, bénéfice, première version et effort estimé, avec sources et historique.
+
+## Fonctions qui appellent Codex
+
+| Fonction | Appel au modèle |
+| --- | --- |
+| Conversations avec Hermes et questions sur un briefing | Oui |
+| Briefings trends, status, software-updates, emplois, apps personnelles et découverte | Oui pour la sélection/synthèse ; collecte directe |
+| Météo | Oui pour la synthèse courte ; chiffres Open-Meteo affichés directement |
+| Vide-tête | Oui pour comprendre/classer les messages ; rappels et boutons sans modèle |
+| Correction d’incident / agent de mise à jour | Oui après un clic explicite et les contrôles d’autorisation |
+| Détection, transmission, cartes d’alerte, fils et rappels | Non |
+| Sélection musicale Spotify, favoris, préférences et historique | Non |
+| Réconciliation Discord, métriques et sauvegardes | Non |
+
+Ces appels utilisent le fournisseur natif `openai-codex` et l’OAuth du compte.
+L’arrivée d’une alerte n’appelle aucun agent ; seul le clic de correction peut
+lancer un diagnostic. Les grants et limites opérationnelles restent inchangés.

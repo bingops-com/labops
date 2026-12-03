@@ -9,6 +9,7 @@ import sys
 import tempfile
 import types
 import unittest
+import discord
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -36,6 +37,7 @@ class IntakeTests(unittest.TestCase):
         self.assertEqual(spec["route"]["groupBy"], ["cluster", "namespace", "alertname", "severity"])
         self.assertEqual(spec["route"]["groupWait"], "30s")
         self.assertEqual(len(spec["inhibitRules"]), 2)
+        self.assertTrue(any(r['receiver']=='null' and any(m.get('name')=='severity' and m.get('value')=='info|none' for m in r.get('matchers',[])) for r in spec['route']['routes']))
         receivers = [r for r in spec["receivers"] if r["name"] != "null"]
         self.assertEqual(len(receivers), 3)
         for receiver in receivers:
@@ -167,6 +169,83 @@ class ProductionUiTests(unittest.IsolatedAsyncioTestCase):
         self.bot = Mock(user=Mock(id=42))
         self.runtime = ProductionRuntime(self.bot, self.config, self.store)
         self.ident = self.runtime.incidents.accept("critical", alert())
+
+    async def test_merge_moves_existing_channel_and_keeps_legacy_history_readonly(self):
+        self.config['production'].update(category='labops',discord_name='「🚨」alertes',archive=dict(category_id='42',previous_name='Production',name='Archives',channel_ids=['900']))
+        self.config['production']['channels']['infrastructure']='777'
+        self.store.put('categories',dict(labops=43))
+        category=Mock(spec=discord.CategoryChannel,id=43,overwrites={},text_channels=[])
+        target=Mock(spec=discord.TextChannel,id=777,category_id=42,topic=None,edit=AsyncMock())
+        old=Mock(spec=discord.TextChannel,id=900,category_id=42,edit=AsyncMock())
+        source=Mock(spec=discord.CategoryChannel,id=42,channels=[target,old],edit=AsyncMock());source.name='Production'
+        lookup={42:source,43:category,777:target,900:old}
+        owner=object()
+        guild=Mock(get_channel=Mock(side_effect=lookup.get),get_member=Mock(return_value=owner),create_text_channel=AsyncMock())
+        await self.runtime.ensure_destination(guild)
+        await self.runtime.ensure_destination(guild)
+        self.assertEqual(self.store.get('production_channel_id'),'777')
+        self.assertEqual(target.edit.call_args.kwargs['name'],'「🚨」alertes')
+        self.assertIs(target.edit.call_args.kwargs['category'],category)
+        self.assertIs(old.edit.call_args.kwargs['overwrites'][owner].send_messages,False)
+        self.assertEqual(source.edit.call_args.kwargs['name'],'Archives')
+        guild.create_text_channel.assert_not_awaited()
+        self.assertNotIn('delete',[c[0] for c in target.method_calls+old.method_calls+source.method_calls])
+        source.channels.append(Mock(id=999))
+        source.edit.reset_mock()
+        with self.assertRaises(ValueError):await self.runtime.ensure_destination(guild)
+        source.edit.assert_not_awaited()
+
+    async def test_only_new_critical_card_mentions_owner_and_not_everyone(self):
+        self.config['production']['notifications']=dict(mention_owner_critical=True)
+        channel=Mock(id=777,send=AsyncMock(return_value=Mock(id=888)))
+        self.bot.get_channel.return_value=channel
+        self.runtime.recover=AsyncMock(return_value=None)
+        await self.runtime.publish(self.runtime.incidents.get(self.ident))
+        sent=channel.send.call_args.kwargs
+        self.assertEqual(sent['content'],'<@111111111111111>')
+        self.assertEqual(sent['allowed_mentions'].to_dict()['users'],[111111111111111])
+        self.assertEqual(sent['allowed_mentions'].to_dict()['parse'],[])
+        incident=self.runtime.incidents.get(self.ident)
+        incident['payload']['labels']['severity']='warning'
+        self.assertIsNone(self.runtime.ping(incident)[0])
+        incident['payload']['labels']['severity']='critical';incident['payload']['status']='resolved'
+        self.assertIsNone(self.runtime.ping(incident)[0])
+        existing=Mock(id=888,edit=AsyncMock())
+        self.runtime.recover.return_value=existing
+        await self.runtime.publish(self.runtime.incidents.get(self.ident))
+        self.assertEqual(channel.send.await_count,1)
+        self.assertFalse(existing.edit.call_args.kwargs['allowed_mentions'].to_dict()['parse'])
+
+    async def test_notice_goes_to_incident_thread_and_idle_poll_does_not_reopen_it(self):
+        import time
+        self.config['production']['notifications']=dict(threaded=True)
+        incident=self.runtime.incidents.get(self.ident)
+        self.runtime.incidents.delivered(incident,777,888)
+        incident=self.runtime.incidents.get(self.ident)
+        self.store.put('production-notice:'+self.ident,dict(cycle=1,snapshot=dict(status='firing',targets=['old-target'],truncated=0),last_sent=time.time()-400))
+        parent=Mock(send=AsyncMock());self.bot.get_channel.return_value=parent
+        thread=Mock(spec=discord.Thread,id=333,archived=False,send=AsyncMock(return_value=Mock(id=999)),edit=AsyncMock())
+        self.runtime.incident_thread=AsyncMock(return_value=thread)
+        self.runtime.recover=AsyncMock(return_value=None)
+        await self.runtime.notify(incident)
+        thread.send.assert_awaited_once();parent.send.assert_not_awaited()
+        self.runtime.incident_thread.reset_mock();thread.archived=True
+        await self.runtime.notify(incident)
+        self.runtime.incident_thread.assert_not_awaited();thread.edit.assert_not_awaited()
+
+    async def test_thread_creation_recovers_lost_ack_without_starting_a_repair(self):
+        incident=self.runtime.incidents.get(self.ident)
+        message=Mock(id=888,channel=Mock(id=777),thread=None,author=self.bot.user,embeds=[incident_card(incident)[0]],create_thread=AsyncMock(side_effect=RuntimeError('lost acknowledgement')))
+        self.bot.get_channel.return_value=None
+        self.bot.fetch_channel=AsyncMock(side_effect=discord.NotFound(Mock(status=404,reason='missing'),dict(code=10003,message='Unknown channel')))
+        with self.assertRaises(RuntimeError):await self.runtime.incident_thread(incident,message)
+        thread=Mock(spec=discord.Thread,id=888,parent_id=777,owner_id=42,archived=False)
+        self.bot.get_channel.return_value=thread
+        await self.runtime.incident_thread(incident,message)
+        message.create_thread.assert_awaited_once()
+        saved=self.runtime.incidents.get(self.ident)
+        self.assertEqual(saved['thread_id'],'888')
+        self.assertIsNone(saved['job_id'])
 
     async def test_only_owner_can_start_agent_or_publish_proposal(self):
         interaction = Mock(data=dict(custom_id=f"lpi:agent:{self.ident}:1"), user=Mock(id=9), guild_id=222222222222222,

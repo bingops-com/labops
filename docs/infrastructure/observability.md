@@ -22,11 +22,12 @@ Bit is no longer scraped, stops reading container logs, encounters sustained
 Elasticsearch errors, drops records or skips oversized lines.
 
 Alertmanager routes notifications through the authenticated internal Hermes
-receiver; the existing Hubertnetes bot posts to the three Discord channels:
-
-- `critical` for every critical alert;
-- `infrastructure` for Kubernetes, Argo CD, monitoring and logging components;
-- `applications` for the remaining workload alerts.
+receiver; Hubertnetes posts warning/critical incidents to **`「🚨」alertes` in
+`〔🛟〕 labops`**. The three internal routes retain native grouping and critical
+repeat timing but use the same Discord destination. `info`/`none` notifications
+are excluded from Discord; their metrics and alert states remain in Prometheus.
+The daily 07:42 report uses `「📊」status`, separately from live incident messages.
+`「📦」software-updates` remains dedicated to versions and update actions.
 
 Messages include the status, cluster, severity, namespace, grouped occurrence
 count, summary, description, and dashboard or runbook links when supplied by
@@ -44,10 +45,11 @@ without an active consumer, pending explicit credential retirement.
 
 Alertmanager's grouping, inhibition, delays and resolved delivery remain native.
 The bot updates a persistent card on repeated/resolved events. Material membership
-changes and source-confirmed resolution create a short notice linking to that card;
+changes and source-confirmed resolution create a short notice in its incident thread;
 changes coalesce over five minutes. Noncritical incidents receive one reminder from
 08:00 Europe/Paris on the next day after the last notice; critical reminders use a
-two-hour interval. One rolling notice per incident is retained alongside its card.
+two-hour interval. One rolling notice is retained in each thread; its main card is updated in place.
+Only active critical notifications may mention the exact owner ID.
 Identical source renewals do not count as changes. Reopening creates a new episode.
 The detailed policy is Git-owned in `production.notifications`. The owner-only **Corriger avec un agent** button starts
 diagnosis, a targeted operational repair and result verification. The click
@@ -125,3 +127,10 @@ message adoption, notice retry and already-absent channel retirement are idempot
 Argo owns Kubernetes resources, Hermes owns generated SQLite/Discord state, and
 monitoring must precede its ServiceMonitor/rule reconciliation. Safe verification
 reads target/rule statuses, aggregate metrics and bot-owned cards, without Secrets.
+
+Discord consolidation reuses the infrastructure channel's ID/messages/repair
+threads and the daily report's ID/message. The previous production category is
+renamed Archives; its three remaining historical channels become read-only,
+without deletion. The owning [notification runbook](../../apps/workloads/hermes/PRODUCTION.md#organisation-et-migration-discord)
+describes identity guards, cold reconstruction and permissions. This migration
+adds no credential and changes no Kubernetes monitoring/storage lifecycle.

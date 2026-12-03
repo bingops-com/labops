@@ -80,6 +80,15 @@ covered by its encrypted backup; no new external input is needed. Restore the
 Hermes ServiceMonitor plus observability-config's operational rules/dashboard to
 monitor the notification queue and backup freshness. See the
 [observability runbook](infrastructure/observability.md#operational-coverage-and-freshness).
+Production Discord now shares one `alertes` destination in the generated LabOps
+category, while the existing `labops-status` key keeps its daily card under the
+visible name `status`. The production worker waits for the briefing worker's
+persisted category ID, preventing duplicate category creation on a fresh install.
+Its generated channel/thread identities are restored from SQLite or recovered
+by bot markers. Explicit legacy IDs only identify migration inputs: missing old
+channels/categories on a clean server are not prerequisites. The old production
+category is renamed Archives with read-only historic channels; no history is deleted.
+See PRODUCTION.md for replay, scope checks and owner-only critical mentions.
 The Git-owned `discord.retired_channels` list intentionally removes the exact
 former ai-news, devops-news and cka-training channels after verifying their managed
 identity; fresh reconstruction omits them. Their old IDs are deletion tombstones,

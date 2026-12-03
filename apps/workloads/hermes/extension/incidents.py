@@ -147,6 +147,10 @@ class Incidents:
         with self.store.db() as db:
             db.execute("UPDATE production_incidents SET thread_id=?,job_id=? WHERE id=? AND cycle=?", (str(thread_id), job_id, ident, cycle))
 
+    def attach_thread(self, ident, cycle, thread_id):
+        with self.store.db() as db:
+            db.execute('UPDATE production_incidents SET thread_id=? WHERE id=? AND cycle=?', (str(thread_id), ident, cycle))
+
     def proposal(self, ident):
         with self.store.db() as db:
             row = db.execute("SELECT * FROM production_proposals WHERE id=?", (ident,)).fetchone()
