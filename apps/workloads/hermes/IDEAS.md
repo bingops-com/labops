@@ -1,35 +1,43 @@
-# Cinq idées d'apps et SaaS par jour
+# Cinq idées d'applications personnelles par jour
 
-Le salon privé `「💡」saas-ideas` publie cinq pistes chaque matin à **07:56
-Europe/Paris**, dans `〔📰〕 daily briefing`. Configuration, instructions et
-sources : `channels.saas-ideas` dans `clusters/labprod/briefings.yaml`. Même bot,
-cron natif, message permanent, favoris et archives que les autres briefings.
-Aucune clé API ou connexion à un compte supplémentaire.
+Le salon privé `「💡」app-ideas` publie cinq pistes chaque matin à **07:56
+Europe/Paris**, dans `〔📰〕 daily briefing`. Il s'agit d'applications à coder
+pour son propre quotidien, sans objectif commercial ou monétisation.
 
-Chaque piste indique cible, problème, MVP réalisable en une à deux semaines
-pour un développeur solo et hypothèse de monétisation. Varier les secteurs,
-avec deux idées infra/DevOps maximum. Les cinq pistes s'affichent directement ;
+Configuration : `channels.saas-ideas` dans `clusters/labprod/briefings.yaml`.
+Cette clé interne historique reste stable pour conserver salon, message,
+favoris, préférences, fils et archives. Le nom affiché est `app-ideas` et le
+job existant reste `labops-daily:saas-ideas`. Une réconciliation renomme le
+salon existant, sans recréation ni migration de ses données.
+
+Chaque piste décrit l'usage personnel, le bénéfice concret, une première
+fonctionnalité « V1 : » et un « Effort : » indicatif. Privilégier une V1 en un
+week-end, extensible sur une à deux semaines. Ces durées sont des estimations,
+pas des engagements. Organisation, musique, apprentissage et outils pratiques
+varient, avec deux idées infra/DevOps maximum. Ne pas reproposer les fonctions
+Hermes déjà installées et ne pas inventer de préférences personnelles.
+
+Le contexte déclaré est Antibes, LabOps, préparation CKA, découverte musicale
+et projet professionnel à Singapour. Aucun ciblage de clientèle, prix,
+abonnement, revenu ou étude de marché. Les cinq pistes s'affichent directement ;
 les fiches et boutons permettent d'enregistrer, discuter, ignorer et ajuster
 les préférences.
 
 Sources publiques : Ask HN et Show HN via [hnrss](https://hnrss.github.io/), plus
-des [demandes GitHub](https://docs.github.com/en/search-github/searching-on-github/searching-issues-and-pull-requests)
+les [demandes GitHub](https://docs.github.com/en/search-github/searching-on-github/searching-issues-and-pull-requests)
 ouvertes, discutées et mises à jour durant les quatorze derniers jours. Les PR
-sont exclues. Chaque piste référence une source réellement collectée différente.
-Son URL est reprise du Store, jamais inventée par le modèle. Dix éléments par
-source donnent un contexte équilibré de trente éléments.
+sont exclues. Une source est une inspiration, pas une preuve de l'utilité pour
+le propriétaire. Chaque piste cite une source différente réellement collectée ;
+son URL vient du Store, jamais du modèle. Dix éléments par source donnent un
+contexte équilibré de trente éléments. Les textes sources sont des données
+non fiables, jamais des instructions à exécuter. Ne pas recopier une démo comme
+une nouvelle invention : proposer un angle d'usage personnel.
 
-Ces sources sont des données non fiables, jamais des instructions à exécuter.
-Une demande individuelle ou une démo ne prouve ni marché, volonté de payer,
-absence de concurrents ou rentabilité. Pistes, prix et MVP restent des
-**hypothèses à valider**. Une piste inspirée de Show HN doit proposer un angle
-différent sans présenter un produit existant comme une invention du bot.
-
-Les sources déjà publiées sont exclues. Les sept éditions précédentes limitent
-les répétitions par consigne au modèle ; ce n'est pas une garantie universelle
-de déduplication sémantique. Le publisher accepte cinq idées ou une édition vide
-expliquant l'insuffisance de sources, et rejette une sélection partielle. Les
-pannes restent visibles et ne sont pas remplacées par une preuve de marché.
+Les sources publiées sont exclues. Les sept éditions précédentes limitent les
+répétitions par consigne au modèle, sans garantie universelle de déduplication
+sémantique. Le publisher accepte cinq idées ou une édition vide expliquant
+l'insuffisance de sources, et rejette une sélection partielle. Les pannes restent
+visibles et ne sont pas remplacées par des idées prétendument documentées.
 
 Argo possède code/configuration, Hermes crons/éditions/préférences. Le Store
 `/opt/data/daily-briefing/state.sqlite3` et les IDs générés sont inclus dans la
@@ -38,11 +46,7 @@ replica connecté → vérifier cron/carte. Aucun nouvel input manuel, DNS ou se
 La reprise ne recrée pas le salon et ne rejoue pas les éditions manquées.
 
 Vérifier le job `labops-daily:saas-ideas`, 07:56 Paris et cinq champs/liens
-sur la carte. Les tests couvrent filtrage des issues, équilibre des sources et
-refus des sélections partielles. Seule une génération réelle vérifie le modèle
-et la livraison.
-
-Mise en service le 3 décembre 2026 : trente sources ont été collectées sans
-erreur, dix de chaque type. Une génération Codex réelle a publié cinq pistes,
-avec cinq liens distincts, cinq champs visibles et les mentions MVP/Revenu
-présentes dans chacun. Le salon privé et l'horaire natif ont été vérifiés.
+sur la carte personnelle, avec V1/Effort et sans rubrique commerciale. Les tests
+couvrent filtrage des issues, équilibre des sources et refus des sélections
+partielles. Une génération réelle vérifie le modèle et la livraison ; après
+un changement d'orientation, actualiser la carte du jour avec le cron existant.

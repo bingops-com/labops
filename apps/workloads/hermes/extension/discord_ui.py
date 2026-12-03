@@ -21,7 +21,7 @@ ICONS = dict(zip(ACTIONS, ("🔎", "🔖", "❌", "👍", "👎", "🔄", "💬"
 NONE = discord.AllowedMentions.none()
 SIGNATURES = {"weather": "météo", "devops-news": "veille DevOps", "ai-news": "veille IA",
               "labops-status": "LabOps", "software-updates": "versions", "singapore-jobs": "Singapour",
-              "cka-training": "pratique CKA", "tech-discovery": "découvertes"}
+              "cka-training": "pratique CKA", "tech-discovery": "découvertes", "saas-ideas": "apps perso"}
 MONTHS = ("", "janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc.")
 DAYS = ("Lun.", "Mar.", "Mer.", "Jeu.", "Ven.", "Sam.", "Dim.")
 

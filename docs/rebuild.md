@@ -107,7 +107,7 @@ reminders and the delivery outbox. Remount Git-owned code under
 `scripts/labops-inbox` before the native no-agent reminder tick. Missing one-shot
 classification jobs can be retried from Discord without losing captured text.
 No additional credential is required; see [the inbox runbook](../apps/workloads/hermes/INBOX.md).
-The SaaS-ideas briefing uses the existing main Store and public sources only;
+The personal app-ideas briefing uses the existing main Store and public sources only;
 its ownership and source limitations are in [IDEAS.md](../apps/workloads/hermes/IDEAS.md).
 
 
