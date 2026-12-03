@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prepare generated CKA role/URI Secrets for the declared shared database.
+"""Prepare generated KubeQuest role/URI Secrets for the declared shared database.
 
 Requires --apply. Never prints a credential or executes the account migration.
 """
@@ -53,11 +53,11 @@ def main():
             kubectl(["patch", "secret", "cka-database", "-n", "cka", "--type=merge", "--patch-file", "-", "-o", "json"], {"data": desired})
     else:
         kubectl(["create", "-f", "-", "-o", "json"], {"apiVersion": "v1", "kind": "Secret", "metadata": {"name": "cka-database", "namespace": "cka"}, "type": "Opaque", "data": desired})
-    print("CKA study credentials reconciled; no account migration or application restart performed.")
+    print("KubeQuest study credentials reconciled; no account migration or application restart performed.")
 
 
 if __name__ == "__main__":
     try:
         main()
     except Exception:
-        raise SystemExit("CKA credential bootstrap refused; inspect prerequisite names and operator permissions without printing Secrets.")
+        raise SystemExit("KubeQuest credential bootstrap refused; inspect prerequisite names and operator permissions without printing Secrets.")

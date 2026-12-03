@@ -1,4 +1,4 @@
-"""Private, consistency-checked CKA state snapshot into the backed-up retained home."""
+"""Private, consistency-checked KubeQuest state snapshot into the backed-up retained home."""
 import base64,hashlib,json,os,subprocess,time
 from pathlib import Path
 os.umask(0o077)
@@ -45,4 +45,4 @@ target.mkdir(mode=0o700,parents=True,exist_ok=True)
 path=target/(time.strftime("%Y%m%dT%H%M%SZ",time.gmtime())+".json")
 with path.open("x") as output:json.dump(payload,output)
 os.chmod(path,0o600)
-print("Private CKA snapshot verified and saved in retained-home backup scope; values withheld.")
+print("Private KubeQuest snapshot verified and saved in retained-home backup scope; values withheld.")

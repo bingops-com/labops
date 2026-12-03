@@ -1,0 +1,9 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# Existing storage, Secrets and Argo ownership remain in their retained namespace.
+namespace: cka
+resources:
+  - upstream
+  - redirect.yaml
+patches:
+  - path: identity.patch.yaml

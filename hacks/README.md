@@ -63,17 +63,17 @@ GitOps-managed, least-privilege CronJob; do not inject the token into
 
 ### CKA controller adoption
 
-Run python3 hacks/migrate-cka-controller.py once from the retained Coder home,
+Run python3 hacks/migrate-kubequest-controller.py once from the retained Coder home,
 after the CKA Pod exists and before activating the controller. It requires an
 empty lab, fences/stops the old local controller, retains a private snapshot,
 and verifies the copied Terraform/SQLite files before writing the production
 migration marker. It refuses an existing target or a repeated fenced transfer.
 A partial copy requires operator reconciliation, never automatic overwrite.
-See apps/workloads/cka/README.md for ownership and recovery.
+See apps/workloads/kubequest/README.md for ownership and recovery.
 
 ### CKA private recovery snapshot
 
-Run python3 hacks/backup-cka-controller.py after a lab lifecycle operation has
+Run python3 hacks/backup-kubequest-controller.py after a lab lifecycle operation has
 finished and before infrastructure maintenance. It copies SQLite online backup,
 Terraform state and current guest connection identities into the ignored
 retained-home backup scope (`.runtime/production-backups`, ignored at the
@@ -84,16 +84,16 @@ the active writer and reconcile live VM identities before restoring state.
 
 ### CKA deployment-only release snapshot
 
-Run python3 hacks/package-cka-release.py --source /path/to/cka --revision
+Run python3 hacks/package-kubequest-release.py --source /path/to/cka --revision
 FULL_COMMIT_SHA to refresh the seven declared Kubernetes manifests and source
-checksums in apps/workloads/cka/labprod. It uses immutable local Git objects,
+checksums in apps/workloads/kubequest/labprod. It uses immutable local Git objects,
 performs no deployment and exports no source code, solutions or credentials.
 See the CKA README for image pinning, ownership and reconstruction order.
 
 ### CKA durable study progress
 
 After the Arcade cluster is provisioned with the cka_app managed role, run
-python3 hacks/bootstrap-cka-study.py --apply. It creates/adopts the generated
+python3 hacks/bootstrap-kubequest-study.py --apply. It creates/adopts the generated
 role password and reconciles only cka/cka-database with the TLS URI and CA.
 It prints no credential and does not migrate data or restart applications.
 CNPG owns the role; Arcade backups own identity and CKA progress recovery.
@@ -141,14 +141,14 @@ recovery test; disk headroom and the Arcade runbook govern that separate step.
 
 ### CKA email/session activation
 
-`bootstrap-cka-account-services.py --apply` privately creates the absent named
+`bootstrap-kubequest-account-services.py --apply` privately creates the absent named
 account-services Secret from the selected Resend vault entry and a separately
 retained session-key file. Existing differing Secrets are refused. Restore the
 file from the backed-up Coder home before reconstructing a lost Secret.
-`migrate-cka-account-services.py` requires an immutable CKA source revision and
+`migrate-kubequest-account-services.py` requires an immutable CKA source revision and
 a fresh completed canonical Backup; rehearse first, then explicitly select
 production. Its SQL transaction preserves users and learning state and never
-runs the progress reset. The [CKA runbook](../apps/workloads/cka/README.md) owns
+runs the progress reset. The [CKA runbook](../apps/workloads/kubequest/README.md) owns
 full recovery, source paths, authorization and release order.
 
 ## Retired pz-bingops world

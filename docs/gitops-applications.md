@@ -109,9 +109,10 @@ authorized merge or an explicitly authorized live operation.
 Rollback by reverting the production commit or restoring `master`, then wait
 for Argo CD to report Synced and Healthy.
 
-CKA (cka-labprod) pins bingops-com/cka source and both immutable GHCR images.
+KubeQuest retains the `cka-labprod` Application identity and pins the immutable
+source release from bingops-com/kubequest and both existing GHCR images.
 It owns namespace cka, a public web Service and a private single-writer lab
-controller. See [the CKA runbook](../apps/workloads/cka/README.md).
+controller. See [the KubeQuest runbook](../apps/workloads/kubequest/README.md).
 
 Native development now belongs to VM 160 at `dev.lab.bingo`, outside Argo CD.
 The old Coder Applications, namespaces and live volumes were retired after

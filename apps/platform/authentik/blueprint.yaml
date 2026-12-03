@@ -138,6 +138,9 @@ data:
             - matching_mode: strict
               url: https://cka.lab.bingo/api/auth/callback
             - matching_mode: strict
+              # Canonical domain during the identity-preserving source rollout.
+              url: https://kubequest.lab.bingo/api/auth/callback
+            - matching_mode: strict
               url: https://5174.dev.lab.bingo/api/auth/callback
       - model: authentik_policies_expression.expressionpolicy
         id: cka-membership
