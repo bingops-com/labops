@@ -55,9 +55,9 @@ production:
     applications: '1340152752000729109'
 channels:
   saas-ideas:
-    title: Cinq idées d'apps et SaaS à construire
-    heading: Cinq pistes à construire
-    discord_name: 「💡」saas-ideas
+    title: Cinq idées d'applications personnelles à construire
+    heading: Cinq apps à construire pour toi
+    discord_name: 「💡」app-ideas
     layout: ideas
     color: 15641268
     schedule: 56 7 * * *
@@ -66,18 +66,24 @@ channels:
     previous_editions: 7
     per_source_limit: 10
     instructions: >-
-      Propose exactement cinq idées distinctes d'apps web ou SaaS réalisables par
-      un développeur solo en une à deux semaines de MVP. Privilégie des problèmes
-      concrets inspirés des demandes utilisateurs et projets réellement collectés.
+      Propose exactement cinq idées distinctes d'applications à coder pour l'usage
+      personnel du propriétaire, utiles dans son quotidien et réalisables seul.
+      Privilégie une première version en un week-end, extensible sur une à deux
+      semaines. Inspire-toi des besoins et projets réellement collectés, mais
+      adapte chaque idée à un usage personnel concret plutôt qu'à un produit à vendre.
       Chaque idée doit citer un source_id différent. Le titre nomme le produit
-      proposé et non le titre de l'article. summary indique explicitement la cible
-      et le problème ; why indique un MVP concret et une hypothèse de monétisation.
-      Chaque why commence par « MVP : » puis contient « Revenu : ». Les idées et
-      tarifs sont des hypothèses à valider, jamais des preuves de demande, de marché
-      libre ou de rentabilité. Ne copie pas un projet présenté dans Show HN :
-      propose un angle différent lié au besoin observé. Varie les secteurs, avec
-      deux idées DevOps/infra maximum. Évite les concepts des sept éditions précédentes.
-      Ne fabrique aucun concurrent, chiffre d'affaires, étude de marché ou lien.
+      proposé et non le titre de l'article. summary décrit l'usage personnel et
+      le bénéfice concret ; why commence par « V1 : » puis contient « Effort : »,
+      avec une première fonctionnalité utile et une estimation prudente du temps.
+      Aucun SaaS, clientèle, vente, abonnement, tarification, revenu ou monétisation.
+      Varie organisation, musique, apprentissage, outils pratiques et vie quotidienne,
+      avec deux idées DevOps/infra maximum. Le contexte connu est : Antibes, LabOps,
+      préparation CKA, découverte musicale et projet professionnel à Singapour.
+      N'invente aucune autre préférence ou contrainte personnelle. Ne repropose pas
+      les fonctions Hermes déjà installées : vide-tête, météo, sélection musicale,
+      briefings d'actualités, veille d'emploi et mises à jour du cluster.
+      Ne copie pas un projet présenté dans Show HN ; propose un angle personnel.
+      Évite les concepts des sept éditions précédentes et n'invente aucun lien.
       Si cinq sources utilisables ne sont pas disponibles, publie une édition vide
       avec une explication claire plutôt qu'une sélection générique inventée.
     feeds:

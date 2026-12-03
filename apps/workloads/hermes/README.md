@@ -75,7 +75,7 @@ Le bot refuse de récupérer un salon placé dans une catégorie extérieure.
 | `「📦」software-updates` | 07:46 | Releases stables des composants déclarés dans Git |
 | `「🇸🇬」singapore-jobs` | 07:50 | Recherche publique MyCareersFuture |
 | `「⚓」cka-training` | 07:54 | Exercices revus et documentation Kubernetes |
-| `「💡」saas-ideas` | 07:56 | Ask HN, Show HN et demandes GitHub · cinq hypothèses de produits |
+| `「💡」app-ideas` | 07:56 | Ask HN, Show HN et demandes GitHub · cinq apps à coder pour son usage personnel |
 | `「🎧」music-discovery` | 07:57 | Catalogues des artistes des playlists personnelles, hors titres déjà possédés |
 | `「🔭」tech-discovery` | 07:58 | Recherche GitHub de projets self-hosted récents |
 
@@ -320,5 +320,5 @@ Le [vide-tête personnel](INBOX.md) capture les messages texte sans mention dans
 et rappels. Un tableau propose trois priorités et les boutons Fait, Reporter et
 Rappeler. La notification des rappels utilise un cron natif sans modèle.
 
-Le briefing [idées d'apps/SaaS](IDEAS.md) propose cinq pistes à 07:56 Paris :
-cible, problème, MVP et monétisation hypothétique, avec sources et historique.
+Le briefing [idées d'apps personnelles](IDEAS.md) propose cinq pistes à 07:56 Paris :
+usage quotidien, bénéfice, première version et effort estimé, avec sources et historique.

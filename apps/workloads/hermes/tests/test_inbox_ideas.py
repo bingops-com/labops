@@ -161,7 +161,7 @@ class IdeaTests(unittest.IsolatedAsyncioTestCase):
             config=load_config(HERE/'clusters/labprod/briefings.yaml');ctx=Context();extension.register(ctx)
             state=Store(Path(temporary)/'daily-briefing/state.sqlite3')
             sources=state.sources('saas-ideas',[dict(url=f'https://example.com/need/{i}') for i in range(5)])
-            items=[dict(source_id=s['source_id'],title='TEST_ONLY_IDEA_'+str(i),summary='Cible : TEST_ONLY. Problème : TEST_ONLY.',why='MVP : TEST_ONLY. Revenu : hypothèse TEST_ONLY.') for i,s in enumerate(sources)]
+            items=[dict(source_id=s['source_id'],title='TEST_ONLY_IDEA_'+str(i),summary='Usage personnel : TEST_ONLY. Gain : TEST_ONLY.',why='V1 : TEST_ONLY. Effort : estimation TEST_ONLY.') for i,s in enumerate(sources)]
             self.assertFalse(json.loads(ctx.tools['daily_briefing_publish'](dict(channel='saas-ideas',summary='Hypothèses',items=items[:4])))['ok'])
             result=json.loads(ctx.tools['daily_briefing_publish'](dict(channel='saas-ideas',summary='Cinq hypothèses à valider',items=items)))
             embed=embed_for(state.briefing(result['queued_briefing_id']),config['channels']['saas-ideas'])
