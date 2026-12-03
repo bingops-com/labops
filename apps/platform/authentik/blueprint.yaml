@@ -4,6 +4,89 @@ metadata:
   name: authentik-blueprints
   namespace: authentik
 data:
+  kubequest.yaml: |
+    version: 1
+    metadata:
+      name: kubequest-labs-oidc
+    entries:
+      - model: authentik_core.group
+        id: kubequest-lab-users
+        identifiers:
+          name: kubequest-lab-users
+        attrs:
+          is_superuser: false
+          users:
+            - !Find [authentik_core.user, [username, bingops]]
+      - model: authentik_providers_oauth2.scopemapping
+        id: kubequest-groups
+        identifiers:
+          name: KubeQuest active lab membership
+        attrs:
+          scope_name: groups
+          expression: |
+            return {
+                "groups": [group.name for group in user.all_groups()],
+                "kubequest_labs": user.is_active and user.all_groups().filter(name="kubequest-lab-users").exists(),
+                # Compatibility for the pinned web release during cutover.
+                "cka_labs": user.is_active and user.all_groups().filter(name="kubequest-lab-users").exists(),
+            }
+      - model: authentik_providers_oauth2.oauth2provider
+        id: kubequest-provider
+        identifiers:
+          name: KubeQuest labs
+        attrs:
+          authentication_flow: !Find [authentik_flows.flow, [slug, default-authentication-flow]]
+          authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+          invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+          client_type: public
+          client_id: kubequest
+          sub_mode: hashed_user_id
+          grant_types:
+            - authorization_code
+            - refresh_token
+          signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
+          include_claims_in_id_token: true
+          issuer_mode: per_provider
+          access_token_validity: minutes=15
+          refresh_token_validity: hours=8
+          property_mappings:
+            - !Find [authentik_providers_oauth2.scopemapping, [scope_name, openid]]
+            - !Find [authentik_providers_oauth2.scopemapping, [scope_name, profile]]
+            - !Find [authentik_providers_oauth2.scopemapping, [scope_name, offline_access]]
+            - !KeyOf kubequest-groups
+          redirect_uris:
+            - matching_mode: strict
+              url: https://kubequest.lab.bingo/api/auth/callback
+            - matching_mode: strict
+              url: https://5174.dev.lab.bingo/api/auth/callback
+      - model: authentik_policies_expression.expressionpolicy
+        id: kubequest-membership
+        identifiers:
+          name: KubeQuest active members only
+        attrs:
+          expression: |
+            return request.user.is_authenticated and request.user.is_active and request.user.all_groups().filter(name="kubequest-lab-users").exists()
+      - model: authentik_core.application
+        id: kubequest-application
+        identifiers:
+          slug: kubequest
+        attrs:
+          name: KubeQuest labs
+          provider: !KeyOf kubequest-provider
+          meta_launch_url: https://kubequest.lab.bingo/labs
+          policy_engine_mode: all
+      - model: authentik_policies.policybinding
+        identifiers:
+          target: !KeyOf kubequest-application
+          policy: !KeyOf kubequest-membership
+          order: 0
+        attrs:
+          target: !KeyOf kubequest-application
+          policy: !KeyOf kubequest-membership
+          order: 0
+          enabled: true
+          negate: false
+          timeout: 30
   cka.yaml: |
     version: 1
     metadata:
@@ -68,7 +151,7 @@ data:
         identifiers:
           slug: cka
         attrs:
-          name: CKA labs
+          name: KubeQuest
           provider: !KeyOf cka-provider
           meta_launch_url: https://cka.lab.bingo/labs
           policy_engine_mode: all
