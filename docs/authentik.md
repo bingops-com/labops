@@ -167,10 +167,22 @@ role, then log in with one non-privileged test identity and confirm it does not
 receive that role. In Authentik, inspect the five privileged groups and confirm
 that their only member is `bingops` with email `therealbingops@gmail.com`.
 
-## CKA labs
+## KubeQuest labs
 
-The cka provider is a public authorization-code client with PKCE and exact
-production/dev callbacks. The cka-lab-users group initially grants bingops access.
-The groups scope includes active membership; CKA checks userinfo on every
-protected request. Public simulations bypass authentication at application level;
-Cloudflare routes directly to the CKA web Service. See the CKA production runbook.
+The public-PKCE `kubequest` client has exact production and preview callbacks.
+The `kubequest-lab-users` group grants only the existing `bingops` user access.
+Both canonical and legacy entitlement claims describe that same active group
+so the source release can be rolled out without changing permissions. The old
+client/provider/group remain available during the controlled transition; its
+application display name is KubeQuest. No identity or credential is deleted.
+
+The new provider keeps the existing `hashed_user_id` subject mode. Before
+switching its issuer/client/group in the web workload, deploy the source release
+that preserves `KUBEQUEST_SSO_IDENTITY_ISSUER` at the original trusted issuer
+namespace. Real tokens continue to be verified against the new provider. This
+keeps the existing common-account link and private-lab owner IDs unchanged.
+Cloudflare publishes the canonical KubeQuest web origin only after its DNS,
+provider and web are ready; the old hostname then receives a permanent redirect.
+The KubeQuest workload runbook owns publication, activation, rollback and safe
+verification. Registration/profile/progress authorization stays separate from
+private VM access.
