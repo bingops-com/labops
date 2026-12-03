@@ -91,6 +91,10 @@ def load_config(path):
             raise ValueError(f"invalid schedule for {key}")
         if not 1 <= channel.get("max_items", 5) <= 5:
             raise ValueError("max_items must be between 1 and 5")
+        if channel.get('required_items',channel.get('max_items',5))!=channel.get('max_items',5):
+            raise ValueError('required_items must match the complete selection size')
+        if not 1<=channel.get('per_source_limit',30)<=30 or not 1<=channel.get('previous_editions',2)<=7:
+            raise ValueError('source and archive context must remain bounded')
     return config
 
 

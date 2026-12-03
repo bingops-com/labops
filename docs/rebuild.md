@@ -101,6 +101,15 @@ before enabling the native `no_agent` cron. Credentials rotate under a shared
 process lock; lock files are disposable. No extra API secret or model access to
 music metadata is required. See [the music runbook](../apps/workloads/hermes/MUSIC.md).
 
+For the personal inbox, restore `inbox/state.sqlite3` together with the main
+Hermes Store before enabling capture; it contains texts, completion state,
+reminders and the delivery outbox. Remount Git-owned code under
+`scripts/labops-inbox` before the native no-agent reminder tick. Missing one-shot
+classification jobs can be retried from Discord without losing captured text.
+No additional credential is required; see [the inbox runbook](../apps/workloads/hermes/INBOX.md).
+The SaaS-ideas briefing uses the existing main Store and public sources only;
+its ownership and source limitations are in [IDEAS.md](../apps/workloads/hermes/IDEAS.md).
+
 
 1. Restore operator credentials, Proxmox networking and Tailscale routing.
 2. Recreate Terraform-owned `labmgmt`; verify Talos and Kubernetes APIs.

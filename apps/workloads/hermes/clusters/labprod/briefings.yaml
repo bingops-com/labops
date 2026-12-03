@@ -6,6 +6,9 @@ spotify:
   client_id: eeb022b993b94aef94a3fcc529d89eac
   redirect_uri: http://127.0.0.1:8765/callback
 timezone: Europe/Paris
+personal_inbox:
+  enabled: true
+  discord_name: 「🧠」vide-tete
 music_briefing:
   enabled: true
   discord_name: 「🎧」music-discovery
@@ -51,6 +54,41 @@ production:
     infrastructure: '1340152721533308988'
     applications: '1340152752000729109'
 channels:
+  saas-ideas:
+    title: Cinq idées d'apps et SaaS à construire
+    heading: Cinq pistes à construire
+    discord_name: 「💡」saas-ideas
+    layout: ideas
+    color: 15641268
+    schedule: 56 7 * * *
+    max_items: 5
+    required_items: 5
+    previous_editions: 7
+    per_source_limit: 10
+    instructions: >-
+      Propose exactement cinq idées distinctes d'apps web ou SaaS réalisables par
+      un développeur solo en une à deux semaines de MVP. Privilégie des problèmes
+      concrets inspirés des demandes utilisateurs et projets réellement collectés.
+      Chaque idée doit citer un source_id différent. Le titre nomme le produit
+      proposé et non le titre de l'article. summary indique explicitement la cible
+      et le problème ; why indique un MVP concret et une hypothèse de monétisation.
+      Chaque why commence par « MVP : » puis contient « Revenu : ». Les idées et
+      tarifs sont des hypothèses à valider, jamais des preuves de demande, de marché
+      libre ou de rentabilité. Ne copie pas un projet présenté dans Show HN :
+      propose un angle différent lié au besoin observé. Varie les secteurs, avec
+      deux idées DevOps/infra maximum. Évite les concepts des sept éditions précédentes.
+      Ne fabrique aucun concurrent, chiffre d'affaires, étude de marché ou lien.
+      Si cinq sources utilisables ne sont pas disponibles, publie une édition vide
+      avec une explication claire plutôt qu'une sélection générique inventée.
+    feeds:
+      - name: Ask HN
+        url: https://hnrss.org/ask
+        tags: [besoin-utilisateur, productivite]
+      - name: Show HN
+        url: https://hnrss.org/show
+        tags: [produit, indie-hacking]
+    product_requests:
+      days: 14
   weather:
     heading: Antibes, aujourd’hui
     layout: weather

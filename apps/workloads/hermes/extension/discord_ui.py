@@ -157,7 +157,11 @@ def embed_for(briefing, channel, item=-1, *, store=None):
     else:
         embed = discord.Embed(title=clipped(channel.get("heading", channel["title"]), 100), description=safe(payload["summary"].split("\n⚠")[0], 120), color=channel.get("color", 0x7890AE))
         items = payload["items"]
-        specialized = ((channel.get("layout") == "weather" and weather_card(embed, items, store)) or
+        if channel.get('layout')=='ideas':
+            for i,entry in enumerate(items):
+                embed.add_field(name=f"{i+1:02}  {clipped(entry['title'],85)}",value=(safe(entry['summary'],220)+'\n'+
+                    safe(entry.get('why',''),180)+'\n'+f"[Inspiration]({entry['url']})"),inline=False)
+        specialized = (channel.get('layout')=='ideas' or (channel.get("layout") == "weather" and weather_card(embed, items, store)) or
                        (channel.get("layout") == "infrastructure" and infrastructure_card(embed, items, store)))
         if not specialized:
             for i, entry in enumerate(items[:3]):
