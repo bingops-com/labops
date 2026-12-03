@@ -25,7 +25,7 @@ spec = importlib.util.spec_from_file_location("labops_daily_test", HERE / "exten
 extension = importlib.util.module_from_spec(spec)
 sys.modules[spec.name] = extension
 spec.loader.exec_module(extension)
-from labops_daily_test.core import Store, canonical_url, channel_name, load_config, reconcile_jobs
+from labops_daily_test.core import Store, canonical_url, channel_name, load_config, reconcile_jobs, publication_hint
 from labops_daily_test import collectors
 from labops_daily_test.discord_ui import Runtime, attach, embed_for, view_for
 
@@ -38,6 +38,10 @@ def load_script(name, filename):
 
 
 class StateTests(unittest.TestCase):
+    def test_publication_feedback_explains_owned_validation_without_leaking_other_errors(self):
+        self.assertIn('une seule fois', publication_hint(ValueError('unknown or duplicate source_id')))
+        self.assertIn('180', publication_hint(ValueError('invalid item text lengths')))
+        self.assertNotIn('PRIVATE_TEST_VALUE', publication_hint(ValueError('upstream credential=PRIVATE_TEST_VALUE')))
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)

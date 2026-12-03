@@ -15,6 +15,20 @@ from zoneinfo import ZoneInfo
 KEY = re.compile(r"^[a-z][a-z0-9-]{0,39}$")
 PREFIX = "labops-daily:"
 ACTIONS = ("details", "save", "dismiss", "more", "less", "refresh", "ask")
+PUBLICATION_HINTS = {
+    'unknown or duplicate source_id': 'Utilise uniquement les source_id du contexte courant, chacun une seule fois. Un snapshot LabOps doit produire un seul item synthétique.',
+    'invalid item text lengths': 'Raccourcis les textes : title 1–180 caractères, summary 1–650, why 0–250. Puis republie.',
+    'source collection is stale; collect context again': 'Rappelle daily_briefing_context avant de publier : les sources ont plus de trois heures.',
+    'source was already published': 'Choisis une autre source du contexte courant : celle-ci a déjà été publiée.',
+    'summary must contain 1–1000 characters': 'Le résumé global doit contenir 1 à 1000 caractères.',
+    'select at most one sourced event per trend topic': 'Pour trends, sélectionne au plus une source par thème attribué par le collecteur : IA, DevOps et Crypto.',
+}
+
+
+def publication_hint(error):
+    # Only owned constant validation messages are exposed; upstream exceptions,
+    # URLs, IDs and arbitrary exception text never cross this boundary.
+    return PUBLICATION_HINTS.get(str(error), 'Briefing operation failed; check configuration and source health.')
 
 
 def parse_yaml(content):
@@ -124,6 +138,7 @@ def job_prompt(key, channel):
         "Mets les nuances utiles dans l'information concernée; évite les introductions répétitives. "
         "2. Appelle daily_briefing_publish avec channel, un summary concis et items "
         "(source_id, title, summary, why) sélectionnés dans les sources. "
+        "Chaque source_id ne peut apparaître qu'une fois : ne découpe pas un même snapshot en plusieurs items. "
         "Si les sources échouent ou n'apportent rien, indique-le sans inventer d'actualité. "
         "Ne publie pas ailleurs, n'envoie pas de message Discord avec d'autres outils. "
         "Ne crée pas de cron: la configuration Git les gère. Termine après publication."

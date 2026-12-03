@@ -210,6 +210,10 @@ les éditions, l'outbox, les messages permanents, les interactions idempotentes,
 les favoris, les scores de préférence et les tentatives CKA. Les URLs sans
 tracking et les identifiants de sources empêchent les doublons ; le modèle ne
 peut pas publier une URL inventée à la place d'une source collectée. Les sources
+ne peuvent apparaître qu’une fois dans une édition : LabOps synthétise son unique
+snapshot en un item. Les erreurs de validation connues donnent une consigne de
+correction au modèle ; le texte libre des erreurs externes n’est jamais exposé.
+Les sources
 déjà publiées sont exclues des nouvelles éditions, sauf météo, état et exercices
 explicitement configurés pour pouvoir être revisités.
 

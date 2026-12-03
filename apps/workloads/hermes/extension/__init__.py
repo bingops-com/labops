@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from . import collectors
-from .core import PREFIX, Store, load_config
+from .core import PREFIX, Store, load_config, publication_hint
 
 
 def register(ctx):
@@ -90,7 +90,7 @@ def register(ctx):
             try:
                 return json.dumps(_handler(params), ensure_ascii=False)
             except Exception as error:
-                return json.dumps(dict(ok=False, error=type(error).__name__, detail="Briefing operation failed; check configuration and source health."))
+                return json.dumps(dict(ok=False, error=type(error).__name__, detail=publication_hint(error) if _handler is publish else "Briefing operation failed; check configuration and source health."))
         ctx.register_tool(name=name, toolset="daily_briefing", handler=guarded,
                           schema=dict(name=name, description=description,
                                       parameters=dict(type="object", properties=properties, required=required, additionalProperties=False)))
