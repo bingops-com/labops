@@ -37,7 +37,12 @@ sauvegarde chiffrée existante. Ordre : stockage/snapshot → montages Git → u
 replica connecté → vérifier cron/carte. Aucun nouvel input manuel, DNS ou secret.
 La reprise ne recrée pas le salon et ne rejoue pas les éditions manquées.
 
-Vérifier le job `labops-briefing:saas-ideas`, 07:56 Paris et cinq champs/liens
+Vérifier le job `labops-daily:saas-ideas`, 07:56 Paris et cinq champs/liens
 sur la carte. Les tests couvrent filtrage des issues, équilibre des sources et
 refus des sélections partielles. Seule une génération réelle vérifie le modèle
 et la livraison.
+
+Mise en service le 3 décembre 2026 : trente sources ont été collectées sans
+erreur, dix de chaque type. Une génération Codex réelle a publié cinq pistes,
+avec cinq liens distincts, cinq champs visibles et les mentions MVP/Revenu
+présentes dans chacun. Le salon privé et l'horaire natif ont été vérifiés.
