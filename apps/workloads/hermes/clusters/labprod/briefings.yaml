@@ -36,6 +36,7 @@ production:
   category: labops
   discord_name: 「🚨」alertes
   archive:
+    remove: true
     category_id: '1340144815068938240'
     previous_name: 〔🚨〕 production
     name: 〔🗄️〕 archives

@@ -219,6 +219,8 @@ class ProductionRuntime:
             if len(matches)>1:raise ValueError('ambiguous notification destination')
             target=matches[0] if matches else await guild.create_text_channel(cfg['discord_name'],category=category,topic=marker,overwrites=category.overwrites)
         allowed={str(category.id),str(cfg.get('archive',{}).get('category_id',''))}
+        if str(target.id) in set(map(str,cfg.get('archive',{}).get('channel_ids',[]))):
+            raise ValueError('active notification destination cannot be a legacy retirement target')
         if not isinstance(target,discord.TextChannel) or str(target.category_id) not in allowed or (target.topic and target.topic!=marker):
             raise ValueError('refusing to adopt an unrelated notification channel')
         await target.edit(name=cfg['discord_name'],category=category,overwrites=category.overwrites,topic=marker,reason='Git-owned LabOps notification consolidation')
@@ -232,15 +234,30 @@ class ProductionRuntime:
         # Discord cache may still include the just-moved channel during this turn.
         if any(str(c.id) not in expected|{str(target.id)} for c in source.channels):
             raise ValueError('unmanaged channels remain in the legacy category')
+        legacy=[guild.get_channel(int(old_id)) for old_id in archive['channel_ids']]
+        for old in legacy:
+            if old is not None and (not isinstance(old,discord.TextChannel) or str(old.category_id)!=str(source.id)):
+                raise ValueError('legacy channel moved outside its expected archive')
+        if archive.get('remove',False):
+            # The owner explicitly retired this exact archive and its contents.
+            # Validate every target before the first deletion; never include the
+            # active notification channel or an unlisted/relocated channel.
+            for old in legacy:
+                if old is not None:
+                    try:await old.delete(reason='Owner requested removal of the legacy production archive')
+                    except discord.NotFound:pass
+            remaining=await guild.fetch_channels()
+            if any(getattr(c,'category_id',None)==source.id for c in remaining):
+                raise ValueError('archive is not empty; refusing to remove its category')
+            try:await source.delete(reason='Owner requested removal of the empty legacy archive category')
+            except discord.NotFound:pass
+            return
         owner=guild.get_member(int(self.config['discord']['owner_id'])) or await guild.fetch_member(int(self.config['discord']['owner_id']))
         readonly={guild.default_role:discord.PermissionOverwrite(view_channel=False),
                   owner:discord.PermissionOverwrite(view_channel=True,read_message_history=True,send_messages=False,send_messages_in_threads=False),
                   guild.me:discord.PermissionOverwrite(view_channel=True,read_message_history=True,send_messages=True,send_messages_in_threads=True,manage_channels=True)}
-        for old_id in archive['channel_ids']:
-            old=guild.get_channel(int(old_id))
+        for old in legacy:
             if old is None:continue
-            if not isinstance(old,discord.TextChannel) or str(old.category_id)!=str(source.id):
-                raise ValueError('legacy channel moved outside its expected archive')
             await old.edit(overwrites=readonly,reason='Keep historic notifications read-only')
         await source.edit(name=archive['name'],overwrites=readonly,reason='Preserve production history in archives')
 

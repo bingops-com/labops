@@ -86,8 +86,12 @@ visible name `status`. The production worker waits for the briefing worker's
 persisted category ID, preventing duplicate category creation on a fresh install.
 Its generated channel/thread identities are restored from SQLite or recovered
 by bot markers. Explicit legacy IDs only identify migration inputs: missing old
-channels/categories on a clean server are not prerequisites. The old production
-category is renamed Archives with read-only historic channels; no history is deleted.
+channels/categories on a clean server are not prerequisites. The old production/archive
+category and its three historical channels are explicitly retired through
+`production.archive.remove: true`. Retain those exact migration IDs when restoring
+an old snapshot, so the obsolete archive is not recreated. Active Discord channel
+and incident identities remain persisted; deleted legacy Discord history cannot
+be recovered from the Hermes SQLite backup.
 See PRODUCTION.md for replay, scope checks and owner-only critical mentions.
 The Git-owned `discord.retired_channels` list intentionally removes the exact
 former ai-news, devops-news and cka-training channels after verifying their managed

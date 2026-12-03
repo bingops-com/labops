@@ -71,9 +71,11 @@ Dans `〔🛟〕 labops`, `「📊」status` porte le bilan quotidien de 07:42,
 reste consacré aux versions et mises à jour. `labops-status` reste la clé interne
 du bilan, pour conserver sa carte, son historique et ses références. Les trois
 routes Alertmanager partagent une destination unique ; ce regroupement conserve
-l’ID du salon infrastructure, ses messages et ses fils de correction. La catégorie
-production est renommée `〔🗄️〕 archives`, avec ses trois anciens salons en lecture
-seule. Aucune copie ni suppression d’historique n’est effectuée.
+l’ID du salon infrastructure, ses messages et ses fils de correction. L’ancienne catégorie
+production/archives et ses trois anciens salons sont retirés à la demande du
+propriétaire. `production.archive.remove: true` conserve les IDs exacts de retrait
+pour éviter leur réapparition après restauration ; les historiques Discord de
+ces anciens salons sont supprimés. Les salons et fils actifs restent conservés.
 Le [runbook des alertes](PRODUCTION.md) possède cette migration idempotente.
 
 | Salon Discord | Heure Europe/Paris | Sources par défaut |

@@ -110,14 +110,23 @@ permissions privées de labops. Elle conserve tous ses messages, l’ID des deux
 incidents existants et le fil de correction déjà créé. Le bilan conserve son
 salon/message et seule sa présentation devient `「📊」status`.
 
-`production.archive` déclare l’ancienne catégorie production et les IDs exacts de
-criticals, applications et status. Le bot vérifie type, ancien nom/nom d’archive
-et absence de salon inattendu, puis renomme cette catégorie en `〔🗄️〕 archives`
-et applique la lecture seule aux trois anciens salons. Il ne supprime ni catégorie,
-ni message, ni fil. Une catégorie déjà renommée est acceptée ; une catégorie
-absente lors d’une reconstruction est simplement ignorée. Une ressource déplacée
-hors de son périmètre bloque sa modification. Administrateurs Discord exceptés,
-seuls le propriétaire et le bot voient ces archives privées.
+`production.archive` conserve les IDs de l’ancienne catégorie et de criticals,
+applications et status. **`remove: true` en demande explicitement la suppression**,
+après validation du type, du parent et du nom de la catégorie. Toute la liste est
+vérifiée avant le premier retrait ; un salon déplacé ou inattendu bloque sa
+suppression. Après retrait des trois salons, une nouvelle lecture Discord doit
+confirmer que la catégorie est vide avant son retrait. Un accusé perdu/une
+ressource déjà absente est accepté. Les IDs actifs ne peuvent pas figurer dans
+cette liste. Ne pas étendre ces IDs sans nouvelle demande explicite du propriétaire.
+
+Cette suppression retire aussi les messages, pièces jointes et fils des anciens
+salons Discord. Ces historiques webhook ne sont pas reconstituables à partir des
+snapshots SQLite de Hermes : ceux-ci ne sont pas une sauvegarde complète de Discord.
+Les incidents actuels, leur salon alertes, le bilan quotidien et software-updates
+ne font pas partie des retraits. Les IDs conservés sont des marqueurs de retrait,
+facultatifs sur un serveur neuf, et empêchent un ancien snapshot de rétablir les
+archives obsolètes. `remove: false` conserve l’ancien comportement d’archivage en
+lecture seule ; l’état Git actuellement demandé est bien `true`.
 
 Chaque nouvel incident reçoit un fil attaché à sa carte. Une création de fil dont
 l’accusé est perdu est retrouvée par l’ID de message, et les anciens fils de

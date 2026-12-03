@@ -129,8 +129,8 @@ monitoring must precede its ServiceMonitor/rule reconciliation. Safe verificatio
 reads target/rule statuses, aggregate metrics and bot-owned cards, without Secrets.
 
 Discord consolidation reuses the infrastructure channel's ID/messages/repair
-threads and the daily report's ID/message. The previous production category is
-renamed Archives; its three remaining historical channels become read-only,
-without deletion. The owning [notification runbook](../../apps/workloads/hermes/PRODUCTION.md#organisation-et-migration-discord)
+threads and the daily report's ID/message. The legacy production/archive category and its three historical channels are
+explicitly retired by the owner through `production.archive.remove: true`. Their
+Discord history is deleted; active incident/report/update channels are excluded. The owning [notification runbook](../../apps/workloads/hermes/PRODUCTION.md#organisation-et-migration-discord)
 describes identity guards, cold reconstruction and permissions. This migration
 adds no credential and changes no Kubernetes monitoring/storage lifecycle.
