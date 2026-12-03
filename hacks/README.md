@@ -61,43 +61,43 @@ inherits token creation and rotation from `argocd-system` through its
 GitOps-managed, least-privilege CronJob; do not inject the token into
 `pz-server` manually.
 
-### CKA controller adoption
+### KubeQuest controller adoption
 
 Run python3 hacks/migrate-kubequest-controller.py once from the retained Coder home,
-after the CKA Pod exists and before activating the controller. It requires an
+after the KubeQuest Pod exists and before activating the controller. It requires an
 empty lab, fences/stops the old local controller, retains a private snapshot,
 and verifies the copied Terraform/SQLite files before writing the production
 migration marker. It refuses an existing target or a repeated fenced transfer.
 A partial copy requires operator reconciliation, never automatic overwrite.
 See apps/workloads/kubequest/README.md for ownership and recovery.
 
-### CKA private recovery snapshot
+### KubeQuest private recovery snapshot
 
 Run python3 hacks/backup-kubequest-controller.py after a lab lifecycle operation has
 finished and before infrastructure maintenance. It copies SQLite online backup,
 Terraform state and current guest connection identities into the ignored
 retained-home backup scope (`.runtime/production-backups`, ignored at the
-repository root; CKA_BACKUP_DIRECTORY can override it), checks hashes internally and refuses a concurrent
+repository root; legacy `CKA_BACKUP_DIRECTORY` can override it), checks hashes internally and refuses a concurrent
 lifecycle change. Snapshot files are sensitive and must never be printed or
 committed. No VM disk or operator credential is included. Recovery must fence
 the active writer and reconcile live VM identities before restoring state.
 
-### CKA deployment-only release snapshot
+### KubeQuest deployment-only release snapshot
 
-Run python3 hacks/package-kubequest-release.py --source /path/to/cka --revision
+Run python3 hacks/package-kubequest-release.py --source /path/to/kubequest --revision
 FULL_COMMIT_SHA to refresh the seven declared Kubernetes manifests and source
 checksums in apps/workloads/kubequest/labprod. It uses immutable local Git objects,
 performs no deployment and exports no source code, solutions or credentials.
-See the CKA README for image pinning, ownership and reconstruction order.
+See the KubeQuest README for image pinning, ownership and reconstruction order.
 
-### CKA durable study progress
+### KubeQuest durable study progress
 
 After the Arcade cluster is provisioned with the cka_app managed role, run
 python3 hacks/bootstrap-kubequest-study.py --apply. It creates/adopts the generated
 role password and reconciles only cka/cka-database with the TLS URI and CA.
 It prints no credential and does not migrate data or restart applications.
-CNPG owns the role; Arcade backups own identity and CKA progress recovery.
-Apply the CKA db/001-study.sql migration through an operator connection before
+CNPG owns the role; Arcade backups own identity and KubeQuest progress recovery.
+Apply the KubeQuest db/001-study.sql migration through an operator connection before
 activating the web configuration. Regenerate credentials only through the
 owning helper, reconcile CNPG and roll the web after an authorized rotation.
 
@@ -127,7 +127,7 @@ preflight of the retained common restore clone. `--apply` executes the two
 idempotent upgrades and compares original credentials, independent balances,
 references and archives without printing records. Production requires
 `--target production --backup NAME --apply`, a fresh completed common backup
-and all three web writers frozen by GitOps. The CKA controller stays running.
+and all three web writers frozen by GitOps. The KubeQuest controller stays running.
 SQL capabilities are owned by arcade, not postgres. Source data and PVCs stay
 retained. See the current Arcade runbook for the authorized policy, maintenance,
 SSO claim boundary, backup restoration and reopening order.
@@ -139,16 +139,16 @@ created verification database is dropped afterward. Rows, passwords and dump
 contents never appear in output or files. This is not a new Barman physical
 recovery test; disk headroom and the Arcade runbook govern that separate step.
 
-### CKA email/session activation
+### KubeQuest email/session activation
 
 `bootstrap-kubequest-account-services.py --apply` privately creates the absent named
 account-services Secret from the selected Resend vault entry and a separately
 retained session-key file. Existing differing Secrets are refused. Restore the
 file from the backed-up Coder home before reconstructing a lost Secret.
-`migrate-kubequest-account-services.py` requires an immutable CKA source revision and
+`migrate-kubequest-account-services.py` requires an immutable KubeQuest source revision and
 a fresh completed canonical Backup; rehearse first, then explicitly select
 production. Its SQL transaction preserves users and learning state and never
-runs the progress reset. The [CKA runbook](../apps/workloads/kubequest/README.md) owns
+runs the progress reset. The [KubeQuest runbook](../apps/workloads/kubequest/README.md) owns
 full recovery, source paths, authorization and release order.
 
 ## Retired pz-bingops world

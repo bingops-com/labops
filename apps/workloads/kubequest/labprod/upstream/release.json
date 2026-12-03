@@ -1,12 +1,12 @@
 {
   "repository": "https://github.com/bingops-com/kubequest",
-  "revision": "0c2f4cf072f559e2617b54bdadbb68d2d64c4874",
+  "revision": "08f2b3148c6614d384fad1b0d2762c709c33e329",
   "sha256": {
     "kustomization.yaml": "4002faefddcc36361268513fd09b322537dcf3978683976c4f617c1da1f1e773",
     "namespace.yaml": "cd5fdbe3a52aaa22da28712b3d858da3874563f37bb6247937432a3c6bf25ff2",
     "storage.yaml": "334d3d3630a69cd6795b32d855a03e4dc11800aa0b6085b612080e6610a04d39",
-    "deployment.yaml": "393cc2b87258c34bd37454ad2abf69b532958ef67ba2125a1d715db268edeec7",
-    "controller.yaml": "c503f6516ca356018e3dfe77d30370795803a563a6ad43b4d46b37dd85b79c6f",
+    "deployment.yaml": "ab1dbbb003b0ccd759f4fbb86e2cd06e14b6e4a0a04d6f4a5cb7e073c81f638b",
+    "controller.yaml": "6910ace23acbe2d8990bd81096c144bda68219039adf7567c9b481e83b585acf",
     "transport.yaml": "dbbe788041ec790a391e56ec276c58dbc6bdbfd16e8dee5a6a233d3230c6ee1d",
     "service.yaml": "00e69d0f8bf9650897d0a8ce5bd752d0af608fc6bc178bf6e36ba468952076cf"
   }

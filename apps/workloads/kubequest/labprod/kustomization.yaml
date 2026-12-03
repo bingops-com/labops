@@ -6,4 +6,4 @@ resources:
   - upstream
   - redirect.yaml
 patches:
-  - path: identity.patch.yaml
+  - path: canonical-sso.patch.yaml

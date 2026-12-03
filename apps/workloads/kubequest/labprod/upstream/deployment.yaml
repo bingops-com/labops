@@ -37,21 +37,21 @@ spec:
             name: cka-privacy
             optional: true
         env:
-        - name: CKA_PUBLIC_ORIGIN
-          value: https://cka.lab.bingo
-        - name: CKA_OIDC_ISSUER
+        - name: KUBEQUEST_PUBLIC_ORIGIN
+          value: https://kubequest.lab.bingo
+        - name: KUBEQUEST_OIDC_ISSUER
           value: https://auth.lab.bingo/application/o/cka/
-        - name: CKA_OIDC_CLIENT_ID
+        - name: KUBEQUEST_OIDC_CLIENT_ID
           value: cka
-        - name: CKA_LAB_GROUP
+        - name: KUBEQUEST_LAB_GROUP
           value: cka-lab-users
-        - name: CKA_DATABASE_URL
+        - name: KUBEQUEST_DATABASE_URL
           valueFrom:
             secretKeyRef:
               name: cka-database
               key: uri
               optional: true
-        - name: CKA_CONTROL_ORIGIN
+        - name: KUBEQUEST_CONTROL_ORIGIN
           value: https://cka-controller.cka.svc.cluster.local:8443
         readinessProbe:
           httpGet:
@@ -136,7 +136,7 @@ spec:
             image: ghcr.io/bingops-com/cka-web:development
             command: [node, scripts/privacy-maintenance.mjs, --apply]
             env:
-            - name: CKA_MAINTENANCE_DATABASE_URL
+            - name: KUBEQUEST_MAINTENANCE_DATABASE_URL
               valueFrom:
                 secretKeyRef:
                   name: cka-database
