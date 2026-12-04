@@ -203,6 +203,9 @@ def embed_for(briefing, channel, item=-1, *, store=None):
                     texts=[('',entry['summary'],220),('\n**Pourquoi ça compte** · ',entry.get('why',''),180)]
                     if entry.get('action'):texts.append(('\n**À faire** · ',entry['action'],180))
                     signal=''
+                    if entry.get('retained_from'):
+                        verified=datetime.fromtimestamp(entry['retained_from'],ZoneInfo('Europe/Paris'))
+                        signal=f"\n**Dernière sélection vérifiée** · {verified.day} {MONTHS[verified.month]} {verified:%H:%M} Paris"
                     measured=[(metric,data) for metric,data in entry.get('radar',{}).items()
                               if isinstance(data,dict) and data.get('status')=='measured']
                     if measured:
@@ -217,7 +220,8 @@ def embed_for(briefing, channel, item=-1, *, store=None):
                     if len(value)>1024:
                         budget=(1024-len(signal+links)-sum(len(prefix) for prefix,_,_ in texts))//len(texts)
                         value=''.join(prefix+safe(text,max(1,min(limit,budget))) for prefix,text,limit in texts)+signal+links
-                    embed.add_field(name=f"{icon} {topic} · {KINDS.get(entry.get('kind','news'),'Actualité')} · {clipped(entry['title'], 85)}", value=value, inline=False)
+                    kind='Suivi' if entry.get('retained_from') else KINDS.get(entry.get('kind','news'),'Actualité')
+                    embed.add_field(name=f"{icon} {topic} · {kind} · {clipped(entry['title'], 85)}", value=value, inline=False)
                 else:
                     errors = store.get('source-errors:'+payload['channel'], []) if store else []
                     incomplete = any(e['source'].startswith(topic+' · ') for e in errors)

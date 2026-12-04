@@ -136,6 +136,8 @@ def load_config(path):
             raise ValueError(f"invalid schedule for {key}")
         if channel.get('radar_sampling',False) and (key!='trends' or not croniter.is_valid(channel.get('radar_schedule',''))):
             raise ValueError('invalid radar sampling schedule')
+        if 'retain_topics_hours' in channel and (key!='trends' or type(channel['retain_topics_hours']) is not int or not 0<=channel['retain_topics_hours']<=24):
+            raise ValueError('invalid verified trend retention')
         if not 1 <= channel.get("max_items", 5) <= 5:
             raise ValueError("max_items must be between 1 and 5")
         if channel.get('required_items',channel.get('max_items',5))!=channel.get('max_items',5):
@@ -267,11 +269,13 @@ class Store:
                 result.append(payload)
         return result
 
-    def enqueue(self, channel, summary, items, max_items=5, repeat_sources=False):
+    def enqueue(self, channel, summary, items, max_items=5, repeat_sources=False, *, retain_topics_hours=0,owner_id=None):
         if not isinstance(summary, str) or not 1 <= len(summary) <= 1000:
             raise ValueError("summary must contain 1–1000 characters")
         if not isinstance(items, list) or len(items) > max_items:
             raise ValueError("too many items")
+        if retain_topics_hours and (channel!='trends' or type(retain_topics_hours) is not int or not 0<retain_topics_hours<=24 or owner_id is None):
+            raise ValueError('invalid verified trend retention')
         clean, seen = [], set()
         with self.db() as db:
             for item in items:
@@ -294,6 +298,20 @@ class Store:
                         entry.update(kind=item.get('kind','news'),action=item.get('action',''),radar=source.get('radar',{}))
                 clean.append(entry)
                 seen.add(ident)
+            if retain_topics_hours:
+                # Retain previously delivered evidence, never turn a failed
+                # refresh into a new claim. Preserve its ORIGINAL selection time.
+                cutoff=time.time()-retain_topics_hours*3600
+                topics={entry['topic'] for entry in clean}
+                rows=db.execute("SELECT payload,created FROM briefings WHERE channel='trends' AND delivered=1 AND created>=? ORDER BY id DESC LIMIT 25",(cutoff,)).fetchall()
+                for previous in rows:
+                    for old in json.loads(previous['payload'])['items']:
+                        topic=old.get('topic');verified=old.get('retained_from',previous['created'])
+                        dismissed=db.execute('SELECT value FROM meta WHERE key=?',(f"dismissed-source:{owner_id}:{old['source_id']}",)).fetchone()
+                        if topic not in {'IA','DevOps','Crypto'} or topic in topics or verified<cutoff or (dismissed and json.loads(dismissed[0])):continue
+                        clean.append(dict(old,retained_from=verified,radar={}))
+                        topics.add(topic)
+                clean.sort(key=lambda e:('IA','DevOps','Crypto').index(e['topic']))
             payload = dict(channel=channel, summary=summary, items=clean)
             encoded = json.dumps(payload, sort_keys=True, ensure_ascii=False)
             digest = hashlib.sha256(encoded.encode()).hexdigest()
@@ -335,7 +353,8 @@ class Store:
             db.execute("INSERT OR REPLACE INTO boards VALUES(?,?,?,?)", (briefing["channel"], str(channel_id), str(message_id), ident))
             db.execute("UPDATE briefings SET delivered=1 WHERE channel=? AND id<=?", (briefing["channel"], ident))
             for item in briefing["payload"]["items"]:
-                db.execute("UPDATE sources SET published=? WHERE id=?", (time.time(), item["source_id"]))
+                if not item.get('retained_from'):
+                    db.execute("UPDATE sources SET published=? WHERE id=?", (time.time(), item["source_id"]))
 
     def interact(self, event_id, user, action, ident, item=-1):
         briefing = self.briefing(ident)

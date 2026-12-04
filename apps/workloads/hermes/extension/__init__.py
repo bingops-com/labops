@@ -55,8 +55,10 @@ def register(ctx):
         if errors:
             note = "\n⚠ Sources indisponibles : " + ", ".join(dict.fromkeys(error["source"] for error in errors))
             summary = summary[:650] + note[:350]
-        ident = store.enqueue(key, summary, params["items"], channel.get("max_items", 5), channel.get("repeat_sources", False))
-        return dict(ok=True, queued_briefing_id=ident)
+        ident = store.enqueue(key, summary, params["items"], channel.get("max_items", 5), channel.get("repeat_sources", False),
+                              retain_topics_hours=channel.get('retain_topics_hours',0),owner_id=config['discord']['owner_id'])
+        retained=[e['topic'] for e in store.briefing(ident)['payload']['items'] if e.get('retained_from')]
+        return dict(ok=True, queued_briefing_id=ident,retained_topics=retained)
 
     def archive(params):
         key = params["channel"]

@@ -97,6 +97,15 @@ pas une blockchain cassée ; corrélation et causalité de marché restent disti
 Les pistes sont des lectures et essais, pas des signaux d'achat. Une collecte
 partielle est signalée et distinguée d'une journée sans sujet vérifiable.
 
+`retain_topics_hours: 24` conserve, pour un thème sans nouvelle sélection, le
+dernier sujet déjà livré depuis moins de 24 heures. Il est marqué **Suivi** avec
+sa date de sélection d'origine ; il ne devient pas une actualité nouvellement
+vérifiée. Une republication conserve cette date sans prolonger les 24 heures,
+et ne remet pas ses anciens compteurs à l'heure courante. Une nouvelle sélection
+remplace toujours ce suivi. Un contenu ignoré par le propriétaire ne réapparaît
+pas. Passé ce délai, la rubrique revient à l'absence explicite de choix ; aucune
+rumeur ne remplit la case. Les sources restent dédupliquées pour les nouveaux items.
+
 Le diagnostic du 4 décembre a identifié une annonce Qwen 4 avec extrait RSS
 vide, sept échecs de lecture et un sujet DevOps dominant déjà publié la veille.
 Le nouveau chemin lit la page au lieu de demander au modèle de deviner depuis
