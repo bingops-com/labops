@@ -2,16 +2,38 @@
 import asyncio
 import logging
 import os
+import re
 import time
-from datetime import datetime
-from zoneinfo import ZoneInfo
+from datetime import date
 import discord
-from .discord_ui import safe
+from .discord_ui import MONTHS,safe
 from .spotify_client import SpotifyError
 from .spotify_music import Discovery,reconcile
 
 log=logging.getLogger(__name__)
 MARKER='labops-music:daily'
+SPOTIFY_GREEN=0x1DB954
+
+
+def release_date(value):
+    """Respect Spotify's year/month/day precision; never invent a release day."""
+    value=str(value or '')
+    try:
+        if re.fullmatch(r'\d{4}',value):return str(date(int(value),1,1).year)
+        if re.fullmatch(r'\d{4}-\d{2}',value):
+            day=date.fromisoformat(value+'-01')
+            return f'{MONTHS[day.month]} {day.year}'
+        day=date.fromisoformat(value)
+        return f'{day.day} {MONTHS[day.month]} {day.year}'
+    except ValueError:return ''
+
+
+def is_music_board(message):
+    # New cards keep the recovery identity in their persistent select, rather
+    # than exposing an internal marker in the footer. Recognize old cards too.
+    return (any(e.footer.text and e.footer.text.endswith(MARKER) for e in message.embeds)
+            or any(re.fullmatch(r'lm:track:[1-9]\d*',str(getattr(child,'custom_id','')))
+                   for row in message.components for child in getattr(row,'children',[])))
 
 
 def listing(tracks):
@@ -19,13 +41,20 @@ def listing(tracks):
 
 
 def card(edition):
-    embed=discord.Embed(title='🎧 Tes 5 découvertes du jour',description=listing(edition['tracks']),color=0x1DB954)
-    embed.set_footer(text=f"Spotify · {edition['day']} · édition {edition['id']} · {MARKER}")
+    tracks=edition['tracks']
+    embed=discord.Embed(title='🎧 Ta sélection musicale',
+        description=f"{len(tracks)} titres sélectionnés hors de tes playlists.",color=SPOTIFY_GREEN)
+    for i,track in enumerate(tracks):
+        released=release_date(track.get('date'))
+        link=f"[Écouter sur Spotify]({track['url']})"
+        embed.add_field(name=f"{i+1:02d}  {safe(track['title'],120)}",
+            value=safe(track['artist'],180)+'\n'+link+(f' · {released}' if released else ''),inline=False)
+    embed.set_footer(text=f"Sélection du {release_date(edition['day'])} · Spotify")
     view=discord.ui.View(timeout=None)
-    options=[discord.SelectOption(label=t['title'][:100],description=t['artist'][:100] or 'Spotify',value=str(i)) for i,t in enumerate(edition['tracks'])]
-    view.add_item(discord.ui.Select(placeholder='Choisir un titre · écouter ou donner ton avis',options=options,custom_id=f"lm:track:{edition['id']}"))
-    for action,label in [('refresh','Autres titres'),('history','Historique'),('favorites','Favoris')]:
-        view.add_item(discord.ui.Button(label=label,custom_id='lm:'+action,style=discord.ButtonStyle.secondary))
+    options=[discord.SelectOption(label=f"{i+1:02d} · {t['title']}"[:100],description=t['artist'][:100] or 'Spotify',value=str(i)) for i,t in enumerate(tracks)]
+    view.add_item(discord.ui.Select(placeholder='Un titre à garder ? Choisis-le ici',options=options,custom_id=f"lm:track:{edition['id']}",row=0))
+    for action,label,emoji in [('refresh','Autres titres','🔄'),('history','Historique','🗓️'),('favorites','Mes favoris','🔖')]:
+        view.add_item(discord.ui.Button(label=label,emoji=emoji,custom_id='lm:'+action,style=discord.ButtonStyle.secondary,row=1))
     return embed,view
 
 
@@ -69,7 +98,7 @@ class Runtime:
         if message and message.author.id!=self.bot.user.id:raise ValueError('foreign music message')
         if not message:
             async for candidate in self.channel.history(limit=50):
-                if candidate.author.id==self.bot.user.id and any(e.footer.text and e.footer.text.endswith(MARKER) for e in candidate.embeds):
+                if candidate.author.id==self.bot.user.id and is_music_board(candidate):
                     message=candidate;break
         if message:await message.edit(embed=embed,view=view,allowed_mentions=discord.AllowedMentions.none())
         else:message=await self.channel.send(embed=embed,view=view,allowed_mentions=discord.AllowedMentions.none())
@@ -136,7 +165,8 @@ class Runtime:
                 if not row or index<0:raise ValueError('unknown track')
                 track=json.loads(row[0])[index]
                 embed=discord.Embed(title=track['title'][:256],description=safe(track['artist'],180),url=track['url'],color=0x1DB954)
-                embed.set_footer(text='Spotify · sortie '+track['date'])
+                released=release_date(track.get('date'))
+                embed.set_footer(text='Spotify'+(' · Sortie : '+released if released else ''))
                 view=discord.ui.View(timeout=300)
                 view.add_item(discord.ui.Button(label='Écouter sur Spotify',url=track['url']))
                 for vote,label in [('save','Enregistrer'),('more','Plus de cet artiste'),('less','Moins de cet artiste')]:
@@ -144,7 +174,7 @@ class Runtime:
                 await interaction.followup.send(embed=embed,view=view,ephemeral=True)
             elif action in {'save','more','less'}:
                 self.music.state.vote(int(parts[2]),int(parts[3]),action)
-                await interaction.followup.send('Titre enregistré.' if action=='save' else 'Préférence enregistrée pour les prochaines sélections.',ephemeral=True)
+                await interaction.followup.send('Titre enregistré dans tes favoris Hubertnetes.' if action=='save' else 'Préférence enregistrée pour les prochaines sélections.',ephemeral=True)
             else:await interaction.followup.send('Action inconnue.',ephemeral=True)
         except SpotifyError as error:
             await interaction.followup.send('Sélection temporairement indisponible ('+error.code+'). La dernière édition est conservée.',ephemeral=True)

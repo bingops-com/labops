@@ -60,7 +60,12 @@ total d'appels par sélection, retries inclus.
 
 ## Affichage et interactions
 
-Un message permanent contient cinq liens Spotify avec les noms des artistes.
+Un message permanent présente cinq titres numérotés, chacun avec son artiste,
+un lien **Écouter sur Spotify** et sa date de sortie lorsqu'elle est disponible.
+Les dates sont en français et respectent la précision fournie par Spotify
+(année, mois ou jour). Le pied de carte indique la date de sélection, y compris
+dans l'historique ; les dates de sortie ne sont pas celles de la sélection.
+Le menu reprend les mêmes numéros pour retrouver un titre sans ambiguïté.
 Le worker édite ce même message ; les éditions intermédiaires après une absence
 ne sont pas publiées en rafale. Les anciennes éditions restent consultables
 90 jours et les favoris sont conservés sans expiration.
@@ -95,7 +100,10 @@ La réconciliation idempotente conserve la prochaine occurrence. Désactiver
 `/opt/data/integrations/spotify/music.sqlite3`, mode `0600`, contient éditions,
 préférences explicites, favoris et IDs du message/salon. Il est séparé du Store
 générique des briefings et n'est pas exposé dans ses outils, sources ou prompts.
-Le worker reprend un envoi interrompu par son marqueur sur les messages du bot.
+Le worker reprend un envoi interrompu par l'identifiant persistant du menu sur
+les messages du bot ; il reconnaît aussi l'ancien marqueur de pied de carte.
+Une mise à jour d'affichage repeint le même message avec l'édition existante,
+sans relire Spotify ni changer les titres, favoris ou préférences.
 L'état musical est couvert par le snapshot SQLite et la sauvegarde chiffrée
 existants. Un verrou POSIX privé partagé entre processus protège les rotations
 OAuth du cron, du gateway et du callback. Les `.lock` reconstructibles sont
