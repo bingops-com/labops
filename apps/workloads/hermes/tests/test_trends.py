@@ -2,6 +2,7 @@
 import copy
 import json
 import tempfile
+import time
 import types
 import unittest
 from datetime import datetime, timezone
@@ -156,6 +157,36 @@ class TrendTests(unittest.TestCase):
         self.assertIn('À explorer',field.name);self.assertIn('À faire',field.value)
         self.assertIn('1800',field.value);self.assertNotIn('999999',field.value)
         self.assertIn('[Source]('+url+')',field.value);self.assertLessEqual(len(field.value),1024)
+
+    def test_partial_refresh_retains_delivered_topic_with_original_age_and_expires_without_extending_it(self):
+        now=time.time()
+        source=self.store.sources('trends',[dict(title='Verified Crypto',url='https://example.com/crypto',topic='Crypto')])[0]
+        item=dict(source_id=source['source_id'],title='Verified Crypto',summary='Dated facts',why='Impact')
+        original=self.store.enqueue('trends','Original',[item],max_items=3)
+        self.store.delivered(original,123,456)
+        original_time=self.store.briefing(original)['created']
+        with patch('labops_daily_test.core.time.time',return_value=now+3600):
+            refreshed=self.store.enqueue('trends','Partial refresh',[],max_items=3,retain_topics_hours=24,owner_id='OWNER')
+            retained=self.store.briefing(refreshed)['payload']['items'][0]
+            self.assertEqual(retained['topic'],'Crypto');self.assertEqual(retained['retained_from'],original_time)
+            self.store.delivered(refreshed,123,456)
+            card=embed_for(self.store.briefing(refreshed),dict(layout='trends',title='Radar'),store=self.store)
+            field=next(f for f in card.fields if 'Crypto' in f.name)
+            self.assertIn('Suivi',field.name);self.assertIn('Dernière sélection vérifiée',field.value)
+        with patch('labops_daily_test.core.time.time',return_value=now+25*3600):
+            expired=self.store.enqueue('trends','Expired',[],max_items=3,retain_topics_hours=24,owner_id='OWNER')
+            self.assertEqual(self.store.briefing(expired)['payload']['items'],[])
+
+    def test_retention_never_restores_a_dismissed_topic_or_replaces_a_new_selection(self):
+        sources=self.store.sources('trends',[dict(title=str(i),url='https://example.com/'+str(i),topic='Crypto') for i in range(2)])
+        item=lambda s:dict(source_id=s['source_id'],title=s['title'],summary='Verified facts',why='Impact')
+        first=self.store.enqueue('trends','First',[item(sources[0])],max_items=3);self.store.delivered(first,123,456)
+        self.store.interact('DISMISS','OWNER','dismiss',first,0)
+        empty=self.store.enqueue('trends','No replacement',[],max_items=3,retain_topics_hours=24,owner_id='OWNER')
+        self.assertEqual(self.store.briefing(empty)['payload']['items'],[])
+        new=self.store.enqueue('trends','New verified source',[item(sources[1])],max_items=3,retain_topics_hours=24,owner_id='OWNER')
+        entries=self.store.briefing(new)['payload']['items']
+        self.assertEqual(len(entries),1);self.assertEqual(entries[0]['source_id'],sources[1]['source_id']);self.assertNotIn('retained_from',entries[0])
 
 
 class RetirementTests(unittest.IsolatedAsyncioTestCase):

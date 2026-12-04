@@ -148,6 +148,7 @@ channels:
     previous_editions: 7
     radar_sampling: true
     radar_schedule: 17 * * * *
+    retain_topics_hours: 24
     instructions: >-
       Radar personnel en français : cherche la sélection la plus utile pour chacun
       des trois thèmes IA, DevOps et Crypto, dans cet ordre, un sujet par thème.
@@ -192,6 +193,10 @@ channels:
       ne publie aucun item pour ce thème et indique-le dans le résumé. La carte
       affichera explicitement l'absence de sélection ; ne remplis jamais un quota.
       En cas de panne des sources, parle de veille incomplète, pas d'absence de news.
+      Pour une rubrique sans nouvelle sélection vérifiable, le système peut conserver
+      un choix déjà livré depuis moins de 24 heures avec le statut Suivi et sa date
+      d'origine. Ne le présente pas comme une nouveauté et ne republie pas sa source
+      pour contourner la déduplication ; la conservation est gérée par le système.
     trends:
       IA:
         queries: [AI, LLM, Claude, agents]
