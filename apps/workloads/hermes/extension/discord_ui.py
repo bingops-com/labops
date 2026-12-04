@@ -199,10 +199,19 @@ def embed_for(briefing, channel, item=-1, *, store=None):
             for topic, icon in [('IA', '🧠'), ('DevOps', '⚙️'), ('Crypto', '🔐')]:
                 entry = next((e for e in items if e.get('topic') == topic), None)
                 if entry:
+                    from .trends import KINDS
                     value = safe(entry['summary'], 220)+'\n**Pourquoi ça compte** · '+safe(entry.get('why', ''), 180)+f"\n[Source]({entry['url']})"
+                    if entry.get('action'):value+='\n**À faire** · '+safe(entry['action'],180)
+                    measured=[(metric,data) for metric,data in entry.get('radar',{}).items()
+                              if isinstance(data,dict) and data.get('status')=='measured']
+                    if measured:
+                        metric,data=measured[0]
+                        unit=dict(stars='étoiles GitHub',points='points HN',comments='commentaires HN').get(metric,metric)
+                        value+=f"\n**Signal observé** · {number(data['delta'])} {unit} en {number(data['hours'])} h"
+                        if data.get('accelerating'):value+=' · accélération mesurée'
                     if entry.get('discussion_url'):
                         value += f" · [Discussion HN]({entry['discussion_url']})"
-                    embed.add_field(name=f"{icon} {topic} · {clipped(entry['title'], 85)}", value=value, inline=False)
+                    embed.add_field(name=f"{icon} {topic} · {KINDS.get(entry.get('kind','news'),'Actualité')} · {clipped(entry['title'], 85)}", value=value, inline=False)
                 else:
                     errors = store.get('source-errors:'+payload['channel'], []) if store else []
                     incomplete = any(e['source'].startswith(topic+' · ') for e in errors)

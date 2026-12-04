@@ -119,6 +119,15 @@ upstream lookup failure have separate states; only the dedicated Actions connect
 can dispatch the owner-selected workflow. Rebuilding the bot does not authorize or
 replay a software upgrade.
 
+The Trends radar reuses the main Store's `trend_observations` table. Restore it
+before reconciling the native `labops-radar:sample` no-agent schedule, with the
+Git-owned script mounted read-only under `scripts/labops-trends`. Its public
+hourly counters need no new credential; expanded daily search uses the existing
+Hermes web provider and fails explicitly when unavailable. No PostgreSQL or
+Kubernetes CronJob is added. A fresh database rebuilds its measurement history;
+it cannot claim acceleration before enough elapsed observations. See the
+[Trends runbook](../apps/workloads/hermes/TRENDS.md) for limits and pause/recovery.
+
 For optional Spotify authorization, restore the latest grant/rotation from the
 encrypted Hermes PVC snapshot before starting one replica. The hosted callback
 uses the existing `lab.bingo` DNS/tunnel and an exact-path LAN Ingress with its

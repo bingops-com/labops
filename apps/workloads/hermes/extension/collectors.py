@@ -309,10 +309,10 @@ def cluster_status(config):
                  published=datetime.now(timezone.utc).isoformat(), excerpt=json.dumps(compact_observation(result)), tags=["labprod"], source="Kubernetes observer (read-only)")]
 
 
-def collect(channel):
+def collect(channel, *, store=None):
     if "trends" in channel:
         from .trends import collect as collect_trends
-        rows, errors = collect_trends(channel["trends"])
+        rows, errors = collect_trends(channel["trends"],store=store)
         for row in rows:
             row["seen_at"] = time.time()
         return rows, errors

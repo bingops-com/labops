@@ -146,15 +146,31 @@ channels:
     schedule: 34 7 * * *
     max_items: 3
     previous_editions: 7
+    radar_sampling: true
+    radar_schedule: 17 * * * *
     instructions: >-
-      Veille éditoriale en français : un événement majeur au maximum pour chacun
-      des trois thèmes IA, DevOps et Crypto, dans cet ordre. Il ne s'agit pas d'une
-      liste de nouveautés ni de releases : repère le changement de fond à ne pas
-      manquer. Compare les candidats des dernières 48 heures selon impact concret,
+      Radar personnel en français : cherche la sélection la plus utile pour chacun
+      des trois thèmes IA, DevOps et Crypto, dans cet ordre, un sujet par thème.
+      Distingue kind=news (actualité importante), kind=emerging (tendance émergente
+      étayée par des signaux) et kind=opportunity (piste concrète à tester ou apprendre).
+      Pour chaque sujet, action propose une lecture ou un essai précis et réaliste,
+      sans lancer aucune opération. Une opportunité exige une action non vide.
+      Ne limite pas le radar aux annonces spectaculaires : une évolution utile et
+      documentée peut être à explorer. Compare les candidats des dernières 48 heures selon impact concret,
       nouveauté, ampleur, qualité des preuves et signaux de discussion mesurés.
       Les points et commentaires HN mesurent cette communauté seulement ; ils
       ne représentent ni tout le marché, ni X, ni une preuve de vérité.
       Un fait majeur documenté reste pertinent sans popularité HN.
+      Utilise les métriques radar uniquement lorsqu'elles sont mesurées : building_history
+      et history_unavailable signifient inconnu, jamais zéro. Un total d'étoiles n'est
+      pas une accélération ni une preuve d'utilisateurs. Une accélération exige trois
+      observations espacées ; deux mesurent seulement une croissance. Aucun score
+      global sur 100 ne doit être inventé à partir de critères non mesurés. Classe
+      impact, adoption, nouveauté et confirmations avec leurs preuves et incertitudes.
+      Recherche des confirmations dans les autres sources du contexte ; deux reprises
+      d'un même communiqué ne sont pas deux confirmations indépendantes. Les extraits
+      article sont les textes lus, pas seulement des titres. Un projet observé aujourd'hui
+      n'est pas nécessairement créé ou publié aujourd'hui : regarde created_at.
       Écarte tutoriels, petites mises à jour, contenu promotionnel, prédictions de
       prix, listes de tokens et rumeurs non corroborées. Un sujet déjà traité
       dans les sept éditions précédentes exige une évolution substantielle.
@@ -178,19 +194,36 @@ channels:
       En cas de panne des sources, parle de veille incomplète, pas d'absence de news.
     trends:
       IA:
-        queries: [AI, LLM]
+        queries: [AI, LLM, Claude, agents]
+        read_articles: true
+        require_relevance: true
+        github_queries: ['topic:llm stars:>200']
+        web_search: 'important AI models agents announcements site:anthropic.com OR site:huggingface.co OR site:openai.com OR site:blog.google'
+        search_domains: [anthropic.com, huggingface.co, openai.com, blog.google]
         feeds:
           - {name: OpenAI, url: 'https://openai.com/news/rss.xml', tags: [IA]}
           - {name: Google AI, url: 'https://blog.google/technology/ai/rss/', tags: [IA]}
           - {name: Hugging Face, url: 'https://huggingface.co/blog/feed.xml', tags: [IA]}
       DevOps:
-        queries: [Kubernetes, cloud]
+        queries: [Kubernetes, DevOps, AWS, cloud]
+        read_articles: true
+        require_relevance: true
+        github_queries: ['topic:kubernetes stars:>100']
+        web_search: 'major cloud Kubernetes DevOps security announcements site:aws.amazon.com OR site:cloud.google.com OR site:kubernetes.io OR site:blog.cloudflare.com'
+        search_domains: [aws.amazon.com, cloud.google.com, kubernetes.io, blog.cloudflare.com, cncf.io]
         feeds:
           - {name: Kubernetes, url: 'https://kubernetes.io/feed.xml', tags: [DevOps]}
           - {name: Cloudflare, url: 'https://blog.cloudflare.com/rss/', tags: [DevOps]}
           - {name: CNCF, url: 'https://www.cncf.io/feed/', tags: [DevOps]}
+          - {name: AWS News, url: 'https://aws.amazon.com/blogs/aws/feed/', tags: [DevOps]}
+          - {name: Google Cloud, url: 'https://cloud.google.com/feeds/gcp-release-notes.xml', tags: [DevOps]}
       Crypto:
-        queries: [cryptography, bitcoin]
+        queries: [cryptography, bitcoin, Ethereum, DeFi]
+        read_articles: true
+        require_relevance: true
+        github_queries: ['topic:defi stars:>100']
+        web_search: 'cryptocurrency protocol security adoption regulation announcements site:blog.ethereum.org OR site:bitcoinops.org OR site:nist.gov OR site:sec.gov OR site:cftc.gov'
+        search_domains: [blog.ethereum.org, bitcoinops.org, nist.gov, sec.gov, cftc.gov]
         feeds:
           - {name: Ethereum Foundation, url: 'https://blog.ethereum.org/feed.xml', tags: [Crypto]}
           - {name: Bitcoin Optech, url: 'https://bitcoinops.org/feed.xml', tags: [Crypto]}

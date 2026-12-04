@@ -203,6 +203,9 @@ extraVolumeMounts:
   - name: briefing-extension
     mountPath: /opt/data/scripts/labops-inbox
     readOnly: true
+  - name: briefing-extension
+    mountPath: /opt/data/scripts/labops-trends
+    readOnly: true
   - name: observer-token
     mountPath: /var/run/hermes-observer
     readOnly: true
