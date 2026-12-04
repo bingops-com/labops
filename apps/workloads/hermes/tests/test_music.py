@@ -143,7 +143,39 @@ class MusicDiscordTests(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(owner.followup.send.call_args.kwargs['ephemeral'])
 
     async def test_card_has_exactly_five_links_and_bounded_controls(self):
-        tracks=[dict(id=ident(i),title='TEST_ONLY_TITLE',artist='TEST_ONLY_ARTIST',url='https://open.spotify.com/track/'+ident(i)) for i in range(5)]
+        tracks=[dict(id=ident(i),title='TEST_ONLY_TITLE'*20,artist='TEST_ONLY_ARTIST'*20,url='https://open.spotify.com/track/'+ident(i),date='2026-11') for i in range(5)]
         embed,view=music_ui.card(dict(id=1,day='2026-12-03',tracks=tracks))
-        self.assertEqual(embed.description.count('https://open.spotify.com/track/'),5)
-        self.assertLess(len(embed.description),4096);self.assertEqual(len(view.children),4)
+        self.assertEqual(sum(f.value.count('https://open.spotify.com/track/') for f in embed.fields),5)
+        self.assertEqual(len(embed.fields),5);self.assertLess(len(embed),6000)
+        self.assertTrue(all(not f.inline and len(f.name)<=256 and len(f.value)<=1024 for f in embed.fields))
+        self.assertIn('nov. 2026',embed.fields[0].value)
+        self.assertIn('3 déc. 2026',embed.footer.text)
+        self.assertNotIn(music_ui.MARKER,embed.footer.text)
+        self.assertEqual(len(view.children),4)
+        self.assertTrue(all(len(o.label)<=100 and len(o.description)<=100 for o in view.children[0].options))
+
+    async def test_french_release_dates_preserve_partial_precision_and_unknown_dates_stay_absent(self):
+        for value,expected in [('2026','2026'),('2026-11','nov. 2026'),('2026-12-03','3 déc. 2026'),('', ''),(None,''),('2026-02-30',''),('2026-13','')]:
+            self.assertEqual(music_ui.release_date(value),expected)
+
+    async def test_lost_message_state_recovers_new_or_legacy_card_without_duplicate_send(self):
+        import os
+        from unittest.mock import patch
+        for legacy in [False,True]:
+            with self.subTest(legacy=legacy),tempfile.TemporaryDirectory() as temporary:
+                config=dict(timezone='Europe/Paris',discord=dict(owner_id='1',guild_id='2'),music_briefing=dict(enabled=True))
+                bot=SimpleNamespace(user=SimpleNamespace(id=42))
+                with patch.dict(os.environ,{'HERMES_HOME':temporary}):runtime=music_ui.Runtime(bot,config,Mock())
+                tracks=[dict(id=ident(i),title='TEST_ONLY_TITLE',artist='TEST_ONLY_ARTIST',url='https://open.spotify.com/track/'+ident(i)) for i in range(5)]
+                edition=dict(id=1,day='2026-12-03',tracks=tracks)
+                embed,_=music_ui.card(edition)
+                if legacy:embed.set_footer(text='Spotify · '+music_ui.MARKER)
+                components=[] if legacy else [SimpleNamespace(children=[SimpleNamespace(custom_id='lm:track:1')])]
+                message=SimpleNamespace(id=123,author=bot.user,embeds=[embed],components=components,edit=AsyncMock())
+                foreign=SimpleNamespace(id=124,author=SimpleNamespace(id=99),embeds=[embed],components=components)
+                async def history(**kwargs):
+                    for candidate in [foreign,message]:yield candidate
+                runtime.channel=SimpleNamespace(history=history,send=AsyncMock())
+                await runtime.publish(edition)
+                runtime.channel.send.assert_not_awaited();message.edit.assert_awaited_once()
+                self.assertEqual(runtime.music.state.get('message'),'123')
