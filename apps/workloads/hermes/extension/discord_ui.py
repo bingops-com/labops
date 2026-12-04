@@ -200,17 +200,23 @@ def embed_for(briefing, channel, item=-1, *, store=None):
                 entry = next((e for e in items if e.get('topic') == topic), None)
                 if entry:
                     from .trends import KINDS
-                    value = safe(entry['summary'], 220)+'\n**Pourquoi ça compte** · '+safe(entry.get('why', ''), 180)+f"\n[Source]({entry['url']})"
-                    if entry.get('action'):value+='\n**À faire** · '+safe(entry['action'],180)
+                    texts=[('',entry['summary'],220),('\n**Pourquoi ça compte** · ',entry.get('why',''),180)]
+                    if entry.get('action'):texts.append(('\n**À faire** · ',entry['action'],180))
+                    signal=''
                     measured=[(metric,data) for metric,data in entry.get('radar',{}).items()
                               if isinstance(data,dict) and data.get('status')=='measured']
                     if measured:
                         metric,data=measured[0]
                         unit=dict(stars='étoiles GitHub',points='points HN',comments='commentaires HN').get(metric,metric)
-                        value+=f"\n**Signal observé** · {number(data['delta'])} {unit} en {number(data['hours'])} h"
-                        if data.get('accelerating'):value+=' · accélération mesurée'
+                        signal=f"\n**Signal observé** · {number(data['delta'])} {unit} en {number(data['hours'])} h"
+                        if data.get('accelerating'):signal+=' · accélération mesurée'
+                    links=f"\n[Source]({entry['url']})"
                     if entry.get('discussion_url'):
-                        value += f" · [Discussion HN]({entry['discussion_url']})"
+                        links += f" · [Discussion HN]({entry['discussion_url']})"
+                    value=''.join(prefix+safe(text,limit) for prefix,text,limit in texts)+signal+links
+                    if len(value)>1024:
+                        budget=(1024-len(signal+links)-sum(len(prefix) for prefix,_,_ in texts))//len(texts)
+                        value=''.join(prefix+safe(text,max(1,min(limit,budget))) for prefix,text,limit in texts)+signal+links
                     embed.add_field(name=f"{icon} {topic} · {KINDS.get(entry.get('kind','news'),'Actualité')} · {clipped(entry['title'], 85)}", value=value, inline=False)
                 else:
                     errors = store.get('source-errors:'+payload['channel'], []) if store else []

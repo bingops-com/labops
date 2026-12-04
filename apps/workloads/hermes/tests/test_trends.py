@@ -141,6 +141,22 @@ class TrendTests(unittest.TestCase):
             rows,errors=collect(config,store=self.store,sample_only=True)
         self.assertEqual(rows,[]);self.assertEqual(errors,[]);feed.assert_not_called();search.assert_not_called()
 
+    def test_published_card_uses_source_metrics_and_keeps_long_links_intact_within_discord_limits(self):
+        url='https://example.com/'+('a'*470)
+        source=self.store.sources('trends',[dict(title='Observed project',url=url,topic='DevOps',
+            excerpt=json.dumps(dict(article='Verified project description')),discussion_url='https://news.ycombinator.com/item?id=42',
+            radar=dict(stars=dict(status='measured',delta=1800,hours=24,accelerating=True)))])[0]
+        item=dict(source_id=source['source_id'],title='Observed project',summary='Verified fact. '*40,why='Practical impact. '*13,
+                  action='Read the documentation. '*7,kind='opportunity',radar=dict(stars=dict(delta=999999)))
+        validate_items(self.store,[item])
+        ident=self.store.enqueue('trends','One useful project',[item],max_items=3)
+        edition=self.store.briefing(ident)
+        card=embed_for(edition,dict(layout='trends',title='Radar'),store=self.store)
+        field=next(f for f in card.fields if 'DevOps' in f.name)
+        self.assertIn('À explorer',field.name);self.assertIn('À faire',field.value)
+        self.assertIn('1800',field.value);self.assertNotIn('999999',field.value)
+        self.assertIn('[Source]('+url+')',field.value);self.assertLessEqual(len(field.value),1024)
+
 
 class RetirementTests(unittest.IsolatedAsyncioTestCase):
     async def test_only_exact_ids_in_managed_category_with_matching_topic_can_be_deleted(self):
