@@ -22,6 +22,9 @@ PUBLICATION_HINTS = {
     'source was already published': 'Choisis une autre source du contexte courant : celle-ci a déjà été publiée.',
     'summary must contain 1–1000 characters': 'Le résumé global doit contenir 1 à 1000 caractères.',
     'select at most one sourced event per trend topic': 'Pour trends, sélectionne au plus une source par thème attribué par le collecteur : IA, DevOps et Crypto.',
+    'trend article text is missing; select a verified source': 'Cette source ne contient pas de texte vérifié. Choisis une autre source du contexte, sans déduire les faits du titre.',
+    'trend opportunity requires a concrete reading or experiment': 'Une piste à explorer exige action : une lecture ou un essai précis, sans exécuter d’opération.',
+    'invalid trend kind or action': 'Pour trends, kind doit être news, emerging ou opportunity ; action doit rester sous 180 caractères.',
 }
 
 
@@ -131,6 +134,8 @@ def load_config(path):
         from croniter import croniter
         if not croniter.is_valid(channel["schedule"]):
             raise ValueError(f"invalid schedule for {key}")
+        if channel.get('radar_sampling',False) and (key!='trends' or not croniter.is_valid(channel.get('radar_schedule',''))):
+            raise ValueError('invalid radar sampling schedule')
         if not 1 <= channel.get("max_items", 5) <= 5:
             raise ValueError("max_items must be between 1 and 5")
         if channel.get('required_items',channel.get('max_items',5))!=channel.get('max_items',5):
@@ -192,6 +197,8 @@ def reconcile_jobs(config, api):
     for name, job in jobs.items():
         if name not in active and job.get("enabled", True):
             api.pause_job(job["id"], reason="removed from Git")
+    from .trend_radar import reconcile as reconcile_radar
+    reconcile_radar(config,api)
 
 
 class Store:
@@ -283,6 +290,8 @@ class Store:
                 entry.update(source_id=ident, url=source["url"], tags=source.get("tags", [channel]))
                 if source.get("topic"):
                     entry.update(topic=source["topic"], discussion_url=source.get("discussion_url", ""))
+                    if channel=='trends':
+                        entry.update(kind=item.get('kind','news'),action=item.get('action',''),radar=source.get('radar',{}))
                 clean.append(entry)
                 seen.add(ident)
             payload = dict(channel=channel, summary=summary, items=clean)

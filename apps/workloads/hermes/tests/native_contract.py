@@ -55,10 +55,13 @@ def main():
         inbox = sys.modules[loaded.module.__name__ + ".inbox"]
         inbox.reconcile(config, jobs)
         first = jobs.list_jobs(include_disabled=True)
-        assert len(first) == len(config["channels"])+2
+        assert len(first) == len(config["channels"])+3
         musical = next(j for j in first if j["name"]==music.JOB)
         assert musical["no_agent"] is True and musical["script"]==music.SCRIPT
         assert musical["enabled_toolsets"]==[]
+        radar=sys.modules[loaded.module.__name__+'.trend_radar']
+        sampling=next(j for j in first if j['name']==radar.JOB)
+        assert sampling['no_agent'] is True and sampling['script']==radar.SCRIPT and sampling['enabled_toolsets']==[]
         slots = {job["id"]: job["next_run_at"] for job in first}
         core.reconcile_jobs(config, jobs)
         music.reconcile(config, jobs)
@@ -71,6 +74,7 @@ def main():
         import json
         from cron.scheduler import _run_no_agent_job
         disabled=json.loads(json.dumps(config));disabled['music_briefing']['enabled']=False;disabled['personal_inbox']['enabled']=False
+        disabled['channels']['trends']['radar_sampling']=False
         disabled_path=home/'music-disabled.json';disabled_path.write_text(json.dumps(disabled))
         script_directory=home/'scripts/labops-music'
         shutil.copytree(ROOT/'extension',script_directory,ignore=shutil.ignore_patterns('__pycache__'))
@@ -82,6 +86,9 @@ def main():
         with patch.dict(os.environ,{'BRIEFING_CONFIG':str(disabled_path)}):
             ok,_,output,error=_run_no_agent_job(dict(inbox_job,script=str(script_directory/'inbox.py'),interpreter=sys.executable),inbox_job['id'],inbox.TICK,None)
         assert ok and json.loads(output)['disabled'] is True, error or output
+        with patch.dict(os.environ,{'BRIEFING_CONFIG':str(disabled_path)}):
+            ok,_,output,error=_run_no_agent_job(dict(sampling,script=str(script_directory/'trend_radar.py'),interpreter=sys.executable),sampling['id'],radar.JOB,None)
+        assert ok and json.loads(output)['disabled'] is True,error or output
         # Exercise the actual owner callback with real native job validation.
         # Only Discord transport is mocked, and all state lives in this temporary home.
         from types import SimpleNamespace

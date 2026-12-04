@@ -14,6 +14,8 @@ def check(documents):
     assert script_mount['name']=='briefing-extension' and script_mount['readOnly'] is True
     inbox_mount=next(m for m in pod['containers'][0]['volumeMounts'] if m['mountPath']=='/opt/data/scripts/labops-inbox')
     assert inbox_mount['name']=='briefing-extension' and inbox_mount['readOnly'] is True
+    radar_mount=next(m for m in pod['containers'][0]['volumeMounts'] if m['mountPath']=='/opt/data/scripts/labops-trends')
+    assert radar_mount['name']=='briefing-extension' and radar_mount['readOnly'] is True
     assert pod["automountServiceAccountToken"] is False
     assert pod["securityContext"]["runAsNonRoot"]
     maps = {doc["metadata"]["name"] for doc in docs if doc["kind"] == "ConfigMap"}

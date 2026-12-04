@@ -81,7 +81,7 @@ Le [runbook des alertes](PRODUCTION.md) possède cette migration idempotente.
 | Salon Discord | Heure Europe/Paris | Sources par défaut |
 | --- | --- | --- |
 | `「🌤️」weather` | 07:30 | Open-Meteo, Antibes, quatre jours |
-| `「🔥」trends` | 07:34 | Un événement majeur par thème IA, DevOps et Crypto ; annonces et discussions publiques mesurées |
+| `「🔥」trends` | 07:34 | Radar IA, DevOps et Crypto : actualité, tendance émergente ou piste à explorer ; signaux suivis chaque heure |
 | `「📊」status` | 07:42 | API Kubernetes et Applications Argo, en lecture seule |
 | `「📦」software-updates` | 07:46 | Releases stables des composants déclarés dans Git |
 | `「🇸🇬」singapore-jobs` | 07:50 | Recherche publique MyCareersFuture |
