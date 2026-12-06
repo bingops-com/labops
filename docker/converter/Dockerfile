@@ -18,7 +18,10 @@ ENV SOURCE_COMMIT=5f014fb6fc9fadf17ac226741dd25058a6092c96 \
     PUB_DONATION_URL="" \
     PUB_STRIPE_KEY="" \
     PUB_DISABLE_FAILURE_BLOCKS=false
-RUN bun install --frozen-lockfile && bun run build
+COPY customize.mjs Dockerfile Caddyfile /app/labops-build/
+RUN bun /app/labops-build/customize.mjs \
+    && tar -czf /tmp/converter-source.tar.gz -C /app . \
+    && bun install --frozen-lockfile && bun run build
 
 FROM caddy:2.11.7-alpine@sha256:e70b164da81ef698b3ad19af799ea6086ce6d9e48ed4079eb9fe26f6fbf14ee5
 # Drop the upstream binary's privileged-port file capability at image build time.
@@ -26,6 +29,7 @@ RUN cp /usr/bin/caddy /usr/local/bin/caddy-unprivileged
 COPY Caddyfile /etc/caddy/Caddyfile
 COPY --from=builder /app/build /srv
 COPY --from=builder /app/LICENSE /srv/LICENSE.txt
+COPY --from=builder /tmp/converter-source.tar.gz /srv/source.tar.gz
 USER 1000:1000
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \

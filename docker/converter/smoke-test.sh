@@ -19,3 +19,4 @@ docker exec "$container_id" wget -qO- http://127.0.0.1:8080/healthz | grep -x ok
 docker exec "$container_id" wget -qO- http://127.0.0.1:8080/ | grep -i '<!doctype html>' >/dev/null
 docker exec "$container_id" wget -qO- http://127.0.0.1:8080/LICENSE.txt | grep 'GNU AFFERO GENERAL PUBLIC LICENSE' >/dev/null
 docker exec "$container_id" wget -SO /dev/null http://127.0.0.1:8080/ 2>&1 | grep -i 'Cross-Origin-Embedder-Policy: credentialless' >/dev/null
+docker exec "$container_id" tar -xOf /srv/source.tar.gz ./src/routes/+layout.svelte | grep 'if (!DISABLE_ALL_EXTERNAL_REQUESTS) useVertdSizeLimit();' >/dev/null
