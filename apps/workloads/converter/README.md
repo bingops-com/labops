@@ -1,94 +1,121 @@
-# File converter
+# File converter and DOCX to PDF
 
-`https://convert.lab.bingo` serves VERT, a general file converter for images,
-audio, documents and browser-supported video formats. `converter-labprod`
-reconciles `clusters/labprod` from LabOps `master` into namespace `converter`.
-The directory at `lab.bingo` links to it and Gatus checks its public health URL.
-The public Status page supplies its description and link from the tracked
-Status values file; its availability history starts at the first Gatus check.
+`https://convert.lab.bingo` runs ConvertX v0.20.0 with LibreOffice, including
+Word DOCX → PDF. Select **pdf** and **libreoffice**, convert, then download.
+Files are uploaded to LabOps for conversion. The former VERT browser converter
+did not support PDF output and is no longer the production runtime.
 
-## Processing, access and state
+`converter-labprod` reconciles `clusters/labprod` from LabOps `master` into the
+existing namespace. Argo CD owns the workload, SSO declaration, Service,
+Ingress, tunnel route and TLS certificate. Terraform retains the existing
+`cloudflare_record.lab_tunnel_routes["convert.lab.bingo"]` CNAME. This
+replacement needs no DNS, namespace, certificate or secret replacement.
 
-Conversions run on the visitor's device using WebAssembly and browser codecs.
-The web server serves static assets only: it has no upload/conversion API,
-database, user accounts, operator UI or PVC. Files and conversion history are
-intentionally disposable browser state. Download results before closing the
-tab; the server cannot recover them. Memory, performance and supported video
-codecs depend on the browser/device. Server-side video fallback is disabled;
-unsupported conversions remain unavailable rather than uploading to a daemon.
+## Access and processing
 
-Application SSO, privileged Authentik group, CNPG and data backups are not
-applicable: the public server has no writable or privileged application route.
-No document is sent to LabOps or a third-party conversion service. Build-time
-external-request disabling removes analytics, donations and the official
-video service; a same-origin CSP also blocks external connections. COOP/COEP
-allow isolated WebAssembly workers. Browser settings are disposable; no account
-or credential is needed. The Pod runs as UID 1000 with a read-only root, no
-capabilities and no ServiceAccount token. Its bounded emptyDir volumes hold only
-disposable runtime data.
+The existing Service exposes only Caddy on 8080. Both Cloudflare Tunnel and
+Traefik use that Service. Caddy sends Authentik protocol paths to the embedded
+outpost and gates all other requests through forward auth before proxying to
+ConvertX on 3000 in the same Pod. `/healthz` alone bypasses SSO to check the
+origin's `/healthcheck`; Gatus and Status keep their existing monitor.
 
-## Ownership and reconstruction
+The shared tracked blueprint owns provider `ConvertX proxy` in `forward_single`
+mode, application `convertx` and group `convertx-admins`, containing only
+`bingops`. Access also requires the active owner's exact username and email.
+It retains the existing Dev, Notes and ROM request outpost registrations.
+There is no public Service port for the ConvertX origin. The current Flannel
+installation has no network-policy controller; internal cluster networking
+remains trusted, as for the Notes proxy. This does not claim tenant isolation.
 
-Terraform owns the proxied CNAME through
-`cloudflare_record.lab_tunnel_routes["convert.lab.bingo"]`. The existing tunnel
-and credential are reused. Argo CD owns the converter Application, public
-tunnel route to `converter.converter.svc.cluster.local:80`, Traefik Ingress
-and cert-manager DNS-01 certificate. Reconcile cert-manager/certificates,
-Traefik, Argo and the tunnel platform before the workload. The tunnel handles
-public HTTPS; the Ingress handles trusted LAN access for the same hostname.
+ConvertX has no native OIDC integration. Anonymous job sessions are enabled
+only behind the mandatory gateway, with registration and cross-session sharing
+disabled. No native administrator/bootstrap account is created. The JWT key is
+generated in memory on startup; restarting the process invalidates job sessions.
+No new stored application credential or local password setup is required.
+The gateway fails closed while the provider is unavailable or not reconciled.
 
-Git contains every new configuration input. The public GHCR image is pinned
-by digest; its exact source, frozen dependencies, base images, build flags and
-image-publication procedure are tracked under
-[`docker/converter`](../../../docker/converter/README.md). Publish and verify
-the image before promoting a new digest. No new external secret is required.
-Existing GitHub publishing access and the upstream/public-registry artifact
-availability are the build prerequisites. Existing Cloudflare operator inputs,
-canonical Terraform state, Bitwarden tunnel credentials and cert-manager token
-recover through [the Cloudflare runbook](../../../docs/infrastructure/cloudflare.md)
-and [the stack ownership procedure](../../../terraform/cloudflare/README.md).
-Do not initialize a separate Terraform state for this application.
+## State and limits
 
-The GHCR `converter` package must remain public so the cluster can pull it
-without an external credential. The package administrator owns that setting:
-after recreating a lost package, open its GitHub package settings and set
-visibility to Public if necessary. Verify an anonymous registry manifest pull
-before promoting it. If package administration access is lost, the organisation
-owner restores it; no application or Kubernetes pull secret needs rotation.
+SQLite holds disposable job metadata in `/app/data`. Uploads and outputs are
+temporary and excluded from backups. An hourly sweep removes jobs older than
+one hour, so a file can remain for almost two hours. Pod replacement loses
+everything immediately; keep originals elsewhere and download results promptly.
+Container restarts can retain temporary files while invalidating sessions.
+There is no irreplaceable data, external database, PVC or R2 backup requirement.
 
-For a new DNS record, use a fresh saved plan from current master, targeting
-only `cloudflare_record.lab_tunnel_routes["convert.lab.bingo"]`. An isolated
-source worktree must pass the canonical operator `-state` path and private
-`-var-file` inputs explicitly and reuse initialized pinned providers through
-`TF_DATA_DIR`. Keep plan files, JSON and logs private; review only action
-counts and the exact resource address. Require one create (or no-op on retry),
-zero deletes and no unrelated resource changes, then apply that exact plan to
-the same state. Back up the canonical state privately first. Never apply a
-full-stack or older saved plan merely to create this record.
+One nonroot Pod runs digest-pinned ConvertX/Caddy with read-only root filesystems,
+dropped capabilities and no ServiceAccount token. The application allows two
+conversion processes and 2 GiB RAM. Bounded volumes provide 8 GiB for data,
+2 GiB for scratch, 512 MiB for the converter home and 128 MiB for the Caddy
+binary without its privileged-port capability. Storage pressure can evict the
+Pod. Cloudflare plan upload/timeout limits apply. LibreOffice can substitute
+fonts; verify complex layouts and page breaks in the downloaded PDF.
 
-Reconciliation and retrying an already-created record are idempotent. Runtime
-data loss needs only Pod recreation. Roll back by reverting the workload image
-pin in Git. Removing DNS, the namespace or other live resources requires exact
-target approval; an image rollback does not require their removal.
+## Reconstruction and rollback
 
-## Verification
+Git contains every new non-secret input. Reconcile the existing Authentik
+owner, shared outpost/blueprint, cert-manager, ingress and tunnel first, then
+`converter-labprod`. It creates temporary SQLite state automatically. There is
+no data import, account setup or secret bootstrap. Reconciliation is idempotent
+after partial failure. All lifecycle ownership and ordering are declarative.
+
+Public upstream GHCR ConvertX and Docker Hub Caddy images are pinned by digest
+in `deployment.yaml`; no VERT build or package visibility setting is needed.
+The old `docker/converter` VERT build is historical source, not the production
+artifact. Existing Authentik, Cloudflare state/operator, tunnel and cert-manager
+credential recovery belongs to [Authentik](../../../docs/authentik.md),
+[Cloudflare](../../../docs/infrastructure/cloudflare.md) and the
+[rebuild runbook](../../../docs/rebuild.md). No new non-Git input is introduced.
+
+If DNS is absent during an empty rebuild, follow the Cloudflare runbook using
+canonical protected state and existing inputs. Review a fresh saved plan for
+only this CNAME, requiring one create/no-op and no unrelated mutation. This
+application update performs no Terraform apply.
+
+Rollback through a reviewed Git revert, retaining namespace, DNS and TLS.
+Returning to VERT also restores public static access and removes DOCX-to-PDF
+capability. Temporary files can be lost; no data restore is needed. DNS or
+namespace retirement is a separate action.
+
+## Validation and safe acceptance
+
+Offline:
 
 ```sh
 kubectl kustomize apps/workloads/converter/clusters/labprod >/dev/null
-kubectl kustomize apps/gitops/clusters/labprod >/dev/null
+kubectl kustomize apps/platform/authentik >/dev/null
 python3 -m unittest discover -s apps/workloads/hub/tests -v
-kubectl --context labprod -n argocd-system get application converter-labprod
-kubectl --context labprod -n converter get deployment,pods,ingress,certificate
-dig @1.1.1.1 convert.lab.bingo A
-curl --fail --silent https://convert.lab.bingo/healthz
-curl --fail --silent --head https://convert.lab.bingo/
+python3 -m py_compile apps/workloads/converter/tests/smoke_docx_pdf.py
 ```
 
-Require Synced/Healthy, one ready replica, trusted HTTPS and health `ok`.
-Confirm COOP `same-origin`, COEP `credentialless`, same-origin CSP and a
-WebAssembly response with `application/wasm`. In a clean browser, convert a
-synthetic PNG to JPEG, a Markdown document to another supported format and a
-short audio sample; check downloaded content and assert that requests stay on
-`convert.lab.bingo`. Unsupported device codecs must report failure without an
-external fallback. Test with synthetic files only; checks need no Secrets,
-session cookies, user documents or privileged identity.
+Read-only production checks (contact live systems, never read Secrets):
+
+```sh
+kubectl --context labprod -n argocd-system get application converter-labprod authentik-config-labprod
+kubectl --context labprod -n converter get deployment,pods,service,ingress,certificate
+curl --fail --silent https://convert.lab.bingo/healthz
+curl --silent --output /dev/null --write-out '%{http_code}\n' https://convert.lab.bingo/
+```
+
+Require Synced/Healthy, ready Pods/TLS, health 200 and anonymous root, upload and
+download requests redirected to Authentik. Spoofed identity headers must not
+bypass SSO. Read-only Authentik model checks must confirm the exact owner group,
+allow the active owner and reject an unprivileged/inactive identity. Do not
+fabricate an owner browser session or collect a user password.
+
+Temporarily port-forward the origin in one terminal and run the synthetic
+smoke check in another:
+
+```sh
+kubectl --context labprod -n converter port-forward deployment/converter 18300:3000
+python3 apps/workloads/converter/tests/smoke_docx_pdf.py --origin http://127.0.0.1:18300 --output /tmp/labops-synthetic.pdf
+```
+
+The check builds a tiny DOCX, uploads through the application, converts with
+LibreOffice, downloads/validates the PDF and deletes only its synthetic job.
+It accepts loopback origins only and never prints cookies or job URLs. Stop
+the local forward afterward. For page/text verification, feed this synthetic
+PDF to the image's `pdfinfo`/`pdftotext` over `kubectl exec -i`, without writing
+credentials or using real documents. This validates conversion independently
+of SSO; owner browser sign-in remains a separate interactive check. The
+directory labels the converter SSO and Status describes Word/PDF processing.

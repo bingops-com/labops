@@ -9,3 +9,7 @@ resources:
 labels:
   - pairs:
       environment: labprod
+configMapGenerator:
+  - name: converter-gateway
+    files:
+      - Caddyfile

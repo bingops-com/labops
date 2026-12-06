@@ -287,12 +287,13 @@ its ownership and source limitations are in [IDEAS.md](../apps/workloads/hermes/
    Terraform DNS recovery procedure in `docs/infrastructure/cloudflare.md`;
    reconciling the tunnel Application does not create DNS records.
    Reconcile `converter-labprod` for `https://convert.lab.bingo` after the
-   shared ingress, certificate and tunnel platform. Its digest-pinned VERT
-   image is rebuilt from `docker/converter`; conversions and disposable state
-   stay in the browser, so no database, PVC, account or backup restore is needed.
-   Recreate its one Terraform-owned CNAME with canonical state and protected
-   operator inputs. See [the converter runbook](../apps/workloads/converter/README.md)
-   for publication order, private plan review and safe conversion checks.
+   shared ingress/certificates, tunnel and Authentik identity/outpost. The tracked
+   owner-only ConvertX forward-auth provider must reconcile before access works.
+   ConvertX and LibreOffice perform DOCX-to-PDF conversion on LabOps; temporary
+   uploads, results and job metadata need no database/PVC/backup restore.
+   Recreate its one Terraform-owned CNAME using canonical state and protected
+   operator inputs only if absent. See [the converter runbook](../apps/workloads/converter/README.md)
+   for image pins, idempotent reconstruction and safe functional checks.
    The native development VM is reconstructed independently using the
    [VM runbook](../terraform/dev-vm/README.md). Restore operator projects,
    personal tool sessions and reconciled Terraform states from the encrypted
