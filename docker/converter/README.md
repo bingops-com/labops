@@ -9,6 +9,8 @@ The master build publishes only after that smoke check succeeds.
 CI also runs Playwright 1.56.1 against the image using the runner's installed
 Chrome: real PNG/JPEG, Markdown/DOCX and WAV/FLAC conversions must succeed with
 no external requests, upload requests, CSP violations or uncaught page errors.
+The known caught Markdown image-thumbnail diagnostic is excluded explicitly;
+conversion/engine errors still fail the check.
 Set `CONVERTER_BROWSER_TEST=true` when invoking the smoke script locally to run
 the same check (requires npm and an installed Chrome/Chromium). The plain smoke
 check requires Docker only.

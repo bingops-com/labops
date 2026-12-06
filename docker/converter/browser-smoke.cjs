@@ -35,7 +35,11 @@ function audio() {
       page.on('pageerror', e => errors.push(e.message));
       page.on('console', m => {
         if (/Content Security Policy|Refused to connect/.test(m.text())) blocked.push(m.text());
-        if (m.type() === 'error') errors.push(m.text());
+        // Upstream tries an Image thumbnail for Markdown, catches its onerror
+        // Event in store/index.svelte.ts, and logs it. It is not a conversion
+        // error. Keep every other console error, including engine failures.
+        const missingDocumentThumbnail = kind === 'document' && /^%cfiles .* Event$/.test(m.text());
+        if (m.type() === 'error' && !missingDocumentThumbnail) errors.push(m.text());
       });
       page.on('response', r => {if (/\.wasm(?:$|\?)/.test(r.url())) wasm.push({status:r.status(),type:r.headers()['content-type']});});
       const response = await page.goto(origin, {waitUntil:'networkidle'});
