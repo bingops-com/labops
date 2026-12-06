@@ -1,5 +1,6 @@
 # syntax=docker/dockerfile:1
 FROM oven/bun@sha256:3aa040e5445efa09d75bb428a64ba50db13e2b3ac9b6b0c7f145615f62b2ee18 AS builder
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 WORKDIR /app
 
 # VERT source and package resolution are immutable; no upstream default branch.
