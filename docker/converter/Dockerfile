@@ -3,8 +3,9 @@ FROM oven/bun@sha256:3aa040e5445efa09d75bb428a64ba50db13e2b3ac9b6b0c7f145615f62b
 WORKDIR /app
 
 # VERT source and package resolution are immutable; no upstream default branch.
-ADD --checksum=sha256:0483b9b0e3c724201c7ae65befccfc820ab71e3e6082986e7042131c9359f24e https://codeload.github.com/VERT-sh/VERT/tar.gz/5f014fb6fc9fadf17ac226741dd25058a6092c96 /tmp/vert.tar.gz
-RUN tar -xzf /tmp/vert.tar.gz --strip-components=1 -C /app \
+ADD https://codeload.github.com/VERT-sh/VERT/tar.gz/5f014fb6fc9fadf17ac226741dd25058a6092c96 /tmp/vert.tar.gz
+RUN echo '0483b9b0e3c724201c7ae65befccfc820ab71e3e6082986e7042131c9359f24e  /tmp/vert.tar.gz' | sha256sum -c - \
+    && tar -xzf /tmp/vert.tar.gz --strip-components=1 -C /app \
     && rm /tmp/vert.tar.gz
 
 ENV SOURCE_COMMIT=5f014fb6fc9fadf17ac226741dd25058a6092c96 \
