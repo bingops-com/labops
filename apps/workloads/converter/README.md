@@ -4,6 +4,8 @@
 audio, documents and browser-supported video formats. `converter-labprod`
 reconciles `clusters/labprod` from LabOps `master` into namespace `converter`.
 The directory at `lab.bingo` links to it and Gatus checks its public health URL.
+The public Status page supplies its description and link from the tracked
+Status values file; its availability history starts at the first Gatus check.
 
 ## Processing, access and state
 
@@ -46,6 +48,13 @@ canonical Terraform state, Bitwarden tunnel credentials and cert-manager token
 recover through [the Cloudflare runbook](../../../docs/infrastructure/cloudflare.md)
 and [the stack ownership procedure](../../../terraform/cloudflare/README.md).
 Do not initialize a separate Terraform state for this application.
+
+The GHCR `converter` package must remain public so the cluster can pull it
+without an external credential. The package administrator owns that setting:
+after recreating a lost package, open its GitHub package settings and set
+visibility to Public if necessary. Verify an anonymous registry manifest pull
+before promoting it. If package administration access is lost, the organisation
+owner restores it; no application or Kubernetes pull secret needs rotation.
 
 For a new DNS record, use a fresh saved plan from current master, targeting
 only `cloudflare_record.lab_tunnel_routes["convert.lab.bingo"]`. An isolated

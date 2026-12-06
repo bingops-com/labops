@@ -23,7 +23,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: converter
-          image: ghcr.io/bingops-com/converter:1.0.0@sha256:d18af94e012a93d5924b1e28e6bfc45cf0eff1fc8b477972446ac021dcf7c816
+          image: ghcr.io/bingops-com/converter:1.0.1@sha256:6912db1ca8ce51b5ff5dbbb787006b82678bd62be88fe2b9f812163a0218b025
           ports:
             - name: http
               containerPort: 8080
