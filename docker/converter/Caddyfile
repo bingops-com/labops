@@ -18,7 +18,11 @@
 	}
 	@immutable path /_app/immutable/*
 	header @immutable Cache-Control "public, max-age=31536000, immutable"
-	respond /healthz "ok" 200
-	try_files {path} {path}.html {path}/index.html /index.html
-	file_server
+	handle /healthz {
+		respond "ok" 200
+	}
+	handle {
+		try_files {path} {path}.html {path}/index.html /index.html
+		file_server
+	}
 }
