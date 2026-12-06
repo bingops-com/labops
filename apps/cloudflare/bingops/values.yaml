@@ -18,6 +18,8 @@ cloudflare:
       service: http://hub.hub.svc.cluster.local:80
     - hostname: auth.lab.bingo
       service: http://authentik-labprod-server.authentik.svc.cluster.local:80
+    - hostname: convert.lab.bingo
+      service: http://converter.converter.svc.cluster.local:80
     - hostname: www.bingops.com
       service: http://portfolio.portfolio.svc.cluster.local:80
     - hostname: bingops.com
