@@ -32,6 +32,9 @@ config:
     - name: Blog
       description: Articles cybersécurité et DevOps
       url: https://blog.bingops.com
+    - name: Convertisseur
+      description: Conversion de fichiers dans le navigateur
+      url: https://convert.lab.bingo
     - name: RomM
       description: Bibliothèque de jeux
       url: https://rom.lab.bingo
