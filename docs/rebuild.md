@@ -426,3 +426,15 @@ a production rebuild. Recover test state through its own runbook only.
 Reapply the reviewed [homelab CPU stability role](host-stability.md) on this
 Ryzen 5950X host before starting guests. It is a reversible boost limitation
 for the ongoing Machine Check investigation, not a confirmed hardware repair.
+
+## ConvertX file conversion
+
+Reconcile the existing Authentik identity/embedded outpost, cert-manager and
+Cloudflare Tunnel before opening `convert.lab.bingo`. Argo CD owns
+`convertx-labprod`, its owner-only proxy and TLS Ingress; Terraform owns the
+explicit CNAME in the existing lab zone. Apply only a reviewed plan creating
+that DNS record, reusing existing protected state and credentials. No new
+external credential or persistent volume is introduced. Jobs and uploads are
+intentionally disposable; rebuild from the pinned public image and resubmit
+original files. The [ConvertX runbook](../apps/workloads/convertx/README.md)
+owns reconstruction, retry, rollback and safe acceptance checks.

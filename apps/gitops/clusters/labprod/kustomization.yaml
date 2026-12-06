@@ -26,6 +26,7 @@ resources:
   - gatus.yaml
   - portal.yaml
   - hub.yaml
+  - convertx.yaml
   - status.yaml
   - slots.yaml
   - arcade.yaml

@@ -24,7 +24,7 @@ mapped by tracked BitwardenSecret resources.
 The native Dev VM uses the owner-only proxy provider at
 `https://dev.lab.bingo`, including `PORT.dev.lab.bingo` previews. Its `dev-admins`
 group contains only `bingops`. The shared embedded outpost declares exactly the
-Dev, ROM requests and Notes providers. The former Coder OIDC application and
+Dev, ROM requests, Notes and ConvertX providers. The former Coder OIDC application and
 temporary domain-migration provider are removed by blueprint tombstones; do
 not recreate them during a rebuild. Native SSH is independent of Authentik.
 See the [VM runbook](../terraform/dev-vm/README.md).
@@ -186,3 +186,12 @@ provider and web are ready; the old hostname then receives a permanent redirect.
 The KubeQuest workload runbook owns publication, activation, rollback and safe
 verification. Registration/profile/progress authorization stays separate from
 private VM access.
+
+ConvertX at `https://convert.lab.bingo` uses the embedded reverse proxy, with
+`convertx-admins` containing only `bingops` and a policy requiring the active
+owner identity and exact email. Both its Cloudflare route and Traefik Ingress
+point to Authentik; the ConvertX origin has no Ingress. Native registration is
+disabled, and the proxy replaces the application login. See the
+[ConvertX runbook](../apps/workloads/convertx/README.md) for temporary-data and
+acceptance checks. Keep this provider in the shared blueprint/outpost list so
+it cannot replace the existing providers.

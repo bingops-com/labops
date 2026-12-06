@@ -13,6 +13,7 @@ locals {
     "lab.bingo",
     "auth.lab.bingo",
     "notes.lab.bingo",
+    "convert.lab.bingo",
     "portfolio.lab.bingo",
     "rom-requests.lab.bingo",
     "rom.lab.bingo",

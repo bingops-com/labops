@@ -23,7 +23,7 @@ namespace and local volumes were retired after the accepted migration; the R2
 file archive and Barman backup remain the recovery sources.
 
 Production names under `lab.bingo` are explicit. Cloudflare Tunnel publishes
-`lab.bingo`, `auth.lab.bingo`, `notes.lab.bingo`, `portfolio.lab.bingo`, `rom-requests.lab.bingo`,
+`lab.bingo`, `auth.lab.bingo`, `notes.lab.bingo`, `convert.lab.bingo`, `portfolio.lab.bingo`, `rom-requests.lab.bingo`,
 `rom.lab.bingo`, `slots.lab.bingo`, `games.lab.bingo`
 and `status.lab.bingo`; `bingops.com` and
 `www.bingops.com` reach the portfolio. `www.corentinguyon.com` serves the same
@@ -83,3 +83,7 @@ briefings between 07:30 and 07:58 Europe/Paris. Commissioning declares one
 replica and daily encrypted R2 backups; first boot awaits owner OAuth approval. See the
 [Hermes runbook](workloads/hermes/README.md) and its configuration procedure;
 there is no public HTTP route or account credential in Git.
+
+ConvertX is managed by `convertx-labprod` at `convert.lab.bingo`, behind the
+owner-only Authentik proxy. Conversion jobs, uploads and outputs are disposable;
+see [its runbook](workloads/convertx/README.md).

@@ -3,6 +3,8 @@ cloudflare:
   secretName: "cloudflare-tunnel-secret"
 
   ingress:
+    - hostname: convert.lab.bingo
+      service: http://authentik-labprod-server.authentik.svc.cluster.local:80
     - hostname: www.corentinguyon.com
       service: http://portfolio.portfolio.svc.cluster.local:80
     - hostname: corentinguyon.com

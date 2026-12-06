@@ -7,6 +7,11 @@ storage:
   path: /data/gatus.db
 
 endpoints:
+  - name: ConvertX
+    group: Services
+    url: http://convertx.convertx.svc.cluster.local/healthcheck
+    interval: 60s
+    conditions: ["[STATUS] == 200", "[RESPONSE_TIME] < 2000"]
   - name: Argo CD
     group: Plateforme
     url: http://argocd-server.argocd-system.svc.cluster.local/healthz

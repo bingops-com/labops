@@ -20,7 +20,7 @@ highlights Notes and Portal; the catalogue uses quiet, grouped rows rather
 than repeated promotional cards. Search and access filters drive interaction;
 motion is limited to the initial reveal and respects reduced-motion settings.
 The initial plan of equal application tiles was replaced by these rows to
-make a thirteen-service directory quicker to scan on desktop and mobile.
+make a fourteen-service directory quicker to scan on desktop and mobile.
 
 Edit the actual links, `data-access`, descriptions and searchable
 `data-keywords` together. Access classifications are descriptive, not an
