@@ -6,6 +6,12 @@ upstream's frozen Bun lockfile and digest-pinned builder/runtime images.
 `VERSION` publishes a release tag; deployment must select the published digest.
 Pull requests build and run the hardened runtime smoke check without publishing.
 The master build publishes only after that smoke check succeeds.
+CI also runs Playwright 1.56.1 against the image using the runner's installed
+Chrome: real PNG/JPEG, Markdown/DOCX and WAV/FLAC conversions must succeed with
+no external requests, upload requests, CSP violations or uncaught page errors.
+Set `CONVERTER_BROWSER_TEST=true` when invoking the smoke script locally to run
+the same check (requires npm and an installed Chrome/Chromium). The plain smoke
+check requires Docker only.
 
 External requests are disabled at **build time**, including the official video
 daemon, analytics and payments. Browser conversions, including supported local
@@ -16,8 +22,9 @@ external services. Pod environment variables cannot change this configuration.
 
 The runtime serves static files as UID 1000 on port 8080, without capabilities,
 a writable root or application credentials. COOP/COEP enable browser isolation
-for threaded WebAssembly. `/healthz` returns `ok`. The upstream AGPL licence is
-served at `/LICENSE.txt`; exact corresponding source is the public pinned
+for threaded WebAssembly. libvips' Emscripten glue also requires JavaScript
+`unsafe-eval`; external connections remain blocked. `/healthz` returns `ok`.
+The upstream AGPL licence is served at `/LICENSE.txt`; upstream source is the
 [VERT commit](https://github.com/VERT-sh/VERT/tree/5f014fb6fc9fadf17ac226741dd25058a6092c96).
 `customize.mjs` adds the missing external-request guard to upstream's video
 size-limit probe and points the footer's Source code link to `/source.tar.gz`.

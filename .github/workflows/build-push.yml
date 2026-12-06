@@ -158,6 +158,7 @@ jobs:
         if: ${{ matrix.image == 'converter' }}
         env:
           TAGS: ${{ steps.meta.outputs.tags }}
+          CONVERTER_BROWSER_TEST: "true"
         run: |
           candidate=${TAGS%%$'\n'*}
           bash docker/converter/smoke-test.sh "$candidate"
