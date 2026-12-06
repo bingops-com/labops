@@ -19,7 +19,11 @@ a writable root or application credentials. COOP/COEP enable browser isolation
 for threaded WebAssembly. `/healthz` returns `ok`. The upstream AGPL licence is
 served at `/LICENSE.txt`; exact corresponding source is the public pinned
 [VERT commit](https://github.com/VERT-sh/VERT/tree/5f014fb6fc9fadf17ac226741dd25058a6092c96).
-No upstream application source is modified.
+`customize.mjs` adds the missing external-request guard to upstream's video
+size-limit probe and points the footer's Source code link to `/source.tar.gz`.
+That archive contains the exact modified source, upstream lockfile and LabOps
+build inputs, generated before dependencies/build output are added. Both exact
+source matches are asserted before the build; an upstream change fails closed.
 
 Rebuild with `docker build -t converter docker/converter`, then run
 `bash docker/converter/smoke-test.sh converter`. A registry loss is recoverable
