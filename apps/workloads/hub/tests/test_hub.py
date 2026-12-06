@@ -89,6 +89,7 @@ class HubIsolationTests(unittest.TestCase):
         services = [(urlsplit(url), access) for url, access in parser.links if access]
         self.assertEqual(len(services), 14)
         self.assertEqual(len({url.hostname for url, _ in services}), 14)
+        self.assertIn((urlsplit("https://convert.lab.bingo"), "sso"), services)
         private = {"portal.lab.bingo", "dev.lab.bingo", "argocd.lab.bingo", "grafana.lab.bingo"}
         for url, access in services:
             self.assertEqual(url.scheme, "https")

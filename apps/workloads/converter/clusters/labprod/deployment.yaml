@@ -22,8 +22,78 @@ spec:
         seccompProfile:
           type: RuntimeDefault
       containers:
-        - name: converter
-          image: ghcr.io/bingops-com/converter:1.0.3@sha256:41ae1d8b051d529b7433a6a94217610250ebd834b66aa9d1f44933db411cd802
+        - name: convertx
+          image: ghcr.io/c4illin/convertx:v0.20.0@sha256:6259e0c1e063120b1ddbc6937372a83be58182b2c9dc82264f58e100907b3e51
+          # Bypass upstream's root-only ownership setup; fsGroup owns volumes.
+          command: [/app/convertx]
+          workingDir: /app
+          env:
+            # The published Service reaches the owner-only SSO gateway, not this port.
+            - name: ALLOW_UNAUTHENTICATED
+              value: "true"
+            - name: ACCOUNT_REGISTRATION
+              value: "false"
+            - name: HTTP_ALLOWED
+              value: "false"
+            - name: UNAUTHENTICATED_USER_SHARING
+              value: "false"
+            - name: AUTO_DELETE_EVERY_N_HOURS
+              value: "1"
+            - name: MAX_CONVERT_PROCESS
+              value: "2"
+            - name: BRANDING
+              value: LabOps ConvertX
+            - name: HOME
+              value: /home/convertx
+            - name: XDG_CACHE_HOME
+              value: /home/convertx/.cache
+          ports:
+            - name: origin
+              containerPort: 3000
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+              ephemeral-storage: 256Mi
+            limits:
+              cpu: "2"
+              memory: 2Gi
+              ephemeral-storage: 12Gi
+          startupProbe:
+            httpGet:
+              path: /healthcheck
+              port: origin
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /healthcheck
+              port: origin
+          livenessProbe:
+            httpGet:
+              path: /healthcheck
+              port: origin
+            periodSeconds: 20
+            failureThreshold: 6
+          volumeMounts:
+            - name: data
+              mountPath: /app/data
+            - name: temporary
+              mountPath: /tmp
+            - name: home
+              mountPath: /home/convertx
+        - name: gateway
+          image: caddy:2.11.7-alpine@sha256:e70b164da81ef698b3ad19af799ea6086ce6d9e48ed4079eb9fe26f6fbf14ee5
+          command: [/bin/sh, -ec]
+          args:
+            - |
+              cp /usr/bin/caddy /gateway-tmp/caddy
+              exec /gateway-tmp/caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
           ports:
             - name: http
               containerPort: 8080
@@ -37,8 +107,8 @@ spec:
               cpu: 10m
               memory: 32Mi
             limits:
-              cpu: 250m
-              memory: 128Mi
+              cpu: 200m
+              memory: 96Mi
           readinessProbe:
             httpGet:
               path: /healthz
@@ -49,19 +119,24 @@ spec:
               port: http
             initialDelaySeconds: 10
           volumeMounts:
-            - name: runtime
-              mountPath: /data
-            - name: runtime-config
-              mountPath: /config
-            - name: tmp
-              mountPath: /tmp
+            - name: gateway-config
+              mountPath: /etc/caddy
+              readOnly: true
+            - name: gateway-tmp
+              mountPath: /gateway-tmp
       volumes:
-        - name: runtime
+        - name: gateway-config
+          configMap:
+            name: converter-gateway
+        - name: gateway-tmp
           emptyDir:
-            sizeLimit: 8Mi
-        - name: runtime-config
+            sizeLimit: 128Mi
+        - name: data
           emptyDir:
-            sizeLimit: 8Mi
-        - name: tmp
+            sizeLimit: 8Gi
+        - name: temporary
           emptyDir:
-            sizeLimit: 32Mi
+            sizeLimit: 2Gi
+        - name: home
+          emptyDir:
+            sizeLimit: 512Mi

@@ -33,7 +33,7 @@ config:
       description: Articles cybersécurité et DevOps
       url: https://blog.bingops.com
     - name: Convertisseur
-      description: Conversion de fichiers dans le navigateur
+      description: Conversion de fichiers et Word vers PDF avec connexion SSO
       url: https://convert.lab.bingo
     - name: RomM
       description: Bibliothèque de jeux
