@@ -18,10 +18,11 @@ ENV SOURCE_COMMIT=5f014fb6fc9fadf17ac226741dd25058a6092c96 \
     PUB_DONATION_URL="" \
     PUB_STRIPE_KEY="" \
     PUB_DISABLE_FAILURE_BLOCKS=false
-COPY customize.mjs Dockerfile Caddyfile /app/labops-build/
+COPY customize.mjs Dockerfile Caddyfile VERSION /app/labops-build/
 RUN bun /app/labops-build/customize.mjs \
     && tar -czf /tmp/converter-source.tar.gz -C /app . \
-    && bun install --frozen-lockfile && bun run build
+    && bun install --frozen-lockfile && bun run build \
+    && cp /tmp/converter-source.tar.gz "build/source-$(cat labops-build/VERSION).tar.gz"
 
 FROM caddy:2.11.7-alpine@sha256:e70b164da81ef698b3ad19af799ea6086ce6d9e48ed4079eb9fe26f6fbf14ee5
 # Drop the upstream binary's privileged-port file capability at image build time.

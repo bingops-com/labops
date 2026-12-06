@@ -81,7 +81,7 @@ function audio() {
       {
         assert.deepEqual([...external],[]);
         assert.deepEqual(blocked,[]);
-        assert.equal(await page.getByRole('link',{name:'Source code',exact:true}).getAttribute('href'),'/source.tar.gz');
+        assert.match(await page.getByRole('link',{name:'Source code',exact:true}).getAttribute('href'),/^\/source-\d+\.\d+\.\d+\.tar\.gz$/);
       }
       assert.deepEqual(transfers,[]);
       assert.deepEqual(errors,[]);

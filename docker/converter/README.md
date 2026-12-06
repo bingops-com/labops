@@ -29,7 +29,11 @@ for threaded WebAssembly. libvips' Emscripten glue also requires JavaScript
 The upstream AGPL licence is served at `/LICENSE.txt`; upstream source is the
 [VERT commit](https://github.com/VERT-sh/VERT/tree/5f014fb6fc9fadf17ac226741dd25058a6092c96).
 `customize.mjs` adds the missing external-request guard to upstream's video
-size-limit probe and points the footer's Source code link to `/source.tar.gz`.
+size-limit probe and points the footer's Source code link to a versioned
+`/source-<VERSION>.tar.gz` download. The bundle directory is also versioned,
+so updates never reuse cached worker CSP headers from an older image. Stable
+pages use `no-cache`; hashed bundle assets can remain immutable. No Cloudflare
+cache-purge permission or manual cache clear is needed for a new release.
 That archive contains the exact modified source, upstream lockfile and LabOps
 build inputs, generated before dependencies/build output are added. Both exact
 source matches are asserted before the build; an upstream change fails closed.
