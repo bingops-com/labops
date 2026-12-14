@@ -379,7 +379,11 @@ Live lab acceptance uses the source-owned qualification protocol linked by the
 [KubeQuest runbook](../apps/workloads/kubequest/README.md#live-acceptance-of-the-first-three-labs).
 Its operator-generated criteria receipts stay in the retained checkout's
 private `.runtime` backup scope separately from normal controller snapshots;
-existing pod mTLS is reused without an additional credential or state owner.
+existing pod mTLS is reused without an additional credential or state owner. The
+gateway also requires an exclusive externally managed LAN reservation. Confirm
+its router/DHCP recovery and lack of an address conflict before acceptance, as
+documented in the owning KubeQuest runbook; startup waits and published images
+do not establish successful VM qualification.
 
 ## Gaming and Portal release ownership
 

@@ -215,6 +215,18 @@ recovery remain authoritative. Interrupted runs keep their reservation and use
 the runbook's scoped, idempotent cleanup. Publish only a non-sensitive summary
 after every required phase and VM cleanup succeeds.
 
+The gateway LAN address needs an exclusive reservation owned by the network
+operator, outside competing DHCP allocation. The 2026-12-14 acceptance confirmed
+another MAC responding for the declared gateway address; all interrupted test
+VMs were cleaned, but kubelet/CoreDNS are not qualified. Startup waits cannot
+resolve this conflict. Do not select an address merely because ping is silent,
+change an unknown device, or bypass SSH host-key verification. The source-owned
+runbook above records the verified scope, required reservation, coordinated
+address changes and guest-agent/ARP/SSH checks before restarting all three
+cycles. Router/DHCP reservation recovery is an external prerequisite; its
+configuration backup has not been verified by this intervention. Existing
+controller credential/PVC recovery remains unchanged.
+
 ## Account-services release
 
 The account-services release adds verified-email sign-in and recovery, public
