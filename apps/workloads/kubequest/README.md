@@ -223,8 +223,18 @@ with no DHCP declared by its VLAN role. Git owns the reservation and private
 source owns both cloud-init networking and the SSH target; no external router
 change or new credential is needed. Restore the existing controller inputs and
 state, check inventory/ARP and guest-agent address/key identity, then perform
-the source-owned three-case acceptance. Published images alone do not qualify
-kubelet/CoreDNS. Existing interrupted receipts remain retained.
+the source-owned three-case acceptance. Published images alone do not establish
+qualification. The three-case acceptance completed on 2026-12-14 on source/image revision
+`8ca1c8bad4e591d66ab713bb388f33400f15847a`, including initial failure, SSH PTY,
+owner denial, insufficient-repair rejection, functional repair, final grading
+and exact-scope cleanup for every case. See the
+[source-owned receipt](https://github.com/bingops-com/kubequest/blob/main/docs/lab-qualification-2026-12-14.md)
+for source/image/receipt hashes and limits. Accounts/progress, shared Terraform
+resources, retained PVC and legacy VM 212 are preserved; no reservation or
+active lifecycle job remains. Private post-cleanup snapshot and criteria
+receipts are in the retained-home backup scope. Existing interrupted receipts
+remain separate and retained; other labs and the multicluster exam are not
+qualified by this run.
 
 ## Account-services release
 
