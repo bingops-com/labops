@@ -236,15 +236,25 @@ receipts are in the retained-home backup scope. Existing interrupted receipts
 remain separate and retained; other labs and the multicluster exam are not
 qualified by this run.
 
-The next fixed acceptance batch is `diagnostics`: CrashLoop, observation of
-metrics/previous container logs, and NetworkPolicy with both local and external
-namespace controls. Run the same source-owned operator with `--batch diagnostics`
-for the offline plan, execution and cleanup; retain that batch in its private
-receipt. VM scope remains 700/710/720, plus 721 for NetworkPolicy. Runtime hash
-verification now includes the private qualification profiles and curriculum
-preparation/dependencies. No second controller/state, Secret or credential is
-introduced. Do not advance dated catalog verification until complete receipts
-and cleanup are available. The first three historical receipts remain distinct.
+The `diagnostics` batch completed on 2026-12-14 on runtime source
+`3bd4a7f75bae06ebf4f1b602dee3a7712bffe726`: CrashLoop, observation of metrics and
+previous container logs, and NetworkPolicy with local/external namespace
+controls. All seven checks passed, including final normal grading and scoped
+cleanup. The [source-owned report](https://github.com/bingops-com/kubequest/blob/main/docs/lab-qualification-diagnostics-2026-12-14.md)
+retains source/image/receipt hashes and preservation evidence. There is no
+reservation, active job or ephemeral Terraform instance left; accounts,
+progress, retained PVC, shared resource identities and VM 212 are preserved.
+Private post-cleanup snapshot and criteria receipts remain in retained-home
+backup scope. Other labs and the exam are not qualified by this run.
+
+The source-owned operator selects this fixed batch with `--batch diagnostics`
+for offline plan, execution and cleanup, retaining the batch in its receipt.
+Scope stays 700/710/720, plus 721 for NetworkPolicy. Runtime hash verification
+includes the profiles and curriculum inputs; no second controller/state,
+Secret or credential is introduced. Last recorded verification dates in the
+catalog remain independent of learner completion and retain their tested
+revisions. Final catalog publication changes only receipt metadata/Markdown;
+its runtime asset bytes match the source received on VMs.
 
 ## Account-services release
 
