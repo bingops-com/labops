@@ -13,8 +13,8 @@ spec:
     path: apps/workloads/kubequest/labprod
     kustomize:
       images:
-        - ghcr.io/bingops-com/cka-web=ghcr.io/bingops-com/cka-web:3fc439b55a4f2de7d36631f565d7a77cd59b75be
-        - ghcr.io/bingops-com/cka-controller=ghcr.io/bingops-com/cka-controller:3fc439b55a4f2de7d36631f565d7a77cd59b75be
+        - ghcr.io/bingops-com/cka-web=ghcr.io/bingops-com/cka-web:8ca1c8bad4e591d66ab713bb388f33400f15847a
+        - ghcr.io/bingops-com/cka-controller=ghcr.io/bingops-com/cka-controller:8ca1c8bad4e591d66ab713bb388f33400f15847a
   destination:
     server: https://kubernetes.default.svc
     namespace: cka

@@ -380,10 +380,11 @@ Live lab acceptance uses the source-owned qualification protocol linked by the
 Its operator-generated criteria receipts stay in the retained checkout's
 private `.runtime` backup scope separately from normal controller snapshots;
 existing pod mTLS is reused without an additional credential or state owner. The
-gateway also requires an exclusive externally managed LAN reservation. Confirm
-its router/DHCP recovery and lack of an address conflict before acceptance, as
-documented in the owning KubeQuest runbook; startup waits and published images
-do not establish successful VM qualification.
+gateway's exclusive static reservation is recorded in the
+[VLAN address plan](infrastructure/kubernetes-vlan-addresses.md); retain the
+legacy kubeadm addresses and verify inventory/ARP plus guest-agent SSH identity
+before qualification. This uses the existing Proxmox VLAN router and adds no
+external DHCP credential or router recovery dependency.
 
 ## Gaming and Portal release ownership
 
