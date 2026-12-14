@@ -375,6 +375,12 @@ hacks/bootstrap-kubequest-study.py. cert-manager owns the dedicated controller T
 CA and certificates; deploy web wave 0 before singleton controller wave 1.
 Public simulations must stay usable without SSO; all real-lab APIs require SSO.
 
+Live lab acceptance uses the source-owned qualification protocol linked by the
+[KubeQuest runbook](../apps/workloads/kubequest/README.md#live-acceptance-of-the-first-three-labs).
+Its generated criteria receipts must be copied from the controller PVC into
+the retained home's private backup scope separately from normal controller
+snapshots; no additional operator credential or second state owner is needed.
+
 ## Gaming and Portal release ownership
 
 The [production gaming runbook](../apps/workloads/gaas/production/README.md)

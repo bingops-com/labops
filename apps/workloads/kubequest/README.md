@@ -195,6 +195,24 @@ SSO UX on the standalone server. The private source README owns the full UX and
 privacy review; publisher/contact and retention/erasure prerequisites must be
 completed before claiming full regulatory compliance.
 
+## Live acceptance of the first three labs
+
+The storage-dynamic, kubelet and dns-recovery acceptance protocol is owned by
+the private source [lab qualification runbook](https://github.com/bingops-com/kubequest/blob/main/docs/lab-qualification.md).
+It uses the already running singleton controller and only the explicitly
+approved disposable VMIDs 700,710,720,721. Unknown or foreign reservations block
+execution; no second Terraform/state writer is started. Do not equate the
+offline tests or image publication with successful live acceptance.
+
+The private criteria/source-hash receipts are generated under
+`/data/runtime/qualifications`. The ordinary controller snapshot helper does
+not include that directory: copy each receipt with mode 0600 into the retained
+home's ignored `.runtime` directory for the existing daily backup. Git retains
+the protocol and source revision; the existing controller inputs and PVC/state
+recovery remain authoritative. Interrupted runs keep their reservation and use
+the runbook's scoped, idempotent cleanup. Publish only a non-sensitive summary
+after every required phase and VM cleanup succeeds.
+
 ## Account-services release
 
 The account-services release adds verified-email sign-in and recovery, public
