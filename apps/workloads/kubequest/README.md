@@ -236,6 +236,16 @@ receipts are in the retained-home backup scope. Existing interrupted receipts
 remain separate and retained; other labs and the multicluster exam are not
 qualified by this run.
 
+The next fixed acceptance batch is `diagnostics`: CrashLoop, observation of
+metrics/previous container logs, and NetworkPolicy with both local and external
+namespace controls. Run the same source-owned operator with `--batch diagnostics`
+for the offline plan, execution and cleanup; retain that batch in its private
+receipt. VM scope remains 700/710/720, plus 721 for NetworkPolicy. Runtime hash
+verification now includes the private qualification profiles and curriculum
+preparation/dependencies. No second controller/state, Secret or credential is
+introduced. Do not advance dated catalog verification until complete receipts
+and cleanup are available. The first three historical receipts remain distinct.
+
 ## Account-services release
 
 The account-services release adds verified-email sign-in and recovery, public
