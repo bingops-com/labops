@@ -138,7 +138,8 @@ After an authorized deployment, verify status without reading Secrets:
 ```sh
 kubectl --context labprod -n argocd-system get application blog-labprod
 kubectl --context labprod -n bingops rollout status deployment/blog --timeout=120s
-kubectl --context labprod -n bingops get deployment,service,endpointslice -l app=blog
+kubectl --context labprod -n bingops get deployment/blog service/blog
+kubectl --context labprod -n bingops get endpointslice -l kubernetes.io/service-name=blog
 curl --fail --silent --show-error --output /dev/null --write-out '%{http_code}\n' https://blog.bingops.com
 ```
 
