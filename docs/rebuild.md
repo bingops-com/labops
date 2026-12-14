@@ -260,6 +260,9 @@ its ownership and source limitations are in [IDEAS.md](../apps/workloads/hermes/
    It needs no database, PVC, application secret or SSO; reconcile Gatus and
    Status afterward. Artifact/source recovery limits and safe verification
    are documented in [the blog runbook](../apps/workloads/blog/README.md).
+   If Actions cannot publish the existing GHCR package, that runbook also owns
+   the operator fallback using the retained Caddy base and a clean frontend
+   build; no additional cluster secret or hosting resource is needed.
 
 9. Reconcile the private DNS zone `lab.bingo`, Gatus and the LabOps Portal;
    verify `https://portal.lab.bingo` through LAN or Tailscale without publishing it
