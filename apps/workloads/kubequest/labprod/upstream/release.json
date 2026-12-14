@@ -1,6 +1,6 @@
 {
   "repository": "https://github.com/bingops-com/kubequest",
-  "revision": "3fc439b55a4f2de7d36631f565d7a77cd59b75be",
+  "revision": "8ca1c8bad4e591d66ab713bb388f33400f15847a",
   "sha256": {
     "kustomization.yaml": "4002faefddcc36361268513fd09b322537dcf3978683976c4f617c1da1f1e773",
     "namespace.yaml": "cd5fdbe3a52aaa22da28712b3d858da3874563f37bb6247937432a3c6bf25ff2",

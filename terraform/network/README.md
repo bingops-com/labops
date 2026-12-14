@@ -30,3 +30,9 @@ than running the router provisioner. Review the complete plan before later
 network maintenance; targeting does not reconcile unrelated pending changes.
 Verify `argocd`, `grafana` and the `lab.bingo` apex resolve to `192.168.10.151` while on
 LAN/Tailscale and are not publicly routed.
+
+
+Static addresses on the Proxmox-routed VLAN are recorded in the
+[address plan](../../docs/infrastructure/kubernetes-vlan-addresses.md).
+The VLAN role does not configure DHCP. Preserve retained training-node addresses
+when assigning disposable KubeQuest networking; its gateway reserves `.180`.
