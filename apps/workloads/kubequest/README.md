@@ -204,10 +204,12 @@ approved disposable VMIDs 700,710,720,721. Unknown or foreign reservations block
 execution; no second Terraform/state writer is started. Do not equate the
 offline tests or image publication with successful live acceptance.
 
-The private criteria/source-hash receipts are generated under
-`/data/runtime/qualifications`. The ordinary controller snapshot helper does
-not include that directory: copy each receipt with mode 0600 into the retained
-home's ignored `.runtime` directory for the existing daily backup. Git retains
+The operator tool runs from the retained checkout and delegates authenticated
+requests through the web pod's existing mTLS channel. Private grading and its
+credentials stay in the controller. Criteria/source-hash receipts are written
+with mode 0600 under that checkout's ignored `.runtime/lab-qualifications`, in
+the existing daily home backup scope. Controller snapshots do not replace this
+operator receipt backup. Git retains
 the protocol and source revision; the existing controller inputs and PVC/state
 recovery remain authoritative. Interrupted runs keep their reservation and use
 the runbook's scoped, idempotent cleanup. Publish only a non-sensitive summary
