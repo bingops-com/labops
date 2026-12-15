@@ -267,6 +267,24 @@ backed-up retained checkout. An interrupted attempt keeps its reservation and
 uses the same batch/run/revision for explicit cleanup. Publication of this
 release alone does not establish a successful live receipt.
 
+The complete drain case was received on runtime `36dcb8b622a0c559503c8c924f4ebb112b4e34ab`
+and cleaned. The subsequent etcd preparation stopped before fault injection
+because mounting/exporting its containerd image was unavailable; that stopped
+reservation was explicitly cleaned. It is not a successful etcd receipt.
+The corrected preparation uses the official etcd 3.7.0 release archive pinned
+by SHA-256 in the private source dependency lock, and checks server/tool
+versions before the fault. Only disposable guests download/extract those
+public binaries over existing HTTPS egress. No new credential or artifact on
+labprod is needed. Git owns the URL/hash; unavailable or mismatched artifacts
+fail closed before fault injection and use ordinary scoped cleanup.
+
+The source-owned `--start-at etcd-restore` option starts a new lifecycle receipt
+for the two remaining cases, never credits skipped cases and refuses implicit
+resume of an interrupted receipt. Keep the same explicit selection for cleanup.
+A report may cite independently complete cases with their own tested revisions;
+never rewrite a stopped receipt as an entirely successful batch. Private
+receipts and existing controller/PVC input recovery remain unchanged.
+
 ## Account-services release
 
 The account-services release adds verified-email sign-in and recovery, public
