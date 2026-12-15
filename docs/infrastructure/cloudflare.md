@@ -2,7 +2,8 @@
 
 Terraform in `terraform/cloudflare` owns DNS records, the production tunnel,
 the CloudNativePG backup bucket `bingops-cnpg-labprod`, and the Project Zomboid
-backup bucket `bingops-pz-labprod`. The provider
+backup bucket `bingops-pz-labprod`, plus the dedicated KubeQuest database backup
+bucket `bingops-kubequest-labprod`. The provider
 credential is a sensitive ignored input with DNS, Tunnel and Workers R2 Storage
 write permissions restricted to the LabOps account and zones.
 
