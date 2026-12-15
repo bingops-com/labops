@@ -39,3 +39,21 @@ adoption; do not duplicate or overwrite another workload's record.
 
 The [Lobby activation runbook](../../apps/workloads/gaas/production/lobby-activation.md)
 owns image/CRD promotion, GitHub App permissions, network checks and enablement.
+
+## KubeQuest database backup bucket
+
+`cloudflare_r2_bucket.kubequest_backups["labprod"]` owns the private
+`bingops-kubequest-labprod` bucket in WEUR. It has `prevent_destroy`; it must not
+share the Games/Slots runtime R2 credential. The KubeQuest database runbook owns
+its bucket-scoped Object Read & Write token, secret-manager recovery, CNPG
+archive generation and restore verification. Creating this bucket alone does
+not migrate data or enable backups.
+
+Use the existing canonical private state and variable files with a saved plan
+targeting only this resource. A private operator summary must show exactly the
+expected create/no-op and no unrelated mutation before applying that exact
+plan. Keep a private before-state copy and compare existing resource identities
+afterward; no source bucket, DNS, tunnel or retained archive is removed. Provider
+artifacts can reuse the already verified operator cache without a second state.
+The resource is regenerated from Git; its contents and runtime access-key pair
+are sensitive recovery inputs, never configuration values to print.
