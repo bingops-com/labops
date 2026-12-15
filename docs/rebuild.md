@@ -384,7 +384,11 @@ gateway's exclusive static reservation is recorded in the
 [VLAN address plan](infrastructure/kubernetes-vlan-addresses.md); retain the
 legacy kubeadm addresses and verify inventory/ARP plus guest-agent SSH identity
 before qualification. This uses the existing Proxmox VLAN router and adds no
-external DHCP credential or router recovery dependency.
+external DHCP credential or router recovery dependency. Etcd recovery preparation
+uses the official tool archive URL/SHA-256 from the private source dependency
+lock, downloaded only inside the disposable guest over HTTPS. Restore source
+and ordinary controller inputs first; version/hash failures stop before fault
+injection and use the owning runbook's explicit receipt selection and cleanup.
 
 ## Gaming and Portal release ownership
 
