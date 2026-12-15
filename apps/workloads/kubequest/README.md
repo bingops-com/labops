@@ -256,6 +256,17 @@ catalog remain independent of learner completion and retain their tested
 revisions. Final catalog publication changes only receipt metadata/Markdown;
 its runtime asset bytes match the source received on VMs.
 
+The source-owned `--batch lifecycle` protocol covers drain, etcd restoration
+and kubeadm upgrade, with the same exact VMID scope and ownership/cleanup
+rules. Drain and upgrade use two workers (720/721); restoration uses 720.
+Long operator corrections run through the existing SSH PTY, with bounded
+script chunks and completion markers; public console limits and credentials
+are unchanged. Git owns preparation and grading assets; generated private
+scripts live only inside the disposable guests, and receipts remain in the
+backed-up retained checkout. An interrupted attempt keeps its reservation and
+uses the same batch/run/revision for explicit cleanup. Publication of this
+release alone does not establish a successful live receipt.
+
 ## Account-services release
 
 The account-services release adds verified-email sign-in and recovery, public
