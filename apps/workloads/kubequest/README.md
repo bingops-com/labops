@@ -256,34 +256,37 @@ catalog remain independent of learner completion and retain their tested
 revisions. Final catalog publication changes only receipt metadata/Markdown;
 its runtime asset bytes match the source received on VMs.
 
-The source-owned `--batch lifecycle` protocol covers drain, etcd restoration
-and kubeadm upgrade, with the same exact VMID scope and ownership/cleanup
-rules. Drain and upgrade use two workers (720/721); restoration uses 720.
-Long operator corrections run through the existing SSH PTY, with bounded
-script chunks and completion markers; public console limits and credentials
-are unchanged. Git owns preparation and grading assets; generated private
-scripts live only inside the disposable guests, and receipts remain in the
-backed-up retained checkout. An interrupted attempt keeps its reservation and
-uses the same batch/run/revision for explicit cleanup. Publication of this
-release alone does not establish a successful live receipt.
+Drain, etcd restoration and upgrade each completed all seven live checks on
+2026-12-15, including insufficient-repair rejection, normal final grading and
+exact-scope cleanup. Drain retains its tested native revision `36dcb8b622a0c559503c8c924f4ebb112b4e34ab`;
+etcd and upgrade retain `ccd3706b6dd3751b779d92c3b220027adb65f2a7`. The
+[source-owned lifecycle report](https://github.com/bingops-com/kubequest/blob/main/docs/lab-qualification-lifecycle-2026-12-15.md)
+records each case's source/image/operator/receipt hashes and limits. It combines
+individually complete cases from separate receipts; interrupted attempts stay
+interrupted, archived and explicitly cleaned. Catalog publication changes
+metadata/docs and the operator helper; qualified native asset bytes remain
+identical to the tested ccd3706 release. Nine cases now have dated historical
+proofs, distinct from learner completion. Kubeadm and the exam remain pending.
 
-The complete drain case was received on runtime `36dcb8b622a0c559503c8c924f4ebb112b4e34ab`
-and cleaned. The subsequent etcd preparation stopped before fault injection
-because mounting/exporting its containerd image was unavailable; that stopped
-reservation was explicitly cleaned. It is not a successful etcd receipt.
-The corrected preparation uses the official etcd 3.7.0 release archive pinned
-by SHA-256 in the private source dependency lock, and checks server/tool
-versions before the fault. Only disposable guests download/extract those
-public binaries over existing HTTPS egress. No new credential or artifact on
-labprod is needed. Git owns the URL/hash; unavailable or mismatched artifacts
-fail closed before fault injection and use ordinary scoped cleanup.
+The `--batch lifecycle` protocol retains the same owner-scoped controller and
+VMID boundary: 700/710/720, plus 721 for drain and upgrade. Long corrections use
+the existing SSH PTY with the command in foreground and only its heartbeat in
+background; a real controlling-terminal test covers sudo/apt suspension. Public
+console limits, credentials and Terraform ownership are unchanged. Explicit
+`--start-at CASE` starts a new receipt for remaining cases and never credits
+skipped cases; use exactly the same selection/run/revision for cleanup. Keep
+private criteria receipts in the retained checkout's backed-up `.runtime`.
 
-The source-owned `--start-at etcd-restore` option starts a new lifecycle receipt
-for the two remaining cases, never credits skipped cases and refuses implicit
-resume of an interrupted receipt. Keep the same explicit selection for cleanup.
-A report may cite independently complete cases with their own tested revisions;
-never rewrite a stopped receipt as an entirely successful batch. Private
-receipts and existing controller/PVC input recovery remain unchanged.
+Etcd preparation uses the official 3.7.0 tool archive pinned by URL/SHA-256 in
+the private source dependency lock, downloaded only in disposable guests over
+existing HTTPS egress. Server/tool versions are checked before fault injection.
+No containerd image mount/export, new credential or installation on labprod is
+needed. Unavailable or mismatched artifacts fail before the fault and retain
+the reservation for ordinary scoped cleanup. Git owns preparation and grading;
+existing controller inputs/PVC/state recovery and private receipt backup remain
+authoritative. After the run, accounts/progress, shared resource identities,
+retained volume and legacy VM 212 are preserved; no reservation, active job or
+session Terraform instance remains. A private post-cleanup snapshot is verified.
 
 ## Account-services release
 
