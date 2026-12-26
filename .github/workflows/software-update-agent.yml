@@ -1,0 +1,54 @@
+---
+name: Hermes software updates
+run-name: Hermes updates ${{ inputs.request_id }}
+'on':
+  workflow_dispatch:
+    inputs:
+      request_id:
+        description: Immutable owner request identifier
+        type: string
+        required: true
+      plan:
+        description: Immutable base SHA and selected catalogue pins
+        type: string
+        required: true
+      dry_run:
+        description: Validate without committing or deploying
+        type: boolean
+        default: true
+permissions: {}
+concurrency:
+  group: hermes-software-updates
+  cancel-in-progress: false
+jobs:
+  validate-and-update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: master
+          fetch-depth: 1
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: python -m pip install PyYAML==6.0.3 croniter==6.2.4 discord.py==2.7.1
+      - uses: azure/setup-kubectl@v4
+        with:
+          version: v1.36.1
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.19.4
+      - name: Validate selected versions and publish only when requested
+        env:
+          UPDATE_PLAN: ${{ inputs.plan }}
+          UPDATE_REQUEST_ID: ${{ inputs.request_id }}
+          APPLY_UPDATES: ${{ !inputs.dry_run }}
+        run: |
+          args=()
+          if [[ "$APPLY_UPDATES" == 'true' ]]; then
+            args+=(--apply)
+          fi
+          python apps/workloads/hermes/update_executor.py "${args[@]}"

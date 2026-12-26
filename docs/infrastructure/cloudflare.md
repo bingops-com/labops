@@ -46,6 +46,16 @@ the tests themselves perform only mocked plans. CI runs this regression check.
 
 ## Recover missing public DNS
 
+The personal portfolio zone `corentinguyon.com` is discovered by name in
+`terraform/cloudflare/portfolio.tf`. Its two proxied CNAME records use the same
+existing tunnel as LabOps. The operator token needs Zone Read and DNS Edit on
+that zone. Cloudflare supplies public TLS; Argo CD owns tunnel routing and Caddy
+owns the permanent apex/HTTP redirects. Follow the
+[portfolio runbook](../../apps/workloads/portfolio/README.md) for prerequisites,
+rebuild order and non-sensitive verification. The domain owner's registrar
+delegation and existing protected operator inputs are external prerequisites;
+no new credential is introduced.
+
 Terraform owns the public lab CNAME records through
 `cloudflare_record.lab_tunnel_routes` and the hostname set in
 `terraform/cloudflare/locals.tf`. The tunnel ingress routes in Kubernetes do
@@ -123,3 +133,14 @@ token or object names. After exact destructive confirmation, empty the bucket:
 The purge is safe to retry while the bucket exists. Then create a new reviewed
 Terraform plan and apply it to remove the empty bucket. If the helper reports
 `absent`, skip the purge and let Terraform refresh the absent resource.
+
+## KubeQuest product hostname
+
+`kubequest.lab.bingo` is the canonical study application hostname. The existing
+`cka.lab.bingo` record is retained only for a permanent HTTP redirect; it must
+not be deleted or moved to an unrelated service. The new record shares the
+existing tunnel target and credential/state ownership. During activation, apply
+only a fresh reviewed plan adding that record with no unrelated changes. The
+[KubeQuest runbook](../../apps/workloads/kubequest/README.md) owns DNS/SSO/web/
+tunnel ordering, verification and rollback. HTTP hostname activation does not
+verify a sending domain and must not modify existing mail DNS.

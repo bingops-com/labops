@@ -54,6 +54,108 @@ configs are sensitive generated state, not documentation.
 
 ## Dependency order
 
+Before reconciling Hermes Agent, restore local-path storage and the Argo
+project/root. Recover its Discord token and rclone crypt password from the
+`labprod` Bitwarden project, reuse the bucket credentials and recover its
+`hermes-files/` encrypted snapshot before reactivating a populated instance.
+Commissioning declares one replica and daily backups. For recovery of populated
+state, declare zero replicas and suspend backups first; restore the volume before
+reactivation. A fresh Pod may require an owner-approved device login. The
+[Hermes runbook](../apps/workloads/hermes/README.md) and its SETUP procedure own
+the Discord IDs, OAuth approval, read-only observer, activation order and restore
+acceptance. The PVC alone is not an off-site backup.
+
+For production Discord notifications, restore the dedicated Bitwarden
+`hermes_alerts_relay_token` to both Hermes and monitoring before switching
+Alertmanager's receivers. Verify the internal authenticated intake and bot first;
+do not remove a working notification route during bootstrap. The operational
+repair identity and namespace Roles are generated from `production.remediation`.
+Hermes uses its Pod-bound observer identity to issue an unbound fifteen-minute
+executor token, held only in memory, after an exact owner-click grant; there is no separate token value to recover or GitHub write
+credential to configure for these operational repairs. The
+[production notification runbook](../apps/workloads/hermes/PRODUCTION.md) owns
+credential recovery/rotation, owner-click authorization, repair policy and cutover order.
+Hermes notification checkpoints and receipt timestamps are generated SQLite state,
+covered by its encrypted backup; no new external input is needed. Restore the
+Hermes ServiceMonitor plus observability-config's operational rules/dashboard to
+monitor the notification queue and backup freshness. See the
+[observability runbook](infrastructure/observability.md#operational-coverage-and-freshness).
+Production Discord now shares one `alertes` destination in the generated LabOps
+category, while the existing `labops-status` key keeps its daily card under the
+visible name `status`. The production worker waits for the briefing worker's
+persisted category ID, preventing duplicate category creation on a fresh install.
+Its generated channel/thread identities are restored from SQLite or recovered
+by bot markers. Explicit legacy IDs only identify migration inputs: missing old
+channels/categories on a clean server are not prerequisites. The old production/archive
+category and its three historical channels are explicitly retired through
+`production.archive.remove: true`. Retain those exact migration IDs when restoring
+an old snapshot, so the obsolete archive is not recreated. Active Discord channel
+and incident identities remain persisted; deleted legacy Discord history cannot
+be recovered from the Hermes SQLite backup.
+See PRODUCTION.md for replay, scope checks and owner-only critical mentions.
+The Git-owned `discord.retired_channels` list intentionally removes the exact
+former ai-news, devops-news and cka-training channels after verifying their managed
+identity; fresh reconstruction omits them. Their old IDs are deletion tombstones,
+not prerequisites for creating the replacement trends channel. Its channel/message
+IDs are generated and recovered by the existing SQLite/Discord-marker mechanism.
+The generated extension ConfigMap explicitly opts into Argo server-side apply;
+its code exceeds the 256 KiB annotation limit of client-side last-applied state.
+Do not remove that annotation or introduce a client-side apply recovery command
+for this object. The render check verifies this contract before deployment.
+Grafana's init-only dashboard loading is paired with a Git-owned dashboard digest
+in its Pod annotations, validated by the observability check; dashboard changes
+therefore trigger a declarative rollout without requiring a remembered restart.
+For a stale GAAS state backup lock, use the operator-only recovery procedure in
+[the GAAS runbook](../apps/workloads/gaas/production/README.md#récupération-dun-verrou-de-sauvegarde).
+Its helper uses the existing Bitwarden-backed R2 inputs; never bypass active
+clients, restore a backend implicitly or enable agent access to backup credentials.
+For the owner-selected software update workflow, restore the dedicated GitHub
+App key or Actions PAT through Bitwarden before enabling dispatch. This is separate
+from Codex OAuth and incident repairs; see [the update runbook](../apps/workloads/hermes/UPDATES.md). The update selector
+re-reads the immutable Git pins and verifies published same-major upstream releases,
+independently of the model's daily news selection. Those public lookups require no
+new credential. A same Git version, an older proposal, a major migration and an
+upstream lookup failure have separate states; only the dedicated Actions connection
+can dispatch the owner-selected workflow. Rebuilding the bot does not authorize or
+replay a software upgrade.
+
+The Trends radar reuses the main Store's `trend_observations` table. Restore it
+before reconciling the native `labops-radar:sample` no-agent schedule, with the
+Git-owned script mounted read-only under `scripts/labops-trends`. Its public
+hourly counters need no new credential; expanded daily search uses the existing
+Hermes web provider and fails explicitly when unavailable. No PostgreSQL or
+Kubernetes CronJob is added. A fresh database rebuilds its measurement history;
+it cannot claim acceleration before enough elapsed observations. See the
+[Trends runbook](../apps/workloads/hermes/TRENDS.md) for limits and pause/recovery.
+
+For optional Spotify authorization, restore the latest grant/rotation from the
+encrypted Hermes PVC snapshot before starting one replica. The hosted callback
+uses the existing `lab.bingo` DNS/tunnel and an exact-path LAN Ingress with its
+cert-manager certificate. Restore its Hermes Service/listener before the tunnel
+route; no new tunnel, DNS or bot Kubernetes Secret permission is needed. The
+alternative local-consent mode also needs its Bitwarden seed and UUID mapping.
+The Spotify owner must register the hosted redirect URI and approve consent;
+expired or revoked grants require consent again. Follow
+[the Spotify runbook](../apps/workloads/hermes/SPOTIFY.md). Missing Spotify
+authorization does not block Discord notifications or the other briefings.
+
+The daily music board uses the same grant and PVC, with its own
+`integrations/spotify/music.sqlite3` state. Restore this database with the OAuth
+cache and remount the Git-owned code read-only under `scripts/labops-music`
+before enabling the native `no_agent` cron. Credentials rotate under a shared
+process lock; lock files are disposable. No extra API secret or model access to
+music metadata is required. See [the music runbook](../apps/workloads/hermes/MUSIC.md).
+
+For the personal inbox, restore `inbox/state.sqlite3` together with the main
+Hermes Store before enabling capture; it contains texts, completion state,
+reminders and the delivery outbox. Remount Git-owned code under
+`scripts/labops-inbox` before the native no-agent reminder tick. Missing one-shot
+classification jobs can be retried from Discord without losing captured text.
+No additional credential is required; see [the inbox runbook](../apps/workloads/hermes/INBOX.md).
+The personal app-ideas briefing uses the existing main Store and public sources only;
+its ownership and source limitations are in [IDEAS.md](../apps/workloads/hermes/IDEAS.md).
+
+
 1. Restore operator credentials, Proxmox networking and Tailscale routing.
 2. Recreate Terraform-owned `labmgmt`; verify Talos and Kubernetes APIs.
 3. Initialize pinned CAPI providers and create `labprod`.
@@ -66,6 +168,9 @@ configs are sensitive generated state, not documentation.
    and wait for mappings. Workload token synchronizers, including Project
    Zomboid, then create their namespace-local copy automatically.
 6. Apply reviewed Cloudflare DNS, tunnel and the production R2 buckets.
+   For `www.corentinguyon.com` and the apex redirect, reconcile the portfolio's
+   Caddy configuration and tunnel routes before publishing its two DNS records;
+   follow the [portfolio runbook](../apps/workloads/portfolio/README.md).
 7. Reconcile storage, CloudNativePG and Barman Cloud; verify backup and restore.
 8. Reconcile Authentik, observability and workloads; verify Synced/Healthy.
    After an empty Authentik database initialization, use the bootstrap account
@@ -155,6 +260,9 @@ configs are sensitive generated state, not documentation.
    It needs no database, PVC, application secret or SSO; reconcile Gatus and
    Status afterward. Artifact/source recovery limits and safe verification
    are documented in [the blog runbook](../apps/workloads/blog/README.md).
+   If Actions cannot publish the existing GHCR package, that runbook also owns
+   the operator fallback using the retained Caddy base and a clean frontend
+   build; no additional cluster secret or hosting resource is needed.
 
 9. Reconcile the private DNS zone `lab.bingo`, Gatus and the LabOps Portal;
    verify `https://portal.lab.bingo` through LAN or Tailscale without publishing it
@@ -181,6 +289,14 @@ configs are sensitive generated state, not documentation.
    If the workload is healthy but its public name returns `NXDOMAIN`, use the
    Terraform DNS recovery procedure in `docs/infrastructure/cloudflare.md`;
    reconciling the tunnel Application does not create DNS records.
+   Reconcile `converter-labprod` for `https://convert.lab.bingo` after the
+   shared ingress/certificates, tunnel and Authentik identity/outpost. The tracked
+   owner-only ConvertX forward-auth provider must reconcile before access works.
+   ConvertX and LibreOffice perform DOCX-to-PDF conversion on LabOps; temporary
+   uploads, results and job metadata need no database/PVC/backup restore.
+   Recreate its one Terraform-owned CNAME using canonical state and protected
+   operator inputs only if absent. See [the converter runbook](../apps/workloads/converter/README.md)
+   for image pins, idempotent reconstruction and safe functional checks.
    The native development VM is reconstructed independently using the
    [VM runbook](../terraform/dev-vm/README.md). Restore operator projects,
    personal tool sessions and reconciled Terraform states from the encrypted
@@ -221,13 +337,13 @@ the server and its daily archive job; retain the old data until the isolated
 restore check and OIDC acceptance pass. The [AFFiNE runbook](../apps/workloads/affine/README.md)
 owns reconstruction order, generated inputs, 14-day retention and recovery.
 
-## CKA training
+## KubeQuest training
 
 For the prepared account-services release, also follow the owning
-[account-services runbook](https://github.com/bingops-com/cka/blob/main/docs/account-privacy.md).
+[account-services runbook](https://github.com/bingops-com/kubequest/blob/main/docs/account-privacy.md).
 Recover its reviewed 003/004 privacy/email schema, Resend sending-only key, verified sender
 and the separate SSO key from the backed-up retained-home file using
-`hacks/bootstrap-cka-account-services.py --apply` before activating durable SSO.
+`hacks/bootstrap-kubequest-account-services.py --apply` before activating durable SSO.
 Use the owning migration helper with a completed canonical Backup and restored
 logical-data rehearsal receipt; never run the progress reset as part of recovery.
 004 requires existing KubeQuest accounts to verify an email; restore delivery
@@ -237,20 +353,42 @@ safe preview, and reapply completed erasures when restoring old account backups.
 The local preparation is not evidence that this release has been deployed;
 the pinned LabOps image/snapshot remains the deployed source of truth.
 
-The private CKA source and published images live in bingops-com/cka. Argo
-reads the deployment-only snapshot in apps/workloads/cka/labprod from LabOps,
+The private KubeQuest source is bingops-com/kubequest. Existing image coordinates
+are retained for compatibility. Argo reads the deployment-only snapshot under
+apps/workloads/kubequest/labprod/upstream and its identity overlay from LabOps,
 with image pins and source checksums documented by its README. No private Git
-credential is required for reconciliation. Apply the Authentik CKA
+credential is required for reconciliation. Apply the Authentik KubeQuest
 blueprint and DNS/tunnel declaration, bootstrap the private controller input
 Secret, then adopt the retired Coder Terraform/SQLite state before enabling
 the controller. The retained PVC is the sole production writer. Recovery,
-credential rotation and current limitations are documented in the CKA
-[production runbook](https://github.com/bingops-com/cka/blob/main/docs/production.md).
+credential rotation and current limitations are documented in the KubeQuest
+[production runbook](https://github.com/bingops-com/kubequest/blob/main/docs/production.md).
+Rebuild the public origin as `kubequest.lab.bingo`, with the old hostname redirected
+only after new DNS, Authentik discovery, web health and authorization pass. Follow
+the additive migration order in the owning runbook; preserve `cka-labprod`, its
+namespace/PVC, existing database roles and the independently recovered session key.
+No data deletion, second controller owner or stale identity restore is involved.
+
 Recover the common Arcade identities and cka.progress schema before enabling
 account login/progress, then reconcile the generated cka_app credential with
-hacks/bootstrap-cka-study.py. cert-manager owns the dedicated controller TLS
+hacks/bootstrap-kubequest-study.py. cert-manager owns the dedicated controller TLS
 CA and certificates; deploy web wave 0 before singleton controller wave 1.
 Public simulations must stay usable without SSO; all real-lab APIs require SSO.
+
+Live lab acceptance uses the source-owned qualification protocol linked by the
+[KubeQuest runbook](../apps/workloads/kubequest/README.md#live-acceptance-of-the-first-three-labs).
+Its operator-generated criteria receipts stay in the retained checkout's
+private `.runtime` backup scope separately from normal controller snapshots;
+existing pod mTLS is reused without an additional credential or state owner. The
+gateway's exclusive static reservation is recorded in the
+[VLAN address plan](infrastructure/kubernetes-vlan-addresses.md); retain the
+legacy kubeadm addresses and verify inventory/ARP plus guest-agent SSH identity
+before qualification. This uses the existing Proxmox VLAN router and adds no
+external DHCP credential or router recovery dependency. Etcd recovery preparation
+uses the official tool archive URL/SHA-256 from the private source dependency
+lock, downloaded only inside the disposable guest over HTTPS. Restore source
+and ordinary controller inputs first; version/hash failures stop before fault
+injection and use the owning runbook's explicit receipt selection and cleanup.
 
 ## Gaming and Portal release ownership
 
@@ -264,7 +402,35 @@ server removal. Public IPv4 survives only in retained mode; ephemeral mode
 withdraws DNS, drains its cache and removes all gateway cloud resources. A
 subsequent start allocates a fresh address and updates the stable hostname.
 Restore state matching the selected policy and actual cloud inventory; never
-try to resurrect a released IP from a historical retained-state bundle. The legacy PZ PVC is retained during the ownership handoff.
+try to resurrect a released IP from a historical retained-state bundle. The legacy `pz-bingops` instance is retired. Do not restore or recreate its
+world/PVCs from historical handoff files. Follow the
+[retirement procedure](../apps/workloads/gaas/production/retirement-pz-bingops.md);
+new per-user instances are owned by Lobby.
+
+For Lobby deletion/independent recovery, follow the [staged protocol runbook](../apps/workloads/gaas/production/lobby-independent-recovery.md).
+Keep both recovery/deletion gates disabled during bootstrap. Preserve prior immutable
+release descriptors and retained worlds; r2 is a new opt-in protocol. Recover the
+parent storage key/password version, instance key archives, external manifests and
+gateway state before authorizing any workload removal. A Running or unknown previous
+writer requires explicit exclusion; missing archives never authorize a new empty world.
+The runbook defines idempotency, exact disposable acceptance and safe verification.
+
+For Lobby, follow the [activation and recovery order](../apps/workloads/gaas/production/lobby-activation.md):
+recover application PostgreSQL, permanent world/game keys or their verified
+archives, and the existing gateway state before enabling creations. Promote
+protocol-2 images/CRD and a new immutable release key, then the typed workflow
+and SYSTEM reader Role. Verify DNS wildcard/zone permissions and the externally
+owned Tailscale NodePort ACL. Only then enable the broker/profile and finally
+the application flags after its dedicated GitHub App is privately restored.
+No legacy shared world is seeded. The [Cloudflare stack runbook](../terraform/cloudflare/README.md)
+retains canonical local-state ownership for the wildcard CNAME; GaaS alone owns
+the root A record and its ephemeral release. Keys, the App private key and the correct
+Bitwarden master-password version cannot be reconstructed from Git alone.
+Native Lobby Dev loads its private activation override last from `.runtime/app.env`.
+Restore that file only with its corresponding reviewed environment, or leave the
+default-false flags until App/capabilities/world recovery are revalidated. The
+[dated private-cycle receipt](../apps/workloads/gaas/production/lobby-acceptance-20261129.json)
+records live evidence and the remaining App-key vault/isolation/quota/reassembly gaps.
 
 Portal publication now pins a full source SHA in `docker/portal/source.txt`.
 `portal-release.yml` uses its own repository token, smoke-tests the image and

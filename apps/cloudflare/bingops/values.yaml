@@ -3,12 +3,23 @@ cloudflare:
   secretName: "cloudflare-tunnel-secret"
 
   ingress:
-    - hostname: cka.lab.bingo
+    - hostname: www.corentinguyon.com
+      service: http://portfolio.portfolio.svc.cluster.local:80
+    - hostname: corentinguyon.com
+      service: http://portfolio.portfolio.svc.cluster.local:80
+    - hostname: kubequest.lab.bingo
       service: http://cka.cka.svc.cluster.local:80
+    - hostname: cka.lab.bingo
+      service: http://kubequest-redirect.cka.svc.cluster.local:80
+    - hostname: lab.bingo
+      path: ^/integrations/spotify/callback$
+      service: http://hermes-spotify.hermes.svc.cluster.local:8790
     - hostname: lab.bingo
       service: http://hub.hub.svc.cluster.local:80
     - hostname: auth.lab.bingo
       service: http://authentik-labprod-server.authentik.svc.cluster.local:80
+    - hostname: convert.lab.bingo
+      service: http://converter.converter.svc.cluster.local:80
     - hostname: www.bingops.com
       service: http://portfolio.portfolio.svc.cluster.local:80
     - hostname: bingops.com

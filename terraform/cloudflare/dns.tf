@@ -28,3 +28,14 @@ resource "cloudflare_record" "lab_tunnel_routes" {
   type    = "CNAME"
   proxied = true
 }
+
+# Per-instance names share the GaaS endpoint, with distinct allocated UDP ports.
+# This record contains no IP and survives gateway release. GaaS owns play's A.
+resource "cloudflare_record" "lobby_instances" {
+  zone_id = var.cloudflare_lab_zone_id
+  name    = "*.play"
+  content = "play.lab.bingo"
+  type    = "CNAME"
+  ttl     = 60
+  proxied = false
+}

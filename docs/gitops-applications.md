@@ -58,7 +58,9 @@ The current application decisions are:
 | Portfolio | None; stateless public site. | Not applicable; no privileged UI. | Rebuild from Git and the immutable image. |
 | Blog | None; stateless public articles. | Not applicable; public, read-only site with no privileged UI. | Redeploy the pinned public GHCR image; no PVC. Source/artifact recovery limits are documented in `apps/workloads/blog/README.md`. |
 | Service directory | None; static public links at `lab.bingo`. | Not applicable; no login, privileged UI or private API. Linked services enforce their own access policies. | Git contains the complete site and local fonts; pinned Caddy image, no PVC or external app credential. See [the runbook](../apps/workloads/hub/README.md). |
+| File converter | Embedded SQLite holds disposable job metadata only; no external database or account store. | Required; Caddy forward auth, owner-only `convertx-admins`, only active `bingops`. | Temporary uploads/results are swept hourly and lost on Pod replacement; no PVC or backup. Recreate from pinned upstream images. See [the runbook](../apps/workloads/converter/README.md). |
 | AFFiNE Notes | `affine-postgresql` (CNPG + pgvector) and retained `affine-data` PVC. | Authentik proxy + OIDC/PKCE, active `bingops` only. | Daily complete application archive and CNPG/WAL, both 14 days. See [the runbook](../apps/workloads/affine/README.md). |
+| Hermes Agent (one replica) | Embedded SQLite owned by Hermes; no external relational database. | One Discord bot, exact owner/guild allowlist and native Codex OAuth; authenticated internal intake, owner-click scoped operational repairs, no HTTP admin UI. | PVC plus daily encrypted snapshots to `hermes-files/`, 30-day retention; actual R2 restore verified on a separate PVC. Incident grants/actions/history share this backup. See [the runbook](../apps/workloads/hermes/README.md). |
 | Project Zomboid | None. | Not applicable; the game protocol does not use browser SSO. | Restic backup to the dedicated `bingops-pz-labprod` R2 bucket. |
 
 Update this table in the same change whenever an application's classification
@@ -108,9 +110,10 @@ authorized merge or an explicitly authorized live operation.
 Rollback by reverting the production commit or restoring `master`, then wait
 for Argo CD to report Synced and Healthy.
 
-CKA (cka-labprod) pins bingops-com/cka source and both immutable GHCR images.
+KubeQuest retains the `cka-labprod` Application identity and pins the immutable
+source release from bingops-com/kubequest and both existing GHCR images.
 It owns namespace cka, a public web Service and a private single-writer lab
-controller. See [the CKA runbook](../apps/workloads/cka/README.md).
+controller. See [the KubeQuest runbook](../apps/workloads/kubequest/README.md).
 
 Native development now belongs to VM 160 at `dev.lab.bingo`, outside Argo CD.
 The old Coder Applications, namespaces and live volumes were retired after

@@ -3,8 +3,8 @@ fullnameOverride: blog
 
 image:
   repository: ghcr.io/bingops-com/blog
-  tag: sha-7e71ec4
-  digest: sha256:fe71fa3cd8bb2264d0c27590c98395a4f7bc21dd3a9eade28f5b0ff0b89724dc
+  tag: frontend-88a068037d27
+  digest: sha256:e5ae72276733dc31c5a44e547663593a4739259639c7ff6238a45b396246e398
 
 ingress:
   enabled: false

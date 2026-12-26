@@ -1,0 +1,19 @@
+name: labops-daily-briefing
+version: "1.0.0"
+description: Private briefings and owner-scoped incident repairs through native Hermes.
+author: bingops-com
+kind: standalone
+provides_tools:
+  - daily_briefing_context
+  - daily_briefing_publish
+  - daily_briefing_archive
+  - daily_briefing_training
+  - production_incident_context
+  - production_incident_diagnostics
+  - production_repository
+  - production_execute_repair
+  - production_repair_status
+  - software_update_context
+  - software_update_repository
+  - software_update_release
+  - software_update_apply

@@ -1,0 +1,33 @@
+---
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+generatorOptions:
+  annotations:
+    argocd.argoproj.io/sync-options: ServerSideApply=true
+configMapGenerator:
+  - name: hermes-briefing-extension
+    namespace: hermes
+    files:
+      - plugin.yaml
+      - __init__.py
+      - core.py
+      - collectors.py
+      - trends.py
+      - trend_radar.py
+      - discord_ui.py
+      - health.py
+      - incidents.py
+      - production_ui.py
+      - repository.py
+      - remediation.py
+      - diagnostics.py
+      - software_updates.py
+      - update_catalog.py
+      - update_github.py
+      - spotify_auth.py
+      - spotify_client.py
+      - spotify_oauth.py
+      - spotify_music.py
+      - music_ui.py
+      - inbox.py
+      - inbox_ui.py

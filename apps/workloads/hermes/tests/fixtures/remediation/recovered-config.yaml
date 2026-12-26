@@ -1,0 +1,10 @@
+---
+# Second acceptance step: old Pod keeps FAIL_READINESS=1 in its environment.
+# Its replacement reads this corrected input, without changing a real workload.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: hermes-remediation-acceptance
+  namespace: gatus
+data:
+  FAIL_READINESS: '0'

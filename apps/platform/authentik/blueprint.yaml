@@ -4,6 +4,89 @@ metadata:
   name: authentik-blueprints
   namespace: authentik
 data:
+  kubequest.yaml: |
+    version: 1
+    metadata:
+      name: kubequest-labs-oidc
+    entries:
+      - model: authentik_core.group
+        id: kubequest-lab-users
+        identifiers:
+          name: kubequest-lab-users
+        attrs:
+          is_superuser: false
+          users:
+            - !Find [authentik_core.user, [username, bingops]]
+      - model: authentik_providers_oauth2.scopemapping
+        id: kubequest-groups
+        identifiers:
+          name: KubeQuest active lab membership
+        attrs:
+          scope_name: groups
+          expression: |
+            return {
+                "groups": [group.name for group in user.all_groups()],
+                "kubequest_labs": user.is_active and user.all_groups().filter(name="kubequest-lab-users").exists(),
+                # Compatibility for the pinned web release during cutover.
+                "cka_labs": user.is_active and user.all_groups().filter(name="kubequest-lab-users").exists(),
+            }
+      - model: authentik_providers_oauth2.oauth2provider
+        id: kubequest-provider
+        identifiers:
+          name: KubeQuest labs
+        attrs:
+          authentication_flow: !Find [authentik_flows.flow, [slug, default-authentication-flow]]
+          authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+          invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+          client_type: public
+          client_id: kubequest
+          sub_mode: hashed_user_id
+          grant_types:
+            - authorization_code
+            - refresh_token
+          signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
+          include_claims_in_id_token: true
+          issuer_mode: per_provider
+          access_token_validity: minutes=15
+          refresh_token_validity: hours=8
+          property_mappings:
+            - !Find [authentik_providers_oauth2.scopemapping, [scope_name, openid]]
+            - !Find [authentik_providers_oauth2.scopemapping, [scope_name, profile]]
+            - !Find [authentik_providers_oauth2.scopemapping, [scope_name, offline_access]]
+            - !KeyOf kubequest-groups
+          redirect_uris:
+            - matching_mode: strict
+              url: https://kubequest.lab.bingo/api/auth/callback
+            - matching_mode: strict
+              url: https://5174.dev.lab.bingo/api/auth/callback
+      - model: authentik_policies_expression.expressionpolicy
+        id: kubequest-membership
+        identifiers:
+          name: KubeQuest active members only
+        attrs:
+          expression: |
+            return request.user.is_authenticated and request.user.is_active and request.user.all_groups().filter(name="kubequest-lab-users").exists()
+      - model: authentik_core.application
+        id: kubequest-application
+        identifiers:
+          slug: kubequest
+        attrs:
+          name: KubeQuest labs
+          provider: !KeyOf kubequest-provider
+          meta_launch_url: https://kubequest.lab.bingo/labs
+          policy_engine_mode: all
+      - model: authentik_policies.policybinding
+        identifiers:
+          target: !KeyOf kubequest-application
+          policy: !KeyOf kubequest-membership
+          order: 0
+        attrs:
+          target: !KeyOf kubequest-application
+          policy: !KeyOf kubequest-membership
+          order: 0
+          enabled: true
+          negate: false
+          timeout: 30
   cka.yaml: |
     version: 1
     metadata:
@@ -55,6 +138,9 @@ data:
             - matching_mode: strict
               url: https://cka.lab.bingo/api/auth/callback
             - matching_mode: strict
+              # Canonical domain during the identity-preserving source rollout.
+              url: https://kubequest.lab.bingo/api/auth/callback
+            - matching_mode: strict
               url: https://5174.dev.lab.bingo/api/auth/callback
       - model: authentik_policies_expression.expressionpolicy
         id: cka-membership
@@ -68,9 +154,9 @@ data:
         identifiers:
           slug: cka
         attrs:
-          name: CKA labs
+          name: KubeQuest
           provider: !KeyOf cka-provider
-          meta_launch_url: https://cka.lab.bingo/labs
+          meta_launch_url: https://kubequest.lab.bingo/labs
           policy_engine_mode: all
       - model: authentik_policies.policybinding
         identifiers:
@@ -1011,6 +1097,55 @@ data:
           policy: !KeyOf notes-owner-policy
           order: 0
           enabled: true
+      - model: authentik_core.group
+        id: convertx-admins
+        identifiers:
+          name: convertx-admins
+        attrs:
+          is_superuser: false
+          users:
+            - !Find [authentik_core.user, [username, bingops]]
+      - model: authentik_policies_expression.expressionpolicy
+        id: convertx-owner-policy
+        identifiers:
+          name: ConvertX owner only
+        attrs:
+          expression: |
+            return (
+                request.user.is_authenticated
+                and request.user.is_active
+                and request.user.username == "bingops"
+                and request.user.email == "therealbingops@gmail.com"
+                and request.user.all_groups().filter(name="convertx-admins").exists()
+            )
+      - model: authentik_providers_proxy.proxyprovider
+        id: convertx-proxy-provider
+        identifiers:
+          name: ConvertX proxy
+        attrs:
+          mode: forward_single
+          external_host: https://convert.lab.bingo
+          authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+          invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+      - model: authentik_core.application
+        id: convertx-application
+        identifiers:
+          slug: convertx
+        attrs:
+          name: LabOps ConvertX
+          provider: !KeyOf convertx-proxy-provider
+          meta_launch_url: https://convert.lab.bingo
+          policy_engine_mode: all
+      - model: authentik_policies.policybinding
+        identifiers:
+          target: !KeyOf convertx-application
+          policy: !KeyOf convertx-owner-policy
+          order: 0
+        attrs:
+          target: !KeyOf convertx-application
+          policy: !KeyOf convertx-owner-policy
+          order: 0
+          enabled: true
       # These entries are inserted into the existing shared-outpost blueprint.
       # Retire the additive hostname-acceptance provider after the final cutover.
       - model: authentik_core.application
@@ -1068,6 +1203,7 @@ data:
             - !KeyOf rom-request-proxy-provider
             - !KeyOf dev-proxy-provider
             - !KeyOf notes-proxy-provider
+            - !KeyOf convertx-proxy-provider
       # Keep cleanup entries for the former full-access ROMarr proxy.
       - model: authentik_core.application
         state: absent

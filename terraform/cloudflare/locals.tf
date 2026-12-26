@@ -12,13 +12,15 @@ locals {
   lab_tunnel_hostnames = toset([
     "lab.bingo",
     "auth.lab.bingo",
+    "convert.lab.bingo",
     "notes.lab.bingo",
     "portfolio.lab.bingo",
     "rom-requests.lab.bingo",
     "rom.lab.bingo",
     "slots.lab.bingo",
     "games.lab.bingo",
-    "cka.lab.bingo",
+    "kubequest.lab.bingo",
+    "cka.lab.bingo", # Retained only for the permanent redirect.
     "status.lab.bingo",
   ])
 

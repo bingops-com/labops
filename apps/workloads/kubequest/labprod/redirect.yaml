@@ -1,0 +1,65 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kubequest-redirect
+  annotations:
+    argocd.argoproj.io/sync-wave: '-1'
+data:
+  redirect.mjs: |
+    import {createServer} from 'node:http';
+    const origin='https://kubequest.lab.bingo';
+    createServer((request,response)=>{
+      if(request.url==='/healthz'){response.writeHead(200,{'Content-Type':'text/plain'});response.end('ok');return;}
+      const path=request.url?.startsWith('/')?request.url:'/';
+      response.writeHead(308,{Location:origin+path,'Cache-Control':'no-store'});
+      response.end();
+    }).listen(3000,'0.0.0.0');
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kubequest-redirect
+  annotations:
+    argocd.argoproj.io/sync-wave: '2'
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: kubequest-redirect}
+  template:
+    metadata:
+      labels: {app: kubequest-redirect}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: redirect
+          # Reuse the same pinned Node runtime as the existing web release.
+          image: ghcr.io/bingops-com/cka-web:development
+          command: [node, /redirect/redirect.mjs]
+          ports: [{name: http, containerPort: 3000}]
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+          resources:
+            requests: {cpu: 10m, memory: 24Mi}
+            limits: {cpu: 100m, memory: 64Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: script, mountPath: /redirect, readOnly: true}
+      volumes:
+        - name: script
+          configMap: {name: kubequest-redirect}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kubequest-redirect
+spec:
+  selector: {app: kubequest-redirect}
+  ports: [{name: http, port: 80, targetPort: http}]

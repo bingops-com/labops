@@ -72,7 +72,7 @@ and their 41 VM working copies with the current default branches. The current
 Dev native code, completed Coder retirement, production CKA controller and
 suspended ephemeral GaaS configuration take precedence over older drafts.
 The recovered CKA design section is published separately through
-[CKA PR #38](https://github.com/bingops-com/cka/pull/38).
+[CKA PR #38](https://github.com/bingops-com/kubequest/pull/38).
 
 Unpublished VM and Coder variants are retained on these remote archive branches:
 

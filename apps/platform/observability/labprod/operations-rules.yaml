@@ -1,0 +1,85 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: labops-operations
+  namespace: monitoring
+spec:
+  groups:
+    - name: labops.notification.rules
+      interval: 30s
+      rules:
+        - alert: HermesNotificationMetricsMissing
+          expr: absent(up{namespace="hermes", service="hermes-alerts"}) or max(up{namespace="hermes", service="hermes-alerts"}) == 0
+          for: 10m
+          labels:
+            severity: critical
+            namespace: hermes
+          annotations:
+            summary: La chaîne de notification Discord n’est plus observable
+            description: Les métriques du relais Hermes sont absentes depuis dix minutes. Les notifications Discord peuvent être interrompues. Consulter Prometheus ou Grafana directement ; un bot arrêté ne peut pas annoncer sa propre panne.
+            dashboard_url: https://grafana.lab.bingo/d/labops-operations/labops-operations
+        - alert: HermesNotificationWorkerStalled
+          expr: hermes_production_worker_ok == 0 or time() - hermes_production_heartbeat_timestamp_seconds > 120
+          for: 5m
+          labels:
+            severity: critical
+            namespace: hermes
+          annotations:
+            summary: La publication Discord est bloquée
+            description: Le worker de notification est en erreur ou son heartbeat ne progresse plus. Une réception HTTP réussie ne garantit pas la publication dans Discord.
+            dashboard_url: https://grafana.lab.bingo/d/labops-operations/labops-operations
+        - alert: HermesNotificationDeliveryDelayed
+          expr: hermes_discord_oldest_pending_seconds > 300 or hermes_discord_oldest_notice_seconds > 300
+          for: 5m
+          labels:
+            severity: warning
+            namespace: hermes
+          annotations:
+            summary: Des incidents attendent leur publication Discord
+            description: Au moins une carte ou notification d’incident est en attente depuis plus de cinq minutes, et cette situation persiste depuis cinq minutes.
+            dashboard_url: https://grafana.lab.bingo/d/labops-operations/labops-operations
+        - alert: HermesIncidentSourceStale
+          expr: hermes_incident_oldest_receipt_age_seconds > 46800
+          for: 10m
+          labels:
+            severity: warning
+            namespace: hermes
+          annotations:
+            summary: Un incident n’a plus été confirmé par Alertmanager
+            description: Un incident est encore enregistré actif mais sa dernière réception remonte à plus de treize heures. Vérifier la chaîne Alertmanager → Hermes ; ne pas supposer sa résolution. Les rappels de cet ancien état sont suspendus.
+            dashboard_url: https://grafana.lab.bingo/d/labops-operations/labops-operations
+    - name: labops.backup.rules
+      interval: 30s
+      rules:
+        - record: labops_backup_max_age_seconds
+          expr: |-
+            (max by (namespace, cronjob) (kube_cronjob_info{namespace=~"affine|rom|hermes", cronjob=~"affine-backup|rom-files-r2-backup|hermes-backup"}) * 108000)
+            or (max by (namespace, cronjob) (kube_cronjob_info{namespace="gaming", cronjob=~"gaas-i-.*"}) * 108000)
+            or (max by (namespace, cronjob) (kube_cronjob_info{namespace="gaming", cronjob="gaas-state-backup"}) * 7200)
+        - record: labops_backup_age_seconds
+          expr: |-
+            (time() - max by (namespace, cronjob) (kube_cronjob_status_last_successful_time))
+            and on (namespace, cronjob) labops_backup_max_age_seconds
+        - alert: LabOpsBackupStale
+          expr: |-
+            (labops_backup_age_seconds > on (namespace, cronjob) labops_backup_max_age_seconds)
+            and on (namespace, cronjob) (max by (namespace, cronjob) (kube_cronjob_spec_suspend) == 0)
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "La sauvegarde {{ $labels.cronjob }} est trop ancienne"
+            description: "La dernière exécution réussie dépasse le délai déclaré : trente heures pour une sauvegarde quotidienne, deux heures pour l’état GaaS. Cela ne prouve pas l’intégrité du contenu sauvegardé."
+            dashboard_url: https://grafana.lab.bingo/d/labops-operations/labops-operations
+        - alert: LabOpsBackupNeverSucceeded
+          expr: |-
+            ((time() - max by (namespace, cronjob) (kube_cronjob_created)) > on (namespace, cronjob) labops_backup_max_age_seconds)
+            unless on (namespace, cronjob) (max by (namespace, cronjob) (kube_cronjob_status_last_successful_time) > 0)
+            unless on (namespace, cronjob) (max by (namespace, cronjob) (kube_cronjob_spec_suspend) == 1)
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "La sauvegarde {{ $labels.cronjob }} n’a jamais réussi"
+            description: Le CronJob actif a dépassé son premier délai de sauvegarde sans réussite enregistrée. Vérifier ses Jobs et sa configuration ; un état Argo Healthy ne garantit pas la disponibilité d’une sauvegarde.
+            dashboard_url: https://grafana.lab.bingo/d/labops-operations/labops-operations

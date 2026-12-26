@@ -1,0 +1,13 @@
+:80 {
+	@apex host corentinguyon.com
+	redir @apex https://www.corentinguyon.com{uri} permanent
+
+	@insecure {
+		host www.corentinguyon.com
+		header X-Forwarded-Proto http
+	}
+	redir @insecure https://www.corentinguyon.com{uri} permanent
+
+	root * /app/dist
+	file_server
+}

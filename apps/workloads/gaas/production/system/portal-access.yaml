@@ -4,15 +4,7 @@ kind: Role
 metadata:
   name: portal-games
   namespace: gaming
-rules:
-  - apiGroups:
-      - gaming.bingops.com
-    resources:
-      - gamerooms
-    resourceNames:
-      - pz-bingops
-    verbs:
-      - get
+rules: []
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding

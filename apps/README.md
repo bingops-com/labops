@@ -23,10 +23,12 @@ namespace and local volumes were retired after the accepted migration; the R2
 file archive and Barman backup remain the recovery sources.
 
 Production names under `lab.bingo` are explicit. Cloudflare Tunnel publishes
-`lab.bingo`, `auth.lab.bingo`, `notes.lab.bingo`, `portfolio.lab.bingo`, `rom-requests.lab.bingo`,
+`lab.bingo`, `auth.lab.bingo`, `convert.lab.bingo`, `notes.lab.bingo`, `portfolio.lab.bingo`, `rom-requests.lab.bingo`,
 `rom.lab.bingo`, `slots.lab.bingo`, `games.lab.bingo`
 and `status.lab.bingo`; `bingops.com` and
-`www.bingops.com` reach the portfolio. `blog.bingops.com` reaches the
+`www.bingops.com` reach the portfolio. `www.corentinguyon.com` serves the same
+portfolio over HTTPS; `corentinguyon.com` redirects permanently to that address.
+See the [portfolio runbook](workloads/portfolio/README.md). `blog.bingops.com` reaches the
 [static blog](workloads/blog/README.md) in namespace `bingops`. Argo CD and Grafana remain private
 through exact-name Tailscale split-DNS routes. The native development VM and
 its previews use the private `dev.lab.bingo` split route to `100.65.212.7`;
@@ -73,4 +75,11 @@ owner-only Authentik proxy and OIDC. Its daily complete archive and CNPG
 backups retain 14 days; see [the AFFiNE runbook](workloads/affine/README.md).
 
 CKA: public simulations and SSO-owned Proxmox labs. Source/images are owned by
-[bingops-com/cka](https://github.com/bingops-com/cka); see [the deployment runbook](workloads/cka/README.md).
+[bingops-com/kubequest](https://github.com/bingops-com/kubequest); see [the deployment runbook](workloads/kubequest/README.md).
+
+Hermes Agent is prepared by `hermes-labprod` through Kustomize and the pinned
+community Helm chart. One private Discord bot serves eight interactive daily
+briefings between 07:30 and 07:58 Europe/Paris. Commissioning declares one
+replica and daily encrypted R2 backups; first boot awaits owner OAuth approval. See the
+[Hermes runbook](workloads/hermes/README.md) and its configuration procedure;
+there is no public HTTP route or account credential in Git.

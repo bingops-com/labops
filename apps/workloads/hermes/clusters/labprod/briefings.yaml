@@ -1,0 +1,327 @@
+---
+version: 1
+spotify:
+  enabled: true
+  hosted_oauth: true
+  client_id: eeb022b993b94aef94a3fcc529d89eac
+  redirect_uri: http://127.0.0.1:8765/callback
+timezone: Europe/Paris
+personal_inbox:
+  enabled: true
+  discord_name: 「🧠」vide-tete
+music_briefing:
+  enabled: true
+  discord_name: 「🎧」music-discovery
+  schedule: 57 7 * * *
+  max_playlist_pages: 200
+  max_artists_per_run: 16
+  max_api_calls: 400
+software_updates:
+  enabled: true
+archive_days: 90
+refresh_cooldown_seconds: 300
+discord:
+  application_id: '1577693715756228769'
+  guild_id: '1305670300926607370'
+  owner_id: '1222718025220755508'
+  category: 〔📰〕 daily briefing
+  retired_channels:
+    devops-news: '1577708377390452757'
+    ai-news: '1577708380536184993'
+    cka-training: '1577708401021034617'
+  categories:
+    labops: 〔🛟〕 labops
+production:
+  enabled: true
+  category: labops
+  discord_name: 「🚨」alertes
+  archive:
+    remove: true
+    category_id: '1340144815068938240'
+    previous_name: 〔🚨〕 production
+    name: 〔🗄️〕 archives
+    channel_ids:
+      - '1340149419852697722'
+      - '1340152752000729109'
+      - '1558473408981901433'
+  notifications:
+    enabled: true
+    threaded: true
+    mention_owner_critical: true
+    change_cooldown_seconds: 300
+    critical_reminder_seconds: 7200
+    reminder_hour: 8
+    source_stale_seconds: 46800
+  remediation:
+    enabled: true
+    grant_seconds: 900
+    max_actions: 3
+    pod_namespaces:
+      - affine
+      - games
+      - gatus
+      - ghost
+      - hub
+      - portal
+      - portfolio
+      - rom
+      - slots
+      - status
+    backup_cronjobs:
+      affine: [affine-backup]
+      gaming: [gaas-state-backup]
+      rom: [rom-files-r2-backup]
+  channels:
+    critical: '1340152721533308988'
+    infrastructure: '1340152721533308988'
+    applications: '1340152721533308988'
+channels:
+  saas-ideas:
+    title: Cinq idées d'applications personnelles à construire
+    heading: Cinq apps à construire pour toi
+    discord_name: 「💡」app-ideas
+    layout: ideas
+    color: 15641268
+    schedule: 56 7 * * *
+    max_items: 5
+    required_items: 5
+    previous_editions: 7
+    per_source_limit: 10
+    instructions: >-
+      Propose exactement cinq idées distinctes d'applications à coder pour l'usage
+      personnel du propriétaire, utiles dans son quotidien et réalisables seul.
+      Privilégie une première version en un week-end, extensible sur une à deux
+      semaines. Inspire-toi des besoins et projets réellement collectés, mais
+      adapte chaque idée à un usage personnel concret plutôt qu'à un produit à vendre.
+      Chaque idée doit citer un source_id différent. Le titre nomme le produit
+      proposé et non le titre de l'article. summary décrit l'usage personnel et
+      le bénéfice concret ; why commence par « V1 : » puis contient « Effort : »,
+      avec une première fonctionnalité utile et une estimation prudente du temps.
+      Aucun SaaS, clientèle, vente, abonnement, tarification, revenu ou monétisation.
+      Varie organisation, musique, apprentissage, outils pratiques et vie quotidienne,
+      avec deux idées DevOps/infra maximum. Le contexte connu est : Antibes, LabOps,
+      préparation CKA, découverte musicale et projet professionnel à Singapour.
+      N'invente aucune autre préférence ou contrainte personnelle. Ne repropose pas
+      les fonctions Hermes déjà installées : vide-tête, météo, sélection musicale,
+      briefings d'actualités, veille d'emploi et mises à jour du cluster.
+      Ne copie pas un projet présenté dans Show HN ; propose un angle personnel.
+      Évite les concepts des sept éditions précédentes et n'invente aucun lien.
+      Si cinq sources utilisables ne sont pas disponibles, publie une édition vide
+      avec une explication claire plutôt qu'une sélection générique inventée.
+    feeds:
+      - name: Ask HN
+        url: https://hnrss.org/ask
+        tags: [besoin-utilisateur, productivite]
+      - name: Show HN
+        url: https://hnrss.org/show
+        tags: [produit, indie-hacking]
+    product_requests:
+      days: 14
+  weather:
+    heading: Antibes, aujourd’hui
+    layout: weather
+    repeat_sources: true
+    title: Antibes · météo et prévisions
+    emoji: 🌤️
+    color: 8103895
+    schedule: 30 7 * * *
+    max_items: 4
+    instructions: Météo à Antibes, présentation concise inspirée de Météo Apple.
+      Inclure les quatre journées dans l'ordre chronologique. Résumé de 20 mots maximum.
+      Pour chaque journée, titre court et une seule phrase de 15 mots maximum ;
+      aucun paragraphe de conseils. Températures en °C, pluie en %, vent en km/h.
+      Le tableau affiche directement les données Open-Meteo (température actuelle,
+      ressenti, heures et prochains jours). Les valeurs actuelles sont celles du
+      dernier relevé, pas des observations en continu. Ne fabrique aucune alerte.
+    weather:
+      latitude: 43.5804
+      longitude: 7.1251
+    discord_name: 「🌤️」weather
+  trends:
+    title: Les tendances à ne pas rater
+    heading: Trois sujets, l’essentiel du jour
+    discord_name: 「🔥」trends
+    layout: trends
+    color: 15105570
+    schedule: 34 7 * * *
+    max_items: 3
+    previous_editions: 7
+    radar_sampling: true
+    radar_schedule: 17 * * * *
+    retain_topics_hours: 24
+    instructions: >-
+      Radar personnel en français : cherche la sélection la plus utile pour chacun
+      des trois thèmes IA, DevOps et Crypto, dans cet ordre, un sujet par thème.
+      Distingue kind=news (actualité importante), kind=emerging (tendance émergente
+      étayée par des signaux) et kind=opportunity (piste concrète à tester ou apprendre).
+      Pour chaque sujet, action propose une lecture ou un essai précis et réaliste,
+      sans lancer aucune opération. Une opportunité exige une action non vide.
+      Ne limite pas le radar aux annonces spectaculaires : une évolution utile et
+      documentée peut être à explorer. Compare les candidats des dernières 48 heures selon impact concret,
+      nouveauté, ampleur, qualité des preuves et signaux de discussion mesurés.
+      Les points et commentaires HN mesurent cette communauté seulement ; ils
+      ne représentent ni tout le marché, ni X, ni une preuve de vérité.
+      Un fait majeur documenté reste pertinent sans popularité HN.
+      Utilise les métriques radar uniquement lorsqu'elles sont mesurées : building_history
+      et history_unavailable signifient inconnu, jamais zéro. Un total d'étoiles n'est
+      pas une accélération ni une preuve d'utilisateurs. Une accélération exige trois
+      observations espacées ; deux mesurent seulement une croissance. Aucun score
+      global sur 100 ne doit être inventé à partir de critères non mesurés. Classe
+      impact, adoption, nouveauté et confirmations avec leurs preuves et incertitudes.
+      Recherche des confirmations dans les autres sources du contexte ; deux reprises
+      d'un même communiqué ne sont pas deux confirmations indépendantes. Les extraits
+      article sont les textes lus, pas seulement des titres. Un projet observé aujourd'hui
+      n'est pas nécessairement créé ou publié aujourd'hui : regarde created_at.
+      Écarte tutoriels, petites mises à jour, contenu promotionnel, prédictions de
+      prix, listes de tokens et rumeurs non corroborées. Un sujet déjà traité
+      dans les sept éditions précédentes exige une évolution substantielle.
+      Pour la crypto, surveille notamment chiffrement, cryptographie post-quantique,
+      sécurité des protocoles et des plateformes, incidents, régulation et adoption
+      institutionnelle. Une annonce quantique ne prouve pas qu'une blockchain est
+      cassée. Distingue annonce, résultat démontré et conséquence encore hypothétique.
+      Pour l'IA : changements de capacités, disponibilité et écosystème réellement
+      structurants. Pour DevOps : sécurité, cloud, Kubernetes et changements ayant
+      un impact large sur les pratiques. Le sujet vient obligatoirement du thème
+      attribué par le collecteur, jamais d'un thème inventé par le modèle.
+      title est factuel et court, summary explique le fait et sa date, why explique
+      pourquoi c'est important et la nuance essentielle. N'affirme un effet sur
+      les marchés que s'il est explicitement documenté dans les sources, sans
+      transformer une corrélation en causalité. Aucun conseil d'achat ni promesse.
+      Privilégie l'annonce originale pour le fait et les discussions pour la
+      résonance. Ne déduis aucun détail du seul titre : lis les extraits collectés.
+      S'il n'y a pas de fait assez important ou de preuve suffisante pour un thème,
+      ne publie aucun item pour ce thème et indique-le dans le résumé. La carte
+      affichera explicitement l'absence de sélection ; ne remplis jamais un quota.
+      En cas de panne des sources, parle de veille incomplète, pas d'absence de news.
+      Pour une rubrique sans nouvelle sélection vérifiable, le système peut conserver
+      un choix déjà livré depuis moins de 24 heures avec le statut Suivi et sa date
+      d'origine. Ne le présente pas comme une nouveauté et ne republie pas sa source
+      pour contourner la déduplication ; la conservation est gérée par le système.
+    trends:
+      IA:
+        queries: [AI, LLM, Claude, agents]
+        read_articles: true
+        require_relevance: true
+        github_queries: ['topic:llm stars:>200']
+        web_search: 'important AI models agents announcements site:anthropic.com OR site:huggingface.co OR site:openai.com OR site:blog.google'
+        search_domains: [anthropic.com, huggingface.co, openai.com, blog.google]
+        feeds:
+          - {name: OpenAI, url: 'https://openai.com/news/rss.xml', tags: [IA]}
+          - {name: Google AI, url: 'https://blog.google/technology/ai/rss/', tags: [IA]}
+          - {name: Hugging Face, url: 'https://huggingface.co/blog/feed.xml', tags: [IA]}
+      DevOps:
+        queries: [Kubernetes, DevOps, AWS, cloud]
+        read_articles: true
+        require_relevance: true
+        github_queries: ['topic:kubernetes stars:>100']
+        web_search: 'major cloud Kubernetes DevOps security announcements site:aws.amazon.com OR site:cloud.google.com OR site:kubernetes.io OR site:blog.cloudflare.com'
+        search_domains: [aws.amazon.com, cloud.google.com, kubernetes.io, blog.cloudflare.com, cncf.io]
+        feeds:
+          - {name: Kubernetes, url: 'https://kubernetes.io/feed.xml', tags: [DevOps]}
+          - {name: Cloudflare, url: 'https://blog.cloudflare.com/rss/', tags: [DevOps]}
+          - {name: CNCF, url: 'https://www.cncf.io/feed/', tags: [DevOps]}
+          - {name: AWS News, url: 'https://aws.amazon.com/blogs/aws/feed/', tags: [DevOps]}
+          - {name: Google Cloud, url: 'https://cloud.google.com/feeds/gcp-release-notes.xml', tags: [DevOps]}
+      Crypto:
+        queries: [cryptography, bitcoin, Ethereum, DeFi]
+        read_articles: true
+        require_relevance: true
+        github_queries: ['topic:defi stars:>100']
+        web_search: 'cryptocurrency protocol security adoption regulation announcements site:blog.ethereum.org OR site:bitcoinops.org OR site:nist.gov OR site:sec.gov OR site:cftc.gov'
+        search_domains: [blog.ethereum.org, bitcoinops.org, nist.gov, sec.gov, cftc.gov]
+        feeds:
+          - {name: Ethereum Foundation, url: 'https://blog.ethereum.org/feed.xml', tags: [Crypto]}
+          - {name: Bitcoin Optech, url: 'https://bitcoinops.org/feed.xml', tags: [Crypto]}
+          - {name: NIST Cybersecurity, url: 'https://www.nist.gov/news-events/cybersecurity/rss.xml', tags: [Crypto]}
+          - {name: CoinDesk, url: 'https://www.coindesk.com/arc/outboundfeeds/rss/', tags: [Crypto]}
+  labops-status:
+    category: labops
+    heading: Labprod, en un regard
+    layout: infrastructure
+    repeat_sources: true
+    title: LabOps · bilan quotidien
+    emoji: 🛟
+    color: 3073938
+    schedule: 42 7 * * *
+    instructions: 'Résume l''observation courante de labprod : applications Argo désynchronisées
+      ou dégradées, Pods non Running/Succeeded, redémarrages et événements Warning.
+      Distingue incident actuel et événement historique; précise l''heure de collecte.
+      Utilise aussi les derniers états Alertmanager reçus par Hermes : ne confonds
+      jamais Argo Healthy avec zéro alerte. Si le suivi des incidents manque ou si
+      sa confirmation source est ancienne, signale cette limite.
+      Publie exactement un item pour le snapshot courant, synthétisant applications
+      et incidents ; n''utilise jamais deux fois son source_id. Les compteurs et
+      les alertes sont affichés directement depuis ce snapshot par la carte.
+      Si l''API est indisponible, dis-le, ne conclus pas que tout va bien. Propose
+      des vérifications en lecture seule, sans action corrective automatique.'
+    cluster:
+      endpoint: https://192.168.10.160:6443
+    discord_name: 「📊」status
+  software-updates:
+    repeat_sources: true
+    category: labops
+    layout: updates
+    heading: Les versions à surveiller
+    title: LabOps · nouvelles versions
+    emoji: 📦
+    color: 7581695
+    schedule: 46 7 * * *
+    instructions: >-
+      Compare les dernières versions stables aux versions déclarées dans
+      l'inventaire LabOps fourni. Ne confonds pas version d'un chart et version de
+      l'application. Ne présente pas une version identique ou antérieure comme une
+      mise à jour. Indique changements pertinents, compatibilité à vérifier et lien
+      release notes. Le bouton Mettre à jour lance uniquement la sélection explicite
+      du propriétaire ; les briefings quotidiens ne déclenchent aucun déploiement.
+      Les pins viennent du collecteur
+      d'inventaire. Privilégie les sources dont eligibility vaut eligible : ce sont
+      des patchs/mineures plus récents dans la branche majeure actuelle, encore à
+      valider avant déploiement. Distingue clairement major_review (migration majeure
+      à revoir), already_declared (déjà déclarée dans Git, sans preuve de déploiement)
+      et outdated_proposal (proposition dépassée). Ne présente jamais une majeure
+      comme une version déjà appliquée. Le bouton recherche tout le catalogue géré,
+      même si certaines versions ne figurent pas dans les cinq sujets du briefing.
+    inventory: true
+    discord_name: 「📦」software-updates
+  singapore-jobs:
+    heading: Prochain arrêt, Singapour
+    empty_title: Aucune nouvelle piste avec sponsoring explicite
+    empty_message: Les offres au sponsoring inconnu ou exigeant déjà un pass sont
+      écartées. La veille ne couvre pas tous les employeurs de Singapour.
+    title: Singapour · opportunités DevOps
+    emoji: 🇸🇬
+    color: 15300404
+    schedule: 50 7 * * *
+    instructions: Recherche pour une candidature depuis l'étranger, sans pass de travail
+      singapourien existant. DevOps, SRE, Platform et Cloud, avec Kubernetes, Linux,
+      GitOps et IaC. Ne présente que les annonces où le collecteur a trouvé une mention
+      explicite de sponsoring et cite sa preuve. Une mention ne garantit ni visa ni
+      éligibilité au MOM. Exclue les postes réservés aux citoyens/PR, ceux exigeant un
+      pass existant, et le sponsoring inconnu. Indique employeur, date, salaire SGD
+      seulement s'il est publié, expérience et lien source. MyCareersFuture est une
+      source de veille publique; sa candidature exige Singpass et est réservée aux
+      citoyens/PR. Oriente vers le site carrière employeur sans inventer de lien.
+      Si aucune piste avec sponsoring explicite n'est trouvée,
+      dis-le clairement, sans conclure qu'aucun employeur ne recrute à Singapour.
+    jobs:
+      require_explicit_sponsorship: true
+      queries:
+        - devops
+        - site reliability engineer
+        - platform engineer
+    discord_name: 「🇸🇬」singapore-jobs
+  tech-discovery:
+    heading: À essayer dans le lab
+    title: Découvertes open source et self-hosted
+    emoji: 🔭
+    color: 4707190
+    schedule: 58 7 * * *
+    instructions: Projets open source récents et applications auto-hébergeables utiles
+      à un homelab Kubernetes. Explique usage, licence annoncée, activité, maturité
+      et intérêt concret. Étoiles et popularité ne prouvent pas la sécurité. Évite
+      les projets déjà proposés; favorise les thèmes appréciés. Ne prétends pas avoir
+      installé ou testé un projet seulement découvert.
+    discovery:
+      query: topic:self-hosted stars:>20
+      days: 90
+    discord_name: 「🔭」tech-discovery

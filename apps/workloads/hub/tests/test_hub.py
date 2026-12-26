@@ -52,8 +52,12 @@ class HubIsolationTests(unittest.TestCase):
                       ["traefik.ingress.kubernetes.io/router.middlewares"])
         tunnel = yaml.safe_load((REPO / "apps/cloudflare/bingops/values.yaml").read_text())
         routes = tunnel["cloudflare"]["ingress"]
-        self.assertEqual([r["service"] for r in routes if r["hostname"] == "lab.bingo"],
-                         ["http://hub.hub.svc.cluster.local:80"])
+        # Only the single owner-initiated Spotify callback may precede the Hub.
+        # In particular, neither the private portal nor an agent API is exposed.
+        self.assertEqual([r for r in routes if r["hostname"] == "lab.bingo"], [
+            dict(hostname="lab.bingo",path="^/integrations/spotify/callback$",
+                 service="http://hermes-spotify.hermes.svc.cluster.local:8790"),
+            dict(hostname="lab.bingo",service="http://hub.hub.svc.cluster.local:80")])
         self.assertFalse(any("portal.portal.svc" in r["service"] for r in routes))
         self.assertNotIn("portal.lab.bingo", [r["hostname"] for r in routes])
         deployment = next(x for x in portal if x["kind"] == "Deployment")
@@ -83,8 +87,9 @@ class HubIsolationTests(unittest.TestCase):
         parser = Links()
         parser.feed((ROOT / "base/site/index.html").read_text())
         services = [(urlsplit(url), access) for url, access in parser.links if access]
-        self.assertEqual(len(services), 13)
-        self.assertEqual(len({url.hostname for url, _ in services}), 13)
+        self.assertEqual(len(services), 14)
+        self.assertEqual(len({url.hostname for url, _ in services}), 14)
+        self.assertIn((urlsplit("https://convert.lab.bingo"), "sso"), services)
         private = {"portal.lab.bingo", "dev.lab.bingo", "argocd.lab.bingo", "grafana.lab.bingo"}
         for url, access in services:
             self.assertEqual(url.scheme, "https")

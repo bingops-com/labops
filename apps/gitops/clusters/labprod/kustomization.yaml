@@ -26,13 +26,15 @@ resources:
   - gatus.yaml
   - portal.yaml
   - hub.yaml
+  - converter.yaml
   - status.yaml
   - slots.yaml
   - arcade.yaml
   - games.yaml
-  - cka.yaml
+  - kubequest.yaml
   - ghost.yaml
   - rom.yaml
   - pz-server.yaml
   - affine.yaml
+  - hermes.yaml
   - gaas.yaml

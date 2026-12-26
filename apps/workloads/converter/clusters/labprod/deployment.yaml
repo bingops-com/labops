@@ -1,0 +1,142 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: converter
+spec:
+  replicas: 1
+  revisionHistoryLimit: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: converter
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: converter
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: convertx
+          image: ghcr.io/c4illin/convertx:v0.20.0@sha256:6259e0c1e063120b1ddbc6937372a83be58182b2c9dc82264f58e100907b3e51
+          # Bypass upstream's root-only ownership setup; fsGroup owns volumes.
+          command: [/app/convertx]
+          workingDir: /app
+          env:
+            # The published Service reaches the owner-only SSO gateway, not this port.
+            - name: ALLOW_UNAUTHENTICATED
+              value: "true"
+            - name: ACCOUNT_REGISTRATION
+              value: "false"
+            - name: HTTP_ALLOWED
+              value: "false"
+            - name: UNAUTHENTICATED_USER_SHARING
+              value: "false"
+            - name: AUTO_DELETE_EVERY_N_HOURS
+              value: "1"
+            - name: MAX_CONVERT_PROCESS
+              value: "2"
+            - name: BRANDING
+              value: LabOps ConvertX
+            - name: HOME
+              value: /home/convertx
+            - name: XDG_CACHE_HOME
+              value: /home/convertx/.cache
+          ports:
+            - name: origin
+              containerPort: 3000
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+              ephemeral-storage: 256Mi
+            limits:
+              cpu: "2"
+              memory: 2Gi
+              ephemeral-storage: 12Gi
+          startupProbe:
+            httpGet:
+              path: /healthcheck
+              port: origin
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /healthcheck
+              port: origin
+          livenessProbe:
+            httpGet:
+              path: /healthcheck
+              port: origin
+            periodSeconds: 20
+            failureThreshold: 6
+          volumeMounts:
+            - name: data
+              mountPath: /app/data
+            - name: temporary
+              mountPath: /tmp
+            - name: home
+              mountPath: /home/convertx
+        - name: gateway
+          image: caddy:2.11.7-alpine@sha256:e70b164da81ef698b3ad19af799ea6086ce6d9e48ed4079eb9fe26f6fbf14ee5
+          command: [/bin/sh, -ec]
+          args:
+            - |
+              cp /usr/bin/caddy /gateway-tmp/caddy
+              exec /gateway-tmp/caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
+          ports:
+            - name: http
+              containerPort: 8080
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              cpu: 200m
+              memory: 96Mi
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 10
+          volumeMounts:
+            - name: gateway-config
+              mountPath: /etc/caddy
+              readOnly: true
+            - name: gateway-tmp
+              mountPath: /gateway-tmp
+      volumes:
+        - name: gateway-config
+          configMap:
+            name: converter-gateway
+        - name: gateway-tmp
+          emptyDir:
+            sizeLimit: 128Mi
+        - name: data
+          emptyDir:
+            sizeLimit: 8Gi
+        - name: temporary
+          emptyDir:
+            sizeLimit: 2Gi
+        - name: home
+          emptyDir:
+            sizeLimit: 512Mi

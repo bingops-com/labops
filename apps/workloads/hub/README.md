@@ -20,7 +20,7 @@ highlights Notes and Portal; the catalogue uses quiet, grouped rows rather
 than repeated promotional cards. Search and access filters drive interaction;
 motion is limited to the initial reveal and respects reduced-motion settings.
 The initial plan of equal application tiles was replaced by these rows to
-make a thirteen-service directory quicker to scan on desktop and mobile.
+make the service directory quicker to scan on desktop and mobile.
 
 Edit the actual links, `data-access`, descriptions and searchable
 `data-keywords` together. Access classifications are descriptive, not an
@@ -50,6 +50,14 @@ and its DNS-01 certificate. The private DNS apex still resolves to the
 Traefik VIP, which now serves this same directory. A dedicated private
 `portal.lab.bingo` CoreDNS zone resolves the retained portal to that VIP.
 Tailscale's existing `lab.bingo` split-DNS parent covers both names.
+
+The exact path `/integrations/spotify/callback` is owned by Hermes rather than
+the directory. Its narrowly scoped tunnel rule precedes the general Hub route;
+an exact-path LAN Ingress covers split DNS. It accepts a temporary owner-initiated
+PKCE consent only, without exposing a public start endpoint, agent API or private
+portal. Its state, certificate, reconstruction and safe verification belong to
+[the Spotify runbook](../hermes/SPOTIFY.md). The root and other paths continue to
+serve this static directory.
 
 There is no public DNS record or tunnel route for `portal.lab.bingo`. Its
 Traefik LAN/tailnet allowlist remains enabled; its OIDC editing callback and

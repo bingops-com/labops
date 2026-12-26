@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "verifiedAt": "2026-11-29T22:58:56.730010+00:00",
+  "infraCommit": "473e83d",
+  "operatorSource": "b3481fda64e2a437701504f30910331d18874a69",
+  "operatorCi": "https://github.com/bingops-com/pz-server/actions/runs/46320319652",
+  "operatorImage": "ghcr.io/bingops-com/pz-server@sha256:dce50c4ee42f92e79b4abb53ff1b3503431c219d231f1f94913f550aab8953be",
+  "unchangedRuntimeCatalogue": [
+    "pz-steam-26486687-r1",
+    "pz-steam-26486687-lobby-r1"
+  ],
+  "r2CatalogueAddedButNotSelected": true,
+  "recoveryEnabled": false,
+  "deletionEnabled": false,
+  "deletionProtocol": 0,
+  "backupLimitsEnforced": false,
+  "appReaderReadOnly": true,
+  "controllerApiReadVerified": true,
+  "controllerReconciliationVerified": true,
+  "capabilitiesPublicationVerified": true,
+  "argoApplicationsSyncedHealthy": true,
+  "managedInstances": 2,
+  "existingInstancesRetained": true,
+  "deletionIntents": 0,
+  "initialCandidateRolledBackThenCorrected": true,
+  "temporaryActions": [
+    "Argo hard-refresh annotations only; removed by Argo, no durable live overrides"
+  ],
+  "pending": [
+    "exact-approved disposable provider purge",
+    "new-PVC live game reassembly",
+    "real client/coexistence",
+    "storage quotas and tenant isolation"
+  ],
+  "destructiveAcceptanceExecuted": false
+}

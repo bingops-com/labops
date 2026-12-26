@@ -7,3 +7,9 @@ resources:
   - service.yaml
   - middleware.yaml
   - ingress.yaml
+
+configMapGenerator:
+  - name: portfolio-caddy
+    namespace: portfolio
+    files:
+      - Caddyfile

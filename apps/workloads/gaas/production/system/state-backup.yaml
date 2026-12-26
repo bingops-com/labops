@@ -33,7 +33,7 @@ spec:
                 - -c
               args:
                 - |
-                  import base64, gzip, json, os, ssl, subprocess, urllib.request
+                  import base64, gzip, json, os, ssl, subprocess, urllib.error, urllib.request
                   from pathlib import Path
                   os.umask(0o077)
                   sa=Path('/var/run/secrets/kubernetes.io/serviceaccount')
@@ -42,41 +42,67 @@ spec:
                   def get(path):
                       req=urllib.request.Request(api+path,headers={'Authorization':'Bearer '+(sa/'token').read_text().strip()})
                       with urllib.request.urlopen(req,context=context,timeout=30) as response:return json.load(response)
+                  diagnostic={'code':'unknown'}
                   def run(args):
                       p=subprocess.run(args,text=True,capture_output=True)
-                      if p.returncode:raise RuntimeError('State backup command failed')
+                      if p.returncode:
+                          error=p.stderr.lower()
+                          patterns={
+                              'repository_locked':['repository is already locked','repository is locked','unable to create lock in backend'],
+                              'access_denied':['accessdenied','access denied','permission denied','403 forbidden'],
+                              'password_rejected':['wrong password','no key found','unable to decrypt'],
+                              'network_error':['i/o timeout','connection refused','no such host'],
+                              'missing_file':['no such file or directory'],
+                              'no_space':['no space left on device'],
+                              'read_only_filesystem':['read-only file system'],
+                          }
+                          diagnostic.update(return_code=p.returncode,code=next((key for key,terms in patterns.items() if any(term in error for term in terms)),'command_failed'))
+                          raise RuntimeError('State backup command failed')
                       return p.stdout
                   def unlocked():
                       leases=get('/apis/coordination.k8s.io/v1/namespaces/gaming-state/leases')['items']
                       if any(l.get('spec',{}).get('holderIdentity') or l['metadata'].get('annotations') for l in leases):
                           raise ValueError('Test backend must be idle')
+                  stage='backend_idle'
                   try:
                       unlocked()
+                      stage='state_inventory'
                       response=get('/api/v1/namespaces/gaming-state/secrets?labelSelector=tfstateSecretSuffix%3Dedge-gateway')
                       secrets=response['items']
                       if len(secrets)!=1 or secrets[0]['metadata']['name']!='tfstate-default-edge-gateway':raise ValueError('Unexpected test state inventory')
                       original=secrets[0]
+                      stage='state_decode'
                       state=json.loads(gzip.decompress(base64.b64decode(original['data']['tfstate'])))
                       if not state.get('lineage') or not isinstance(state.get('serial'),int):raise ValueError('Invalid Terraform state')
                       metadata={'name':original['metadata']['name'],'namespace':'gaming-state','labels':original['metadata']['labels']}
                       bundle={'apiVersion':'v1','kind':'List','items':[{'apiVersion':'v1','kind':'Secret','metadata':metadata,'type':original.get('type','Opaque'),'data':original['data']}]}
                       Path('/work/state-secrets.json').write_text(json.dumps(bundle,sort_keys=True))
                       Path('/tmp/restic-cache').mkdir(exist_ok=True)
+                      stage='repository_config'
                       if subprocess.run(['restic','cat','config'],capture_output=True).returncode:run(['restic','init'])
+                      stage='backup'
                       output=run(['restic','backup','/work/state-secrets.json','--tag','gaming-state-recovery','--host','gaming-state-recovery','--json'])
                       summary=next(json.loads(line) for line in output.splitlines() if json.loads(line).get('message_type')=='summary')
+                      stage='snapshot_inventory'
                       snapshots=json.loads(run(['restic','snapshots','--json',summary['snapshot_id']]))
                       if len(snapshots)!=1:raise ValueError('Ambiguous state backup')
                       snapshot=snapshots[0]['id']
+                      stage='integrity'
                       run(['restic','check','--read-data'])
+                      stage='restore'
                       run(['restic','restore',snapshot,'--target','/work/restored','--quiet'])
+                      stage='compare'
                       restored=json.loads(Path('/work/restored/work/state-secrets.json').read_text())
                       if restored!=bundle:raise ValueError('State recovery differs from original')
+                      stage='backend_recheck'
                       after=get('/api/v1/namespaces/gaming-state/secrets/'+metadata['name'])
                       unlocked()
                       if after['metadata']['resourceVersion']!=original['metadata']['resourceVersion']:raise ValueError('State changed during backup')
                       print('GAAS_STATE_RECOVERY_JSON='+json.dumps({'snapshot':snapshot,'stateSecretsChecked':1,'resticIntegrity':'passed','restoredBundleMatches':True,'terraformStateDecoded':True,'liveBackendModified':False}))
-                  except Exception:
+                  except Exception as error:
+                      if isinstance(error,ValueError):diagnostic['code']='validation_failed'
+                      if isinstance(error,urllib.error.HTTPError):diagnostic.update(code='api_rejected',http_status=error.code)
+                      print('GAAS_STATE_DIAGNOSTIC_JSON='+json.dumps(dict(stage=stage,**diagnostic)))
                       raise SystemExit('State recovery check failed; live backend unchanged; diagnostics withheld')
               env:
                 - name: RESTIC_REPOSITORY
