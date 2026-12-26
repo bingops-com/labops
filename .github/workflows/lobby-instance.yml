@@ -17,9 +17,6 @@ run-name: "Lobby ${{ inputs.instance_id }} [${{ inputs.request_id }}]"
       hostname: {required: false, type: string}
       version: {required: false, type: string}
       node_game: {required: false, type: string}
-      node_direct: {required: false, type: string}
-      public_game: {required: false, type: string}
-      public_direct: {required: false, type: string}
 permissions:
   contents: write
 concurrency:
@@ -47,9 +44,6 @@ jobs:
           LOBBY_HOSTNAME: ${{ inputs.hostname }}
           LOBBY_VERSION: ${{ inputs.version }}
           LOBBY_NODE_GAME: ${{ inputs.node_game }}
-          LOBBY_NODE_DIRECT: ${{ inputs.node_direct }}
-          LOBBY_PUBLIC_GAME: ${{ inputs.public_game }}
-          LOBBY_PUBLIC_DIRECT: ${{ inputs.public_direct }}
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
@@ -62,5 +56,5 @@ jobs:
               -m "Lobby-Request: ${LOBBY_REQUEST_ID}" \
               -m "Lobby-Instance: ${LOBBY_INSTANCE_ID}"
             if git push origin HEAD:master; then exit 0; fi
+            if [[ $attempt == 5 ]]; then exit 1; fi
           done
-          exit 1

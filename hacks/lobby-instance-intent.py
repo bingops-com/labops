@@ -50,8 +50,9 @@ def intent(root,values):
   if values['hostname']!=hostname or values['version'] not in profile['versions']:raise ValueError('Unapproved hostname or version')
   title=values['name'].strip()
   if not 1<=len(title)<=80 or any(ord(c)<32 for c in title):raise ValueError('Invalid instance name')
-  ports={key:int(values[key]) for key in ('node_game','node_direct','public_game','public_direct')}
-  if (not profile['nodeStart']<=ports['node_game']<profile['nodeEnd'] or ports['node_direct']!=ports['node_game']+1 or (ports['node_game']-profile['nodeStart'])%2 or ports['public_game']!=profile['publicStart']+ports['node_game']-profile['nodeStart'] or ports['public_direct']!=ports['public_game']+1):raise ValueError('Unapproved port allocation')
+  node_game=int(values['node_game']);public_game=profile['publicStart']+node_game-profile['nodeStart']
+  ports={'node_game':node_game,'node_direct':node_game+1,'public_game':public_game,'public_direct':public_game+1}
+  if not profile['nodeStart']<=node_game<profile['nodeEnd'] or (node_game-profile['nodeStart'])%2:raise ValueError('Unapproved port allocation')
   for existing in rooms.glob('i-*.yaml'):
    other=yaml.safe_load(existing.read_text());network=other.get('spec',{}).get('network',{})
    # The application retains port reservations until an observed purge receipt.
@@ -91,7 +92,7 @@ def intent(root,values):
 
 
 if __name__=='__main__':
- keys=('instance_id','request_id','action','room_uid','parent_request','owner_id','name','hostname','version','node_game','node_direct','public_game','public_direct')
+ keys=('instance_id','request_id','action','room_uid','parent_request','owner_id','name','hostname','version','node_game')
  try:changed=intent(ROOT,{key:os.environ.get('LOBBY_'+key.upper(),'') for key in keys})
  except (ValueError,KeyError,OSError,yaml.YAMLError):raise SystemExit('Lobby intent rejected; no infrastructure operation performed')
  print('\n'.join(changed))
