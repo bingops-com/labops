@@ -89,10 +89,10 @@ specifiers = ["2.1.287"]
 allow_builds = '["@anthropic-ai/claude-code"]'
 
 [[tools."npm:@openai/codex"]]
-version = "0.165.0"
-aube = { path = ".mise/locks/npm-openai-codex/0.165.0", digest = "sha256:972042de52a21be82fcf3bbbe27a8dac3e0b0be4bf17a95d562ca981775d5f44" }
+version = "0.180.0"
+aube = { path = ".mise/locks/npm-openai-codex/0.180.0", digest = "sha256:b1a3989c65d11a31031a0b27382b09f87d721b225bb9a96cdca8955da8dec4ce" }
 backend = "npm:@openai/codex"
-specifiers = ["0.165.0"]
+specifiers = ["0.180.0"]
 
 [[tools.talosctl]]
 version = "1.13.3"
