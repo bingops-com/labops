@@ -10,7 +10,7 @@ labels:
 
 images:
   - name: ghcr.io/bingops-com/www
-    newTag: '20261229-222636'
+    newTag: '20261229-225358'
 
 patches:
   - target:
