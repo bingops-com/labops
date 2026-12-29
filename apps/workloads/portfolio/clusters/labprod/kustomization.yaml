@@ -10,7 +10,7 @@ labels:
 
 images:
   - name: ghcr.io/bingops-com/www
-    newTag: portfolio-fea0d44-20261101
+    newTag: '20261229-222636'
 
 patches:
   - target:
