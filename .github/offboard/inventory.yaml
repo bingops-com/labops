@@ -1,0 +1,48 @@
+# Read-only Arcade pilot; this is a declared inventory, not runtime discovery.
+version: 1
+repositoryURL: https://github.com/bingops-com/labops.git
+applications:
+  games-labprod:
+    paths: [apps/workloads/games/clusters/labprod]
+    namespace: games
+    cluster: local
+  slots-labprod:
+    paths: [apps/workloads/slots/clusters/labprod]
+    namespace: slots
+    cluster: local
+  cka-labprod:
+    paths: [apps/workloads/kubequest/labprod]
+    namespace: cka
+    cluster: local
+dependencies:
+  - app: games-labprod
+    resource: {group: postgresql.cnpg.io, kind: Cluster, namespace: games, name: arcade-postgresql}
+  - app: slots-labprod
+    resource: {group: postgresql.cnpg.io, kind: Cluster, namespace: games, name: arcade-postgresql}
+  - app: cka-labprod
+    resource: {group: postgresql.cnpg.io, kind: Cluster, namespace: games, name: arcade-postgresql}
+  - app: games-labprod
+    resource: {group: postgresql.cnpg.io, kind: ScheduledBackup, namespace: games, name: arcade-postgresql-daily}
+  - app: slots-labprod
+    resource: {group: postgresql.cnpg.io, kind: ScheduledBackup, namespace: games, name: arcade-postgresql-daily}
+  - app: cka-labprod
+    resource: {group: postgresql.cnpg.io, kind: ScheduledBackup, namespace: games, name: arcade-postgresql-daily}
+  - app: games-labprod
+    resource: {group: barmancloud.cnpg.io, kind: ObjectStore, namespace: games, name: arcade-postgresql}
+  - app: slots-labprod
+    resource: {group: barmancloud.cnpg.io, kind: ObjectStore, namespace: games, name: arcade-postgresql}
+  - app: cka-labprod
+    resource: {group: barmancloud.cnpg.io, kind: ObjectStore, namespace: games, name: arcade-postgresql}
+external:
+  - id: arcade-recovery-storage
+    type: terraform
+    consumers: [games-labprod, slots-labprod, cka-labprod]
+    source: terraform/cloudflare/r2.tf
+  - id: arcade-persistent-data
+    type: external
+    consumers: [games-labprod, slots-labprod, cka-labprod]
+    source: apps/workloads/arcade/staging/labprod/cluster.yaml
+  - id: application-dns
+    type: dns
+    consumers: [games-labprod, slots-labprod, cka-labprod]
+    source: terraform/cloudflare/locals.tf

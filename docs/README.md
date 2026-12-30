@@ -12,6 +12,8 @@
 - [GitOps applications](../apps/README.md): Argo CD, DNS and workloads.
 - [Application delivery workflow](gitops-applications.md): create, deploy,
   roll back and remove workloads through the current GitOps model.
+- [Offboard read-only inventory](../.github/offboard/README.md): manual CI reports
+  for the declared Arcade consumers; no retirement or live access.
 - [Operator helpers](../hacks/README.md): client configuration and lifecycle
   scripts.
 - [Coder development environment](../apps/workloads/coder/README.md): private

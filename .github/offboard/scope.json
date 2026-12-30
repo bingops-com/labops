@@ -1,0 +1,27 @@
+{
+  "applications": [
+    "games-labprod",
+    "slots-labprod",
+    "cka-labprod"
+  ],
+  "directories": [
+    "apps/workloads/games/clusters/labprod",
+    "apps/workloads/slots/clusters/labprod",
+    "apps/workloads/kubequest/labprod",
+    "apps/workloads/arcade/staging/labprod",
+    "apps/workloads/kubequest/labprod/upstream"
+  ],
+  "files": [
+    "apps/gitops/clusters/labprod/games.yaml",
+    "apps/gitops/clusters/labprod/slots.yaml",
+    "apps/gitops/clusters/labprod/kubequest.yaml"
+  ],
+  "limitations": [
+    "Read-only metadata/reference projection; all removal candidates require review.",
+    "Games and Slots use multi-source Helm Applications; rendered workloads are not discovered.",
+    "Argo/Kustomize renderer overrides are not fully supported by this alpha.",
+    "Generated Secrets, PVC identities, historical backups and runtime consumers require operator verification.",
+    "Terraform and DNS are explicit declarations; their contents/state and live providers are not read.",
+    "KubeQuest retains Application cka-labprod and namespace cka; its wrapper patches are not applied by this pilot."
+  ]
+}

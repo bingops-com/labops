@@ -1,0 +1,23 @@
+{
+  "version": "0.1.0-alpha.1",
+  "revision": "5b60a667ee742f52aea1aa88e26abceecffe9d53",
+  "origin": "Offboard personal project; local Git snapshot, not an upstream published release",
+  "license": "Apache-2.0",
+  "archive": "source.tar.gz",
+  "sha256": "47cff515dfa13fecd0842060372ac9063593c4ca5d509f14964eba86d49ba434",
+  "files": {
+    "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "NOTICE": "2632745380245e4980c34d074fa76abed9f81330cc14bf6031a1f58120eec8c4",
+    "cmd/offboard/main.go": "dcada1606abdcc0f34c9645ca0daf0ca45f89d3e629c339b1c78f7cd34466816",
+    "go.mod": "0347fd445710cd9896c0556ce5aa28ccc5dc0f61a9e91874f3a5b9668a2e6f79",
+    "go.sum": "26c315c867b11b886f3c9402fce7f341f6a9115a5d61f54afbb5e1b1fb5f6017",
+    "internal/offboard/agent.go": "54eb3988416912bf70c5f8b40c28ccea994711f22654df5d1b10f4a4f8161c0a",
+    "internal/offboard/graph.go": "cf3008b1c2aea6a92c518a953a30473661553f2224bdf8e029975e4e77dd7651",
+    "internal/offboard/lifecycle.go": "25780ddf3a8004d5afd1fbc8322098eeb4b0c3016080f97bd7b55d9ce65ebf2a",
+    "internal/offboard/model.go": "bb98d0278afd21bdcf360c3e46b63fe2a0bd0c66228d088eed0e424b945213c2",
+    "internal/offboard/plan.go": "ffbd7f11a79b806a7e2809dbb408ac352d2e7aff756fb058cef586e1fd44b3ec",
+    "internal/offboard/proposal.go": "60aaf7e9605d5b4c137cecf4f87d270a5073c03fa6213ee4d818960a5427096b",
+    "internal/offboard/publish.go": "e444edbf7d21f3b36b17b4ed8445ed10aa24355d40486e683330f4e8d691c156",
+    "internal/offboard/read.go": "5bff29b201ce296bca7feb300f7a8a66da4529fb72a567d59121874cfafeb30a"
+  }
+}
