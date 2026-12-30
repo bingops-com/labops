@@ -52,6 +52,17 @@ these inputs in the owning password manager or ignored credential file and
 rotate them at their provider if lost. Terraform state, kubeconfigs and Talos
 configs are sensitive generated state, not documentation.
 
+## Credential observability (GitHub CI)
+
+The CredGraph workflow is owned by GitHub Actions and is independent of cluster
+bootstrap. Restore its Git-reviewed configuration and pinned public source, then
+the owner's Actions PR-creation setting and optional metadata-reader/Discord
+credentials if those features are wanted. Their purpose, owner, minimum access,
+secure storage, creation/rotation and recovery are recorded in the
+[credential-observability runbook](credgraph.md). No credential value or runtime
+inventory belongs in Git. Rebuilding or merging a review proposal does not
+authorize real rotation or change `labprod`/`labmgmt`.
+
 ## Dependency order
 
 Before reconciling Hermes Agent, restore local-path storage and the Argo

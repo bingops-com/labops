@@ -1,0 +1,132 @@
+---
+name: Credential observability
+
+'on':
+  workflow_dispatch:
+  schedule:
+    - cron: '17 6 * * *'
+  push:
+    branches: [master]
+    paths:
+      - .github/workflows/**
+      - .github/scripts/credgraph-ci.py
+      - .github/scripts/tests/test_credgraph_ci.py
+      - credgraph.yaml
+  pull_request:
+    branches: [master]
+    paths:
+      - .github/workflows/**
+      - .github/scripts/credgraph-ci.py
+      - .github/scripts/tests/test_credgraph_ci.py
+      - credgraph.yaml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: credgraph-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    name: Discover and audit (read only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      needs_attention: ${{ steps.prepare.outputs.needs_attention }}
+    steps:
+      - name: Check out LabOps without persisted credentials
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          persist-credentials: false
+      - name: Check out reviewed CredGraph revision
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          repository: 0xBingo/credgraph
+          ref: 19d36fa30319efec48027a9dca3db2d8fad4fec4
+          path: .credgraph-src
+          persist-credentials: false
+      - name: Set up the declared Go toolchain
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff  # v5
+        with:
+          go-version-file: .credgraph-src/go.mod
+          cache: false
+      - name: Build trusted reader and test report handling
+        run: |
+          go -C .credgraph-src build -o "$RUNNER_TEMP/credgraph" ./cmd/credgraph
+          python3 -m unittest discover -s .github/scripts/tests -p test_credgraph_ci.py -v
+      - name: Discover, audit and propose (no execution)
+        env:
+          # A fork or PR never receives the optional metadata reader credential.
+          CREDGRAPH_GITHUB_TOKEN: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/master' && secrets.CREDGRAPH_READER_TOKEN || github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/credgraph-reports"
+          "$RUNNER_TEMP/credgraph" discover --config credgraph.yaml > "$RUNNER_TEMP/credgraph-reports/discover.json"
+          "$RUNNER_TEMP/credgraph" audit --dry-run --config credgraph.yaml > "$RUNNER_TEMP/credgraph-reports/audit.json"
+          "$RUNNER_TEMP/credgraph" plan --config credgraph.yaml > "$RUNNER_TEMP/credgraph-reports/plan.json"
+      - name: Prepare metadata-only review proposal and summary
+        id: prepare
+        run: |
+          python3 .github/scripts/credgraph-ci.py prepare --directory "$RUNNER_TEMP/credgraph-reports"
+      - name: Retain reports for review
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        with:
+          name: credgraph-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/credgraph-reports/*.json
+          retention-days: 7
+          if-no-files-found: ignore
+
+  propose:
+    name: Open or update the resolution PR
+    needs: audit
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master' && needs.audit.outputs.needs_attention == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      changed: ${{ steps.publish.outputs.changed }}
+      pr_url: ${{ steps.publish.outputs.pr_url }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          persist-credentials: false
+      - name: Download this run's proposal
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4
+        with:
+          name: credgraph-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/credgraph-reports
+      - name: Publish only the fixed review-plan path
+        id: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/credgraph-ci.py publish --directory "$RUNNER_TEMP/credgraph-reports"
+
+  notify:
+    name: Notify Discord about changed findings or a blocked PR
+    needs: [audit, propose]
+    if: >-
+      always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/master' &&
+      (needs.audit.result == 'failure' ||
+      (needs.audit.result == 'success' && needs.audit.outputs.needs_attention == 'true' &&
+      (needs.propose.outputs.changed == 'true' || needs.propose.result == 'failure' || github.event_name == 'workflow_dispatch')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4
+        if: needs.audit.result == 'success'
+        with:
+          name: credgraph-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/credgraph-reports
+      - name: Send counts and links, never credential details
+        env:
+          CREDGRAPH_DISCORD_WEBHOOK: ${{ secrets.CREDGRAPH_DISCORD_WEBHOOK }}
+          CREDGRAPH_PR_URL: ${{ needs.propose.outputs.pr_url }}
+          CREDGRAPH_PR_RESULT: ${{ needs.propose.result }}
+          CREDGRAPH_AUDIT_RESULT: ${{ needs.audit.result }}
+        run: python3 .github/scripts/credgraph-ci.py notify --directory "$RUNNER_TEMP/credgraph-reports"

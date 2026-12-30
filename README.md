@@ -10,6 +10,7 @@
 - [GitOps application architecture](apps/README.md)
 - [Deploying applications through GitOps](docs/gitops-applications.md)
 - [Task command organization](.taskfiles/README.md)
+- [Credential audit, Discord alerts and resolution proposals](docs/credgraph.md)
 
 ## Project Overview
 
