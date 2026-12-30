@@ -193,6 +193,13 @@ class IntegrationTests(unittest.TestCase):
         self.assertEqual(value["confirmed_findings"], 0)
         self.assertEqual(value["review_candidates"], 2)
 
+    def test_complete_metadata_collection_does_not_make_unknown_identity_healthy(self):
+        value = CI.aggregate(audit_fixture(("UNKNOWN",), complete=True))
+        self.assertTrue(value["coverage"]["inventory_complete"])
+        self.assertTrue(CI.unknown_coverage(value))
+        self.assertFalse(CI.actionable(value))
+        self.assertEqual(value["confirmed_findings"], 0)
+
     def test_private_changes_with_same_counts_do_not_change_public_fingerprint(self):
         first = CI.aggregate(self.audit)
         self.audit["findings"].reverse()
