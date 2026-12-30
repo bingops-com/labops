@@ -1,0 +1,148 @@
+---
+name: Credential observability
+
+'on':
+  workflow_dispatch:
+    inputs:
+      publish_pr:
+        description: Explicitly publish aggregate counts in a draft PR
+        type: boolean
+        required: false
+        default: false
+      notify_discord:
+        description: Explicitly send aggregate counts to Discord
+        type: boolean
+        required: false
+        default: false
+  schedule:
+    - cron: '17 6 * * *'
+  push:
+    branches: [master]
+    paths:
+      - .github/workflows/**
+      - .github/scripts/credgraph-ci.py
+      - .github/scripts/tests/test_credgraph_ci.py
+      - credgraph.yaml
+  pull_request:
+    branches: [master]
+    paths:
+      - .github/workflows/**
+      - .github/scripts/credgraph-ci.py
+      - .github/scripts/tests/test_credgraph_ci.py
+      - credgraph.yaml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: credgraph-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    name: Audit privately and report aggregate counts
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      has_confirmed_findings: ${{ steps.prepare.outputs.has_confirmed_findings }}
+      has_review_candidates: ${{ steps.prepare.outputs.has_review_candidates }}
+      has_unknown_coverage: ${{ steps.prepare.outputs.has_unknown_coverage }}
+    steps:
+      - name: Check out LabOps without persisted credentials
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          persist-credentials: false
+      - name: Check out reviewed CredGraph revision
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          repository: 0xBingo/credgraph
+          ref: 19d36fa30319efec48027a9dca3db2d8fad4fec4
+          path: .credgraph-src
+          persist-credentials: false
+      - name: Set up the declared Go toolchain
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff  # v5
+        with:
+          go-version-file: .credgraph-src/go.mod
+          cache: false
+      - name: Build trusted reader and test privacy boundaries
+        run: |
+          go -C .credgraph-src build -o "$RUNNER_TEMP/credgraph" ./cmd/credgraph
+          python3 -m unittest discover -s .github/scripts/tests -p test_credgraph_ci.py -v
+      - name: Read-only discovery and audit into private temporary files
+        env:
+          CREDGRAPH_GITHUB_TOKEN: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/master' && secrets.CREDGRAPH_READER_TOKEN || github.token }}
+        run: |
+          umask 077
+          mkdir -p "$RUNNER_TEMP/credgraph-private"
+          chmod 700 "$RUNNER_TEMP/credgraph-private"
+          "$RUNNER_TEMP/credgraph" discover --config credgraph.yaml > "$RUNNER_TEMP/credgraph-private/discover.json"
+          "$RUNNER_TEMP/credgraph" audit --dry-run --config credgraph.yaml > "$RUNNER_TEMP/credgraph-private/audit.json"
+      - name: Derive aggregate-only public report and summary
+        id: prepare
+        run: |
+          python3 .github/scripts/credgraph-ci.py prepare --directory "$RUNNER_TEMP/credgraph-private" --public-directory "$RUNNER_TEMP/credgraph-public"
+      - name: Delete private details even after failure
+        if: always()
+        run: python3 .github/scripts/credgraph-ci.py cleanup --directory "$RUNNER_TEMP/credgraph-private"
+      - name: Upload aggregate counts only
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        with:
+          name: credgraph-counts-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/credgraph-public/aggregate.json
+          retention-days: 7
+          if-no-files-found: ignore
+
+  propose:
+    name: Publish aggregate PR (explicit manual opt-in only)
+    needs: audit
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master' && inputs.publish_pr == true &&
+      (needs.audit.outputs.has_confirmed_findings == 'true' || needs.audit.outputs.has_review_candidates == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      changed: ${{ steps.publish.outputs.changed }}
+      pr_url: ${{ steps.publish.outputs.pr_url }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4
+        with:
+          name: credgraph-counts-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/credgraph-public
+      - name: Publish only validated aggregate counts
+        id: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CREDGRAPH_PUBLISH_PR: ${{ inputs.publish_pr == true && 'true' || 'false' }}
+        run: python3 .github/scripts/credgraph-ci.py publish --directory "$RUNNER_TEMP/credgraph-public"
+
+  notify:
+    name: Send aggregate Discord report (explicit manual opt-in only)
+    needs: [audit, propose]
+    if: >-
+      always() && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master' && inputs.notify_discord == true &&
+      (needs.audit.result == 'success' || needs.audit.result == 'failure')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4
+        if: needs.audit.result == 'success'
+        with:
+          name: credgraph-counts-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/credgraph-public
+      - name: Send counts and links only
+        env:
+          CREDGRAPH_NOTIFY_DISCORD: ${{ inputs.notify_discord == true && 'true' || 'false' }}
+          CREDGRAPH_DISCORD_WEBHOOK: ${{ secrets.CREDGRAPH_DISCORD_WEBHOOK }}
+          CREDGRAPH_PR_URL: ${{ needs.propose.outputs.pr_url }}
+          CREDGRAPH_AUDIT_RESULT: ${{ needs.audit.result }}
+        run: python3 .github/scripts/credgraph-ci.py notify --directory "$RUNNER_TEMP/credgraph-public"

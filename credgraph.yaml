@@ -1,0 +1,22 @@
+---
+version: 1
+provider: github
+repositories:
+  - name: bingops-com/labops
+    path: .
+credentials:
+  # GitHub defines this identity; no PAT identity is inferred from a secret name.
+  - id: labops-github-token
+    kind: github_token
+    issuer: github
+    purpose: workflow-authentication
+bindings:
+  - repository: bingops-com/labops
+    secret: GITHUB_TOKEN
+    credential: labops-github-token
+policy:
+  controller_credential: credgraph-reader
+  allowed_targets: []
+  allowed_secret_locations: []
+  max_evidence_age_hours: 24
+  expiry_warning_days: 14
