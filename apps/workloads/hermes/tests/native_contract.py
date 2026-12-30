@@ -31,12 +31,12 @@ def main():
         manager._load_plugin(manifest)
         loaded = manager._plugins[manifest.name]
         assert loaded.enabled and not loaded.error, loaded.error
-        assert len(manager._platform_handler_factories["discord"]) == 6
+        assert len(manager._platform_handler_factories["discord"]) == 5
         assert len(manager._plugin_tool_names) == 15
         assert "labops.daily-briefing" in manager._system_prompt_sections
         # Hermes deduplicates by plugin and qualname, not module/function identity.
         factories=manager.get_platform_handler_factories("discord")
-        assert len({(plugin,factory.__qualname__) for factory,plugin in factories})==6
+        assert len({(plugin,factory.__qualname__) for factory,plugin in factories})==5
         from gateway.platforms.base import BasePlatformAdapter
         from types import SimpleNamespace
         adapter=SimpleNamespace(platform=SimpleNamespace(value="discord"),name="Discord",_plugin_handler_native=None,_plugin_handlers_wired=None)
@@ -44,7 +44,7 @@ def main():
         with patch("hermes_cli.plugins.get_plugin_manager",return_value=manager):
             BasePlatformAdapter._wire_plugin_handlers(adapter,bot)
             BasePlatformAdapter._wire_plugin_handlers(adapter,bot)
-        assert len(adapter._plugin_handlers_wired)==6 and bot.add_listener.call_count==13
+        assert len(adapter._plugin_handlers_wired)==5 and bot.add_listener.call_count==12
 
         from cron import jobs
         core = sys.modules[loaded.module.__name__ + ".core"]
@@ -54,6 +54,16 @@ def main():
         music.reconcile(config, jobs)
         inbox = sys.modules[loaded.module.__name__ + ".inbox"]
         inbox.reconcile(config, jobs)
+        retired = jobs.list_jobs(include_disabled=True)
+        assert len(retired) == len(config["channels"])+1
+        assert not any(j['name'] in {music.JOB, inbox.TICK} for j in retired)
+        # Exercise disabled feature entry points with temporary jobs, not production settings.
+        import copy
+        fixture = copy.deepcopy(config)
+        fixture['music_briefing']['enabled'] = True
+        fixture['personal_inbox']['enabled'] = True
+        music.reconcile(fixture, jobs)
+        inbox.reconcile(fixture, jobs)
         first = jobs.list_jobs(include_disabled=True)
         assert len(first) == len(config["channels"])+3
         musical = next(j for j in first if j["name"]==music.JOB)

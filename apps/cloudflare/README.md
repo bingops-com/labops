@@ -6,22 +6,15 @@ voir le [runbook de reconstruction](../../docs/infrastructure/cloudflare.md).
 Le Secret du tunnel reste fourni par son mapping Bitwarden existant ; ne pas
 copier ses credentials dans Git ni créer un tunnel de dépannage parallèle.
 
-`bingops/values.yaml` déclare les routes dans l'ordre de correspondance. Pour
-`lab.bingo`, la regex ancrée `^/integrations/spotify/callback$` doit précéder la
-route générale vers le Hub. Elle cible uniquement le listener OAuth du Service
-`hermes-spotify.hermes:8790`. La route du Hub et les autres hôtes sont conservés.
+`bingops/values.yaml` déclare les routes dans l'ordre de correspondance.
+`lab.bingo` cible le Hub. Le callback Spotify de Hermes est retiré depuis le
+30 décembre 2026 avec la sélection musicale ; ne pas restaurer l'ancienne route
+ni son Service/Ingress à partir d'un ancien export. Le consentement externe et
+les anciennes données restent des états distincts, décrits dans le
+[guide Spotify désactivé](../workloads/hermes/SPOTIFY.md).
+
 Le checksum du chart provoque le rollout des deux répliques après un changement
-de configuration ; aucun redémarrage manuel permanent n'est nécessaire.
-
-Pour ce callback, restaurer d'abord Hermes et son Service, puis le routage.
-L'Ingress Traefik exact couvre le split DNS sur le LAN ; cert-manager possède
-son certificat. Les paramètres Spotify, la génération d'un lien de consentement
-et les vérifications sans divulgation appartiennent au
-[runbook Spotify](../workloads/hermes/SPOTIFY.md). Une requête HTTPS sur le callback
-sans paramètres doit retourner 400 sans exposer de token. La racine `lab.bingo`
-doit continuer à servir le Hub. Ne jamais journaliser de véritables URLs de
-retour OAuth contenant un code.
-
-Après rendu hors ligne du chart, vérifier l'ordre et l'ancrage des routes.
-Après déploiement, vérifier les deux répliques disponibles et la réponse du
-callback. Les permissions et sources de récupération du tunnel sont inchangées.
+de configuration. Après déploiement, vérifier les deux répliques disponibles,
+l'absence de destination `hermes-spotify` dans la configuration active et la
+réponse du Hub. Les DNS, le tunnel, ses permissions et ses sources de récupération
+restent nécessaires et inchangés.

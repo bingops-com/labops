@@ -53,3 +53,20 @@ class DiagnosticTests(unittest.TestCase):
             self.assertTrue(all(method=='GET' for method,path,body in api.calls))
             params['grant_id']='invented'
             with self.assertRaises(PermissionError):collect(repair,params)
+
+    def test_cronjob_only_dynamic_alert_reaches_owned_job_pod_and_filtered_logs(self):
+        from test_remediation import RepairTests
+        fixture=RepairTests();fixture.setUp();self.addCleanup(fixture.doCleanups)
+        fixture.dynamic_backup();params=fixture.grant(dict(cronjob='backup'))
+        fixture.api.objects['/api/v1/namespaces/example/pods/failure']=dict(
+            metadata=dict(name='failure',uid='pod-uid',ownerReferences=[owned('Job','failed-backup','failed-uid')]),
+            status=dict(phase='Failed',containerStatuses=[dict(name='backup',state=dict(terminated=dict(reason='Error',exitCode=1)))]))
+        original=fixture.api.request
+        def request(method,path,body=None):
+            if '/failure/log?' in path:return 'Access Denied: TEST_ONLY_PRIVATE_VALUE'
+            return original(method,path,body)
+        fixture.api.request=request
+        result=collect(fixture.repair,params)
+        self.assertEqual(result['matched_pods'],1)
+        self.assertIn('access_denied',result['pods'][0]['containers'][0]['logs']['signals'])
+        self.assertNotIn('TEST_ONLY_PRIVATE_VALUE',json.dumps(result))

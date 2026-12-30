@@ -144,3 +144,8 @@ only a fresh reviewed plan adding that record with no unrelated changes. The
 [KubeQuest runbook](../../apps/workloads/kubequest/README.md) owns DNS/SSO/web/
 tunnel ordering, verification and rollback. HTTP hostname activation does not
 verify a sending domain and must not modify existing mail DNS.
+
+Le callback Spotify de Hermes sur `lab.bingo/integrations/spotify/callback` est
+retiré depuis le 30 décembre 2026 avec la sélection musicale. La route générale
+vers Hub, les DNS et le tunnel restent nécessaires. Le retrait est déclaré dans
+`apps/cloudflare/bingops/values.yaml` ; aucun Secret ni grant externe n'est supprimé.

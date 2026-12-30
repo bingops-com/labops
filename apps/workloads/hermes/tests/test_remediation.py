@@ -77,6 +77,61 @@ class RepairTests(unittest.TestCase):
         grant=self.repair.grant(ident,1,event,"owner")
         return dict(incident_id=ident,cycle=1,grant_id=grant)
 
+    def dynamic_backup(self):
+        self.api.backup()
+        self.config['production']['remediation'].update(dynamic_backup_namespaces=['example'], backup_cronjobs={})
+        cron = self.api.objects['/apis/batch/v1/namespaces/example/cronjobs/backup']
+        ref = dict(apiVersion='gaming.bingops.com/v1alpha1', kind='GameRoom', name='room', uid='room-uid', controller=True)
+        cron['metadata'].update(ownerReferences=[ref], labels={'gaming.bingops.com/room-uid': 'room-uid'})
+        template = cron['spec']['jobTemplate']['spec']['template']
+        template['metadata'] = dict(labels={'gaming.bingops.com/room-uid': 'room-uid', 'gaming.bingops.com/world-id': 'world'})
+        template['spec']['containers'][0].update(command=['/usr/local/bin/backup-server'], env=[
+            dict(name='RESTIC_REPOSITORY', value='s3:https://example.invalid/bucket/world'),
+            *[dict(name=k, valueFrom=dict(secretKeyRef=dict(name='world-lease', key=k))) for k in ['AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'RESTIC_PASSWORD']]])
+        self.api.objects['/apis/gaming.bingops.com/v1alpha1/namespaces/example/gamerooms/room'] = dict(
+            metadata=dict(name='room', uid='room-uid', generation=1), spec=dict(game='project-zomboid', state='Running',
+            world=dict(id='world', repository='s3:https://example.invalid/bucket/world', credentialsSecretRef='world-lease')))
+        return cron
+
+    def test_dynamic_backup_requires_live_gameroom_ownership_and_stops_after_intent_changes(self):
+        cron = self.dynamic_backup()
+        params = self.grant(dict(job_name='failed-backup'))
+        targets = self.repair.candidates(params)
+        self.assertEqual(len(targets), 1)
+        target = next(iter(targets))
+        self.assertEqual(targets[target]['gameroom']['uid'], 'room-uid')
+        cron['metadata']['labels']['gaming.bingops.com/room-uid'] = 'unrelated-room'
+        self.assertEqual(self.repair.candidates(params), {})
+        cron['metadata']['labels']['gaming.bingops.com/room-uid'] = 'room-uid'
+        first = self.repair.execute(dict(params, target_id=target))
+        self.api.objects['/apis/gaming.bingops.com/v1alpha1/namespaces/example/gamerooms/room']['spec']['state'] = 'Suspended'
+        result = self.repair.status(dict(params, operation_id=first['operation_id']))
+        self.assertEqual(result['state'], 'superseded')
+        self.assertFalse(any(m == 'DELETE' for m,p,b in self.api.calls))
+
+    def test_cronjob_only_alert_freezes_failed_job_members_at_the_owner_click(self):
+        self.dynamic_backup()
+        params = self.grant(dict(cronjob='backup'))
+        self.assertEqual(len(self.repair.candidates(params)), 1)
+        extra = copy.deepcopy(self.api.objects['/apis/batch/v1/namespaces/example/jobs/failed-backup'])
+        extra['metadata'].update(name='later-failure', uid='later-uid')
+        self.api.objects['/apis/batch/v1/namespaces/example/jobs/later-failure'] = extra
+        targets = list(self.repair.candidates(params).values())
+        self.assertEqual(targets[0]['jobs'], [dict(name='failed-backup', uid='failed-uid')])
+        self.api.objects['/apis/batch/v1/namespaces/example/jobs/failed-backup']['metadata']['uid'] = 'replacement'
+        self.assertEqual(self.repair.candidates(params), {})
+
+    def test_dynamic_backup_rejects_foreign_repository_or_secret(self):
+        cron = self.dynamic_backup()
+        params = self.grant(dict(job_name='failed-backup'))
+        env = cron['spec']['jobTemplate']['spec']['template']['spec']['containers'][0]['env']
+        env[0]['value'] = 's3:https://example.invalid/another/world'
+        self.assertEqual(self.repair.candidates(params), {})
+        env[0]['value'] = 's3:https://example.invalid/bucket/world'
+        env[1]['valueFrom']['secretKeyRef']['name'] = 'parent-storage-credentials'
+        self.assertEqual(self.repair.candidates(params), {})
+        self.assertTrue(all(m == 'GET' for m,p,b in self.api.calls))
+
     def test_owner_expiry_episode_and_target_identity_precede_mutations(self):
         self.api.deployment();params=self.grant(dict(pod="broken"));target=next(iter(self.repair.candidates(params)))
         with self.assertRaises(PermissionError):self.repair.grant(params["incident_id"],1,"other-click","other")

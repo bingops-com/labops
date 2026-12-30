@@ -170,6 +170,40 @@ class ProductionUiTests(unittest.IsolatedAsyncioTestCase):
         self.runtime = ProductionRuntime(self.bot, self.config, self.store)
         self.ident = self.runtime.incidents.accept("critical", alert())
 
+    async def test_summary_is_visible_in_parent_and_retries_do_not_duplicate_it(self):
+        import time
+        self.config['production']['notifications'] = dict(threaded=True, summary_in_parent=True)
+        incident = self.runtime.incidents.get(self.ident)
+        self.runtime.incidents.delivered(incident, 777, 888)
+        incident = self.runtime.incidents.get(self.ident)
+        self.store.put('production-notice:'+self.ident, dict(cycle=1, snapshot=incident_snapshot(incident), last_sent=time.time()))
+        parent = Mock(spec=discord.TextChannel, id=777, send=AsyncMock(return_value=Mock(id=999)))
+        self.bot.get_channel.return_value = parent
+        self.runtime.incident_thread = AsyncMock()
+        self.runtime.recover = AsyncMock(return_value=None)
+        await self.runtime.notify(incident)
+        parent.send.assert_awaited_once()
+        self.runtime.incident_thread.assert_not_awaited()
+        await self.runtime.notify(incident)
+        self.assertEqual(parent.send.await_count, 1)
+        self.assertEqual(self.store.get('production-notice:'+self.ident)['notice_channel_id'], '777')
+
+    async def test_prolonged_backup_warning_mentions_only_owner_after_threshold(self):
+        import time
+        self.config['production']['notifications'] = dict(mention_owner_backup_after_seconds=86400)
+        incident = self.runtime.incidents.get(self.ident)
+        incident['payload']['labels'].update(alertname='LabOpsBackupNeverSucceeded', severity='warning')
+        incident['payload']['route'] = 'infrastructure'
+        incident['created'] = time.time() - 86300
+        self.assertIsNone(self.runtime.ping(incident)[0])
+        incident['created'] -= 200
+        content, mentions = self.runtime.ping(incident)
+        self.assertEqual(content, '<@111111111111111>')
+        self.assertEqual(mentions.to_dict()['users'], [111111111111111])
+        self.assertEqual(mentions.to_dict()['parse'], [])
+        incident['payload']['status'] = 'resolved'
+        self.assertIsNone(self.runtime.ping(incident)[0])
+
     async def test_merge_moves_existing_channel_and_keeps_legacy_history_readonly(self):
         self.config['production'].update(category='labops',discord_name='「🚨」alertes',archive=dict(category_id='42',previous_name='Production',name='Archives',channel_ids=['900']))
         self.config['production']['channels']['infrastructure']='777'

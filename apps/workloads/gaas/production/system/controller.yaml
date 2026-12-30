@@ -27,7 +27,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: controller
-          image: ghcr.io/bingops-com/pz-server@sha256:dce50c4ee42f92e79b4abb53ff1b3503431c219d231f1f94913f550aab8953be
+          image: ghcr.io/bingops-com/pz-server@sha256:ec3cbb4c7e1c68aad766b19bced1b548da252e7fad7bcf8839592db376a14a62
           args:
             - --namespace
             - gaming

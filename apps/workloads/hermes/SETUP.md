@@ -6,6 +6,12 @@ la sauvegarde quotidienne. Sur une reconstruction, récupérer les inputs avant
 de livrer ces ressources. L'approbation OAuth et les essais réels suivent le rollout.
 Ne transmets jamais un token, mot de passe, auth.json ou kubeconfig dans le chat.
 
+Depuis le 30 décembre 2026, daily briefing conserve seulement trends et
+tech-discovery. Les anciens crons météo, emploi, idées, musique et vide-tête
+sont désactivés et leurs salons sont retirés par IDs exacts. Spotify n'est plus
+un input du bot actif ; ne pas recréer son callback. La configuration active et
+les tombstones sont décrits dans [README.md](README.md).
+
 ## 1. Créer et inviter l'unique bot Discord
 
 Dans le [portail développeur Discord](https://discord.com/developers/applications),

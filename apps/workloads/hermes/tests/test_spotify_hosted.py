@@ -93,15 +93,16 @@ class HostedConsentTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(client.SpotifyError) as seeded:self.consent.begin(replace=True)
             self.assertEqual(seeded.exception.code,'bitwarden_seed_present')
 
-    async def test_tunnel_route_precedes_hub_and_matches_only_the_callback(self):
+    async def test_retired_music_has_no_public_callback_or_secret_consumer(self):
         root=HERE.parents[1]
         routes=yaml.safe_load((root/'cloudflare/bingops/values.yaml').read_text())['cloudflare']['ingress']
         rules=[r for r in routes if r.get('hostname')=='lab.bingo']
-        self.assertEqual(len(rules),2)
-        self.assertEqual(rules[0]['service'],'http://hermes-spotify.hermes.svc.cluster.local:8790')
-        self.assertTrue(re.fullmatch(rules[0]['path'],urlsplit(oauth.CALLBACK_URI).path))
-        self.assertIsNone(re.fullmatch(rules[0]['path'],'/integrations/spotify/callback/other'))
-        self.assertNotIn('path',rules[1]);self.assertEqual(rules[1]['service'],'http://hub.hub.svc.cluster.local:80')
+        self.assertEqual(len(rules),1)
+        self.assertNotIn('path',rules[0]);self.assertEqual(rules[0]['service'],'http://hub.hub.svc.cluster.local:80')
+        resources=yaml.safe_load((HERE/'clusters/labprod/kustomization.yaml').read_text())['resources']
+        self.assertNotIn('spotify-oauth.yaml',resources)
+        refs=yaml.safe_load((HERE/'clusters/labprod/values.yaml').read_text())['extraEnvFrom']
+        self.assertNotIn('hermes-spotify',[r['secretRef']['name'] for r in refs])
 
     async def test_new_consent_survives_an_in_flight_rotation_of_the_previous_grant(self):
         self.consent.complete(self.start(),'TEST_ONLY_INITIAL_CODE')

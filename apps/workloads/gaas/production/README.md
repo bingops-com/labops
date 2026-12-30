@@ -218,6 +218,16 @@ not implemented. Existing route changes require the shared gateway suspended.
 This first adapter restores an existing world repository; blank-world creation
 and a generic server-creation form are not implemented.
 
+The scheduled and restore Helm Jobs must forward the optional `AWS_SESSION_TOKEN`
+from each world's broker-managed lease alongside its access-key pair. The
+30 December 2026 correction is pz-server source `53ffa38dd2f75c43b3edfe5c2d1fe87efa6c4480`,
+built and checked by Actions run `52800641322`; the controller image is pinned
+in `system/controller.yaml`. The game/runtime and Terraform worker pins are
+unchanged. Missing this token caused access denied on repository preflight even
+while the scoped lease itself remained valid. Never distribute parent credentials
+to work around the error. The broker owns lease rotation; static credentials
+remain compatible when the optional token key is absent.
+
 To verify the scheduled game backup script, identify the room's generated
 CronJob and instantiate one manual Job while no players or offline operations
 are active. Wait for the Job's successful completion and the game Pod to become

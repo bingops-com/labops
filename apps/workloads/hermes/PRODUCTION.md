@@ -30,9 +30,10 @@ HTTP 200 suit la validation et la transaction SQLite ; une erreur de stockage
 renvoie 503 pour permettre la reprise. Corps et champs sont bornés, annotations
 traitées comme données non fiables, en-têtes et credentials non journalisés.
 Une carte est créée par groupe/épisode, rééditée lors des répétitions et résolutions.
-Les répétitions identiques rééditent seulement la carte. Les évolutions, rappels
-et résolutions sont publiés dans son fil, avec un seul message principal par
-groupe/épisode dans le salon. Les évolutions utiles
+Les répétitions identiques mettent à jour l’état reçu sans nouveau message. Les
+évolutions, rappels et résolutions publient un résumé dans le salon principal,
+avec un lien vers la carte et son fil. Le fil conserve le diagnostic et les
+comptes rendus des agents. Les évolutions utiles
 et rappels suivent la politique décrite ci-dessous.
 Après résolution, une nouvelle occurrence ouvre un nouvel épisode/message.
 L'outbox récupère ses propres messages après un accusé d'envoi perdu ; les anciens
@@ -48,7 +49,8 @@ le Pod de kube-state-metrics qui expose la métrique. **Détails** ouvre les él
 reçus dans une réponse privée ; **Corriger avec un agent** conserve son autorisation
 explicite et ses limites habituelles. La carte ne prétend pas diagnostiquer la cause.
 
-`production.notifications` centralise la politique :
+`production.notifications` centralise la politique (`summary_in_parent: true`,
+`mention_owner_backup_after_seconds: 86400`) :
 
 - Une nouvelle carte signale le premier épisode. Un changement de cibles actives
   produit ensuite un signal court, regroupé avec un délai minimal de cinq minutes.
@@ -56,16 +58,19 @@ explicite et ses limites habituelles. La carte ne prétend pas diagnostiquer la 
 - Les incidents non critiques encore présents font l’objet d’un rappel à partir
   de 08:00 Europe/Paris le jour suivant le dernier signal. Un événement dans la
   journée repousse donc son rappel au lendemain. Les critiques sont rappelés
-  toutes les deux heures. Seuls une nouvelle critique active et ses signaux actifs
-  peuvent mentionner l’ID exact du propriétaire. Jamais de mention de rôle ou everyone ;
-  les avertissements, résolutions et réaffichages restent sans ping.
-- Le signal dans le fil renvoie vers la carte et remplace le signal précédent du même groupe.
+  toutes les deux heures. Les critiques actives et les alertes `LabOpsBackup*`
+  actives depuis au moins 24 heures peuvent mentionner uniquement le propriétaire.
+  Les résolutions et réaffichages restent sans ping ; aucune mention de rôle/everyone.
+- Le signal dans le salon principal renvoie vers la carte et le fil, et remplace
+  le signal précédent du même groupe. La destination est persistée avec son ID ;
+  une reprise retrouve le message par marqueur avant tout nouvel envoi.
   L’ancien signal est supprimé seulement après livraison du nouveau, avec contrôle
   d’auteur et de marqueur exact ; cartes, messages humains et fils restent intacts.
 - L’intention est persistée avant envoi. Un accusé perdu est récupéré par marqueur ;
   les états intermédiaires non livrés sont regroupés vers l’état courant. Une
-  suppression retardée est retentée. Au premier déploiement, les cartes existantes
-  sont adoptées sans rafale rétrospective.
+  suppression retardée est retentée. Lors du passage des signaux du fil au salon principal, un seul résumé est
+  publié par épisode actif dont la source est fraîche. Les répétitions suivantes
+  conservent les délais habituels.
 - Au-delà de treize heures sans confirmation source, les rappels de l’ancien état
   sont suspendus. Une règle de monitoring signale cette absence de confirmation.
   Le délai est supérieur à deux répétitions Alertmanager normales de six heures.
@@ -175,8 +180,15 @@ ne sont pas éligibles. Un contrôleur n'est tenté qu'une fois par clic.
 
 **Sauvegarde CronJob en échec** : uniquement `affine/affine-backup`,
 `gaming/gaas-state-backup` et `rom/rom-files-r2-backup`, actuellement déclarés.
-Ce sont les sauvegardes applicatives/état ; les sauvegardes de mondes générées
-pour les jeux et les synchronisations de credentials ne sont pas incluses.
+Les sauvegardes de mondes dans `dynamic_backup_namespaces: [gaming]` sont aussi
+éligibles lorsque leur contrôleur `GameRoom` est présent, non supprimé et désire
+l’état Running. L’exécuteur vérifie l’UID de la GameRoom, les labels du CronJob et
+du template, le world-id, le dépôt et les références aux credentials du monde.
+Il ne reconnaît jamais une ressource par un simple préfixe de nom. Les alertes
+portant seulement `cronjob` sont reliées à leurs Jobs échoués puis à leurs Pods ;
+les UID des Jobs sont figés au clic. Les UID/générations de la GameRoom et du
+CronJob sont revérifiés avant toute reprise. Les synchronisations de credentials
+restent exclues.
 Le Job échoué doit provenir du CronJob autorisé. Un CronJob suspendu ou sans
 concurrence Forbid est exclu. Un writer existant est observé ; un lancement proche
 du prochain horaire est refusé pour éviter un writer supplémentaire.
@@ -192,7 +204,10 @@ Une modification de génération ou l'expiration du grant bloque les autres écr
 La politique centrale est `production.remediation` dans `briefings.yaml`.
 `build_remediation_rbac.py` génère `remediation-rbac.yaml` ; lancer `--check` en CI.
 Pour changer les namespaces/cibles ou désactiver la fonction, modifier cette
-politique et régénérer les droits dans la même livraison GitOps. La désactivation
+politique et régénérer les droits dans la même livraison GitOps. Dans le seul
+namespace dynamique, RBAC autorise GET des CronJobs et GameRooms sans liste de
+noms statiques ; le contrôle de propriété reste dans l’exécuteur. Aucun droit
+sur les Secrets, PVC ou mutations GameRoom/CronJob n’est ajouté. La désactivation
 retire l'identité d'exécution et ses permissions ; les anciennes cartes désactivent
 leur bouton. Les namespaces système, stockage et Hermes sont exclus dans le code.
 Les modifications durables de configuration continuent d'appartenir à GitOps ;

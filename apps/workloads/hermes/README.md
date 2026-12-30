@@ -27,7 +27,7 @@ LabOps master → Argo CD hermes-labprod → Kustomize --enable-helm
   │   └─ image officielle nousresearch/hermes-agent:v0.23.5
   │       ├─ OAuth Codex → auth.json persistant
   │       ├─ gateway Discord natif → un seul bot / une seule connexion
-  │       ├─ cron natif → sept briefings agent, musique et rappels sans modèle
+  │       ├─ cron natif → quatre briefings agent et échantillonnage des tendances
   │       └─ plugin LabOps → sources, embeds, boutons et préférences
   ├─ ConfigMaps avec empreinte → code et configuration → redémarrage déclaratif
   ├─ PVC hermes-agent /opt/data → configuration, mémoire, sessions, skills, SQLite
@@ -58,36 +58,26 @@ ou salon créé par le bot n'a besoin d'être recopié dans Git : ils sont conse
 dans SQLite et récupérés après redémarrage. `configure.py` ne demande que les
 IDs Discord et les UUID Bitwarden, jamais les valeurs des secrets.
 
-Les salons personnels restent dans **〔📰〕 daily briefing**. Les deux salons
-propres au dépôt, `status`, `alertes` et `software-updates`, sont dans
-**〔🛟〕 labops**. `discord.categories` déclare les catégories supplémentaires ;
-le champ `category` d'un salon référence leur clé. Sans ce champ, le salon utilise
-`discord.category`. Changer cette affectation déplace le salon existant entre
-catégories gérées, sans recréer son ID, ses messages, ses fils ou ses favoris.
-Le bot refuse de récupérer un salon placé dans une catégorie extérieure.
+La catégorie **〔📰〕 daily briefing** conserve uniquement **trends** et
+**tech-discovery** depuis le retrait demandé le 30 décembre 2026. Weather,
+singapore-jobs, app-ideas, music-discovery et vide-tête sont supprimés par leurs
+IDs et marqueurs exacts. Leurs tâches natives sont mises en pause et leurs
+fonctions désactivées dans Git ; un redémarrage ne les recrée pas. Les archives
+SQLite et favoris restent dans la sauvegarde existante. `discord.retired_channels`
+et `discord.retired_features` conservent les tombstones de retrait.
 
-Dans `〔🛟〕 labops`, `「📊」status` porte le bilan quotidien de 07:42,
-`「🚨」alertes` reçoit les incidents en temps réel et `「📦」software-updates`
-reste consacré aux versions et mises à jour. `labops-status` reste la clé interne
-du bilan, pour conserver sa carte, son historique et ses références. Les trois
-routes Alertmanager partagent une destination unique ; ce regroupement conserve
-l’ID du salon infrastructure, ses messages et ses fils de correction. L’ancienne catégorie
-production/archives et ses trois anciens salons sont retirés à la demande du
-propriétaire. `production.archive.remove: true` conserve les IDs exacts de retrait
-pour éviter leur réapparition après restauration ; les historiques Discord de
-ces anciens salons sont supprimés. Les salons et fils actifs restent conservés.
-Le [runbook des alertes](PRODUCTION.md) possède cette migration idempotente.
+La catégorie **〔🛟〕 labops** conserve status, alertes et software-updates.
+Les trois routes Alertmanager ciblent `「🚨」alertes` ; les cartes y restent
+stables, et les évolutions, rappels et résolutions y publient un résumé avec
+un lien vers le fil. Le [runbook de production](PRODUCTION.md) possède le périmètre
+des corrections et l'escalade des sauvegardes sans réussite depuis 24 heures.
 
-| Salon Discord | Heure Europe/Paris | Sources par défaut |
+| Salon Discord | Heure Europe/Paris | Sources |
 | --- | --- | --- |
-| `「🌤️」weather` | 07:30 | Open-Meteo, Antibes, quatre jours |
-| `「🔥」trends` | 07:34 | Radar IA, DevOps et Crypto : actualité, tendance émergente ou piste à explorer ; signaux suivis chaque heure |
+| `「🔥」trends` | 07:34 | Une actualité IA, DevOps et Crypto avec signaux horaires |
 | `「📊」status` | 07:42 | API Kubernetes et Applications Argo, en lecture seule |
 | `「📦」software-updates` | 07:46 | Releases stables des composants déclarés dans Git |
-| `「🇸🇬」singapore-jobs` | 07:50 | Recherche publique MyCareersFuture |
-| `「💡」app-ideas` | 07:56 | Ask HN, Show HN et demandes GitHub · cinq apps à coder pour son usage personnel |
-| `「🎧」music-discovery` | 07:57 | Catalogues des artistes des playlists personnelles, hors titres déjà possédés |
-| `「🔭」tech-discovery` | 07:58 | Recherche GitHub de projets self-hosted récents |
+| `「🔭」tech-discovery` | 07:58 | Recherches GitHub de projets récents et actifs |
 
 Le salon unique **trends** remplace ai-news et devops-news. CKA training est retiré.
 Les trois suppressions explicites sont déclarées par ID dans
@@ -95,60 +85,12 @@ Les trois suppressions explicites sont déclarées par ID dans
 suppression, sans effacer les archives SQLite ni les favoris. Les anciens crons
 sont mis en pause. [Sélection éditoriale, sources et limites](TRENDS.md).
 
-La sélection musicale est déclarée séparément dans `music_briefing` pour garder
-les données Spotify hors du contexte modèle des sept autres briefings. Son cron
-natif `no_agent` prépare cinq titres vérifiés et son worker édite une seule carte.
-Le filtrage relit intégralement les playlists personnelles avant chaque sélection,
-y compris manuelle. [Fonctionnement, boutons et récupération](MUSIC.md).
-
-Le planificateur natif gère l'heure d'été/hiver. Les occurrences manquées
-pendant une interruption ne sont pas rejouées en rafale. `Refresh` demande une
-exécution supplémentaire sans décaler le prochain horaire ; cooldown de cinq
-minutes par salon. Les tâches sont exécutées en série pour borner la concurrence
-et les ressources du Pod. Ajouter un salon consiste à ajouter sa clé DNS courte,
-`title`, `instructions`, `schedule` et ses sources dans ce fichier. `enabled:
-false` ou le retrait de la clé met seulement son cron en pause : aucun salon ni
-contenu Discord existant n'est supprimé automatiquement.
-
-Le nom visible est personnalisable par `discord_name` (1–100 caractères,
-émojis et séparateurs acceptés). La clé interne du salon reste stable pour
-les crons, l'historique et les favoris. Sans ce champ, la clé sert à la création
-et le bot conserve ensuite un nom modifié manuellement. Avec ce champ, Git
-possède le nom visible et le réconcilie au démarrage. `discord.category`
-définit le nom visible de la catégorie. La convention a été relevée en lecture
-seule le 2 décembre 2026 sur le serveur configuré : `〔🚨〕 production` pour
-une catégorie, `「⚙️」infrastructure` et `「📦」applications` pour des salons.
-Les noms configurés utilisent donc `〔émoji〕 nom en minuscules` pour la
-catégorie et `「émoji」nom-en-minuscules` pour les salons.
-
-L'inventaire des versions est dérivé des pins de Git, pas d'une supposition sur
-les versions réellement déployées. Le briefing distingue patch/mineure à valider,
-revue majeure, version déjà déclarée et proposition dépassée. Le bouton recalcule
-les versions éligibles sur tout le catalogue géré, y compris les branches que les
-releases récentes d’un monorepo ne montrent plus. [Détails et connexion GitHub](UPDATES.md). Après une modification de ces pins :
-
-```sh
-python3 apps/workloads/hermes/build_inventory.py
-```
-
-Les types de sources sont `feeds`, `repositories`, `weather`, `cluster`, `jobs`,
-`inventory`, `discovery`, `exercises`. Les appels publics sont bornés et leurs
-échecs sont rapportés au modèle. Ils ne nécessitent aucune clé API OpenAI ni
-service de recherche payant. Une panne ou limitation HTTP doit apparaître dans
-le briefing, jamais être transformée en annonce inventée. L'API publique de
-MyCareersFuture est une dépendance externe sans garantie de stabilité ; ni
-éligibilité au travail ni sponsoring ne sont déduits d'une annonce.
-
-Pour Singapour, `jobs.require_explicit_sponsorship: true` limite la sélection
-aux annonces contenant une mention positive explicite de sponsoring. Les
-mentions négatives et restrictions aux citoyens/PR ou à un pass déjà détenu sont
-écartées. Une aide à la relocation seule ne suffit pas. Ce filtre textuel prudent
-peut manquer des offres : la veille n'est pas exhaustive. Une preuve citée reste
-à confirmer avec l'employeur et ne constitue pas une décision d'éligibilité MOM.
-Les [candidatures MyCareersFuture exigent Singpass et sont réservées aux citoyens/PR](https://static.mycareersfuture.gov.sg/docs/mycareersfuture_sg_user_faqs.pdf) ;
-les annonces publiques servent de source et le candidat doit retrouver le poste
-sur le site carrière employeur. Ne pas inventer d'URL de candidature.
-Un [employeur peut demander un Employment Pass pour un candidat encore à l'étranger](https://www.mom.gov.sg/passes-and-permits/employment-pass/apply-for-a-pass).
+La sélection musicale, le vide-tête et le consentement Spotify sont désactivés.
+Le callback public Spotify, son Service/Ingress et sa référence de Secret dans
+le Pod sont retirés. Les secrets et l'ancien consentement persistant ne sont pas
+supprimés ; leur révocation externe reste une opération de compte distincte.
+Les guides MUSIC.md, INBOX.md et SPOTIFY.md restent des références d'implémentation
+pour une éventuelle réactivation explicitement demandée.
 
 ## Utilisation dans Discord
 

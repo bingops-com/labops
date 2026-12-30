@@ -4,6 +4,7 @@ import os
 import tempfile
 import time
 import unittest
+import yaml
 from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
@@ -158,7 +159,13 @@ class IdeaTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_idea_board_shows_all_five_and_rejects_partial_selection(self):
         with tempfile.TemporaryDirectory() as temporary,patch.dict(os.environ,{'HERMES_HOME':temporary,'BRIEFING_CONFIG':str(HERE/'clusters/labprod/briefings.yaml')}):
-            config=load_config(HERE/'clusters/labprod/briefings.yaml');ctx=Context();extension.register(ctx)
+            config=load_config(HERE/'clusters/labprod/briefings.yaml')
+            # This disabled feature is tested with its own fixture, independently of production retirement.
+            config['discord']['retired_channels'].pop('saas-ideas',None)
+            config['channels']['saas-ideas']=dict(title='Ideas fixture',instructions='Five ideas',schedule='56 7 * * *',max_items=5,required_items=5,layout='ideas')
+            fixture=Path(temporary)/'fixture.yaml';fixture.write_text(yaml.safe_dump(config))
+            os.environ['BRIEFING_CONFIG']=str(fixture)
+            ctx=Context();extension.register(ctx)
             state=Store(Path(temporary)/'daily-briefing/state.sqlite3')
             sources=state.sources('saas-ideas',[dict(url=f'https://example.com/need/{i}') for i in range(5)])
             items=[dict(source_id=s['source_id'],title='TEST_ONLY_IDEA_'+str(i),summary='Usage personnel : TEST_ONLY. Gain : TEST_ONLY.',why='V1 : TEST_ONLY. Effort : estimation TEST_ONLY.') for i,s in enumerate(sources)]

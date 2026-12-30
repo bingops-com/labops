@@ -179,8 +179,12 @@ rules:
       - batch
     resources:
       - cronjobs
-    resourceNames:
-      - gaas-state-backup
+    verbs:
+      - get
+  - apiGroups:
+      - gaming.bingops.com
+    resources:
+      - gamerooms
     verbs:
       - get
 ---

@@ -33,19 +33,22 @@ def check(documents):
     assert any(e["name"] == "DEVICE_FLOW_KIND" and e["value"] == "openai-codex" for e in auth["env"])
     assert not any(e["name"] == "OPENAI_API_KEY" for e in auth["env"])
     assert not {doc["kind"] for doc in docs} & {"HTTPRoute", "ExternalSecret"}
-    ingresses=[doc for doc in docs if doc['kind']=='Ingress']
-    assert len(ingresses)==1 and ingresses[0]['metadata']['name']=='hermes-spotify'
-    rule=ingresses[0]['spec']['rules'][0]
-    assert len(ingresses[0]['spec']['rules'])==1 and rule['host']=='lab.bingo'
-    assert rule['http']['paths']==[dict(path='/integrations/spotify/callback',pathType='Exact',backend=dict(service=dict(name='hermes-spotify',port=dict(name='oauth'))))]
-    assert ingresses[0]['spec']['tls']==[dict(hosts=['lab.bingo'],secretName='hermes-spotify-tls')]
-    services = [doc for doc in docs if doc["kind"] == "Service"]
-    assert {s['metadata']['name'] for s in services}=={'hermes-alerts','hermes-spotify'}
+    policy_map = next(doc for doc in docs if doc["kind"] == "ConfigMap" and "briefings.yaml" in doc.get("data", {}))
+    configuration = yaml.safe_load(policy_map['data']['briefings.yaml'])
+    spotify_enabled = configuration.get('spotify', {}).get('enabled', False)
+    ingresses = [doc for doc in docs if doc['kind'] == 'Ingress']
+    services = [doc for doc in docs if doc['kind'] == 'Service']
+    assert {s['metadata']['name'] for s in services} == ({'hermes-alerts', 'hermes-spotify'} if spotify_enabled else {'hermes-alerts'})
+    assert len(ingresses) == int(spotify_enabled)
+    if spotify_enabled:
+        rule = ingresses[0]['spec']['rules'][0]
+        assert len(ingresses[0]['spec']['rules']) == 1 and rule['host'] == 'lab.bingo'
+        assert rule['http']['paths'] == [dict(path='/integrations/spotify/callback', pathType='Exact', backend=dict(service=dict(name='hermes-spotify', port=dict(name='oauth'))))]
     for service in services:
-        assert service['spec']['type']=='ClusterIP'
-        name,port=('alerts',8788) if service['metadata']['name']=='hermes-alerts' else ('oauth',8790)
-        assert service['spec']['ports']==[dict(name=name,port=port,targetPort=port,protocol='TCP')]
-        assert all(deploy['spec']['template']['metadata']['labels'].get(k)==v for k,v in service['spec']['selector'].items())
+        assert service['spec']['type'] == 'ClusterIP'
+        name, port = ('alerts', 8788) if service['metadata']['name'] == 'hermes-alerts' else ('oauth', 8790)
+        assert service['spec']['ports'] == [dict(name=name, port=port, targetPort=port, protocol='TCP')]
+        assert all(deploy['spec']['template']['metadata']['labels'].get(k) == v for k,v in service['spec']['selector'].items())
     for secret in [doc for doc in docs if doc["kind"] == "Secret"]:
         assert not secret.get("data") and not secret.get("stringData")
     for role in [doc for doc in docs if doc["kind"] in {"Role", "ClusterRole"} and "observer" in doc["metadata"]["name"]]:
@@ -56,11 +59,11 @@ def check(documents):
     backup = next(doc for doc in docs if doc["kind"] == "CronJob" and doc["metadata"]["name"] == "hermes-backup")
     policy_map = next(doc for doc in docs if doc["kind"] == "ConfigMap" and "briefings.yaml" in doc.get("data", {}))
     policy = yaml.safe_load(policy_map["data"]["briefings.yaml"])["production"]["remediation"]
-    allowed_namespaces = (set(policy["pod_namespaces"]) | set(policy["backup_cronjobs"])) if policy.get("enabled") else set()
+    allowed_namespaces = (set(policy["pod_namespaces"]) | set(policy["backup_cronjobs"]) | set(policy.get("dynamic_backup_namespaces", []))) if policy.get("enabled") else set()
     repair_roles = [doc for doc in docs if doc["kind"] == "Role" and doc["metadata"]["name"] == "hermes-remediation"]
     assert {doc["metadata"]["namespace"] for doc in repair_roles} == allowed_namespaces
     for role in repair_roles:
-        assert all(set(rule["resources"]) <= {"pods", "pods/log", "pods/eviction", "deployments", "replicasets", "jobs", "cronjobs"} for rule in role["rules"])
+        assert all(set(rule["resources"]) <= {"pods", "pods/log", "pods/eviction", "deployments", "replicasets", "jobs", "cronjobs", "gamerooms"} for rule in role["rules"])
         assert all(not set(rule["verbs"]) & {"patch", "update", "*"} for rule in role["rules"])
     env = next(c for c in pod["containers"] if c["name"] == "hermes-agent")["env"]
     for key, field in [("POD_UID", "metadata.uid"), ("POD_NAME", "metadata.name"), ("POD_NAMESPACE", "metadata.namespace")]:
@@ -71,7 +74,7 @@ def check(documents):
     snapshot = next(c for c in backup_pod["initContainers"] if c["name"] == "snapshot")
     assert not next(m for m in snapshot["volumeMounts"] if m["name"] == "data").get("readOnly", False), "SQLite WAL sidecar creation requires a writable mount even with mode=ro"
     assert all(m["name"] != "data" for c in backup_pod["containers"] for m in c["volumeMounts"])
-    print("PASS: namespace, hash rollouts, restricted init containers, OAuth, exact Spotify callback only, internal authenticated alerts, read-only observer, backup activation.")
+    print("PASS: namespace, hash rollouts, restricted init containers, OAuth, disabled Spotify callback absent, internal authenticated alerts, read-only observer, backup activation.")
 
 
 if __name__ == "__main__":

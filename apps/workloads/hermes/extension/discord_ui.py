@@ -360,6 +360,7 @@ class Runtime:
             ids[key] = target.id
             self.store.put("channels", ids)
         await self.retire_channels(guild, set(category_ids.values()))
+        await self.retire_features(guild, set(category_ids.values()))
 
     async def retire_channels(self, guild, category_ids):
         for key, ident in self.config['discord'].get('retired_channels', {}).items():
@@ -371,6 +372,23 @@ class Runtime:
                 await target.delete(reason='Retrait explicitement demandé par le propriétaire, déclaré dans Git')
             except discord.NotFound:
                 pass
+
+    async def retire_features(self, guild, category_ids):
+        targets = []
+        for feature, record in self.config['discord'].get('retired_features', {}).items():
+            if self.config.get(feature, {}).get('enabled', False):
+                raise ValueError('cannot retire an active feature')
+            try:
+                target = guild.get_channel(int(record['channel_id'])) or await guild.fetch_channel(int(record['channel_id']))
+            except discord.NotFound:
+                continue
+            if (not isinstance(target, discord.TextChannel) or target.category_id not in category_ids
+                    or str(target.category_id) != str(record['category_id'])
+                    or not (target.topic or '').startswith(record['topic_prefix'])):
+                raise ValueError('feature retirement target differs from its declared identity')
+            targets.append(target)
+        for target in targets:
+            await target.delete(reason='Retrait du briefing explicitement demandé par le propriétaire, déclaré dans Git')
 
     async def refresh_boards(self):
         # Repaint existing messages after a presentation/config rollout, without

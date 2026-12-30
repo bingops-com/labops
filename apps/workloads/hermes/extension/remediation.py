@@ -126,9 +126,11 @@ class Remediator:
         if not self.policy.get("enabled") or str(actor) != str(self.config["discord"]["owner_id"]) or incident["cycle"] != cycle or incident["payload"]["status"] != "firing":
             raise PermissionError("only the owner can authorize an active incident episode")
         now = time.time()
+        snapshot = copy.deepcopy(incident["payload"])
+        snapshot["backup_scope"] = self.cronjob_scope(snapshot)
         with self.store.db() as db:
             db.execute("INSERT OR IGNORE INTO production_repair_grants VALUES(?,?,?,?,?,?,?)",
-                       (str(event_id), str(actor), ident, cycle, json.dumps(incident["payload"]), now, now+min(900, max(60, self.policy.get("grant_seconds", 900)))))
+                       (str(event_id), str(actor), ident, cycle, json.dumps(snapshot), now, now+min(900, max(60, self.policy.get("grant_seconds", 900)))))
         return str(event_id)
 
     def check(self, params, write=False):
@@ -142,6 +144,72 @@ class Remediator:
         if write and (not self.policy.get("enabled") or row["expires"] < time.time() or current["payload"]["status"] != "firing"):
             raise PermissionError("repair grant expired, disabled or incident resolved")
         return dict(row, snapshot=json.loads(row["snapshot"]))
+
+    def backup_namespaces(self):
+        return set(self.policy.get("backup_cronjobs", {})) | set(self.policy.get("dynamic_backup_namespaces", []))
+
+    def backup_owner(self, namespace, cron):
+        """Authorize dynamic backups by their live controller, never a name prefix."""
+        if cron['metadata']['name'] in self.policy.get('backup_cronjobs', {}).get(namespace, []):
+            return {}
+        if namespace not in self.policy.get('dynamic_backup_namespaces', []) or namespace in DENIED_NAMESPACES:
+            return None
+        ref = owner(cron, 'GameRoom')
+        if not ref or ref.get('apiVersion') != 'gaming.bingops.com/v1alpha1' or not NAME.fullmatch(ref.get('name', '')):
+            return None
+        room = self.client.request('GET', path('/apis/gaming.bingops.com/v1alpha1', namespace, 'gamerooms', ref['name']))
+        if not room or room['metadata']['uid'] != ref['uid'] or room['metadata'].get('deletionTimestamp'):
+            return None
+        spec = room['spec']; world = spec.get('world', {})
+        template = cron['spec']['jobTemplate']['spec']['template']
+        uid_label = 'gaming.bingops.com/room-uid'
+        if (spec.get('game') != 'project-zomboid' or spec.get('state') != 'Running'
+                or cron['metadata'].get('labels', {}).get(uid_label) != ref['uid']
+                or template.get('metadata', {}).get('labels', {}).get(uid_label) != ref['uid']
+                or template.get('metadata', {}).get('labels', {}).get('gaming.bingops.com/world-id') != world.get('id')):
+            return None
+        containers = template['spec'].get('containers', [])
+        if len(containers) != 1 or containers[0].get('command') != ['/usr/local/bin/backup-server']:
+            return None
+        env = {e['name']: e for e in containers[0].get('env', [])}
+        if env.get('RESTIC_REPOSITORY', {}).get('value') != world.get('repository'):
+            return None
+        for key in ['AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'RESTIC_PASSWORD']:
+            if env.get(key, {}).get('valueFrom', {}).get('secretKeyRef', {}).get('name') != world.get('credentialsSecretRef'):
+                return None
+        return dict(name=ref['name'], uid=ref['uid'], generation=room['metadata']['generation'])
+
+    def cronjob_scope(self, snapshot):
+        result = {}
+        for alert in snapshot['alerts']:
+            labels = {**snapshot['labels'], **alert['labels']}
+            ns, name = labels.get('namespace', ''), labels.get('cronjob', '')
+            if (alert['status'] != 'firing' or ns != snapshot['labels'].get('namespace')
+                    or ns not in self.backup_namespaces() or ns in DENIED_NAMESPACES or not NAME.fullmatch(name)):
+                continue
+            cron = self.client.request('GET', path('/apis/batch/v1', ns, 'cronjobs', name))
+            if not cron or self.backup_owner(ns, cron) is None:
+                continue
+            jobs = self.client.request('GET', path('/apis/batch/v1', ns, 'jobs'))['items']
+            result[name] = dict(uid=cron['metadata']['uid'], jobs=[dict(name=j['metadata']['name'], uid=j['metadata']['uid'])
+                for j in jobs if failed(j) and (owner(j, 'CronJob') or {}).get('uid') == cron['metadata']['uid']])
+        return result
+
+    def alert_jobs(self, snapshot, labels):
+        ns = labels.get('namespace', '')
+        if ns not in self.backup_namespaces() or ns in DENIED_NAMESPACES:
+            return []
+        name = labels.get('job_name', '')
+        if NAME.fullmatch(name):
+            job = self.client.request('GET', path('/apis/batch/v1', ns, 'jobs', name))
+            return [job] if job else []
+        scope = snapshot.get('backup_scope', {}).get(labels.get('cronjob', ''), {})
+        jobs = []
+        for frozen in scope.get('jobs', []):
+            job = self.client.request('GET', path('/apis/batch/v1', ns, 'jobs', frozen['name']))
+            if job and job['metadata']['uid'] == frozen['uid'] and (owner(job, 'CronJob') or {}).get('uid') == scope['uid']:
+                jobs.append(job)
+        return jobs
 
     def candidates(self, params):
         grant = self.check(params)
@@ -165,18 +233,23 @@ class Remediator:
                         target = dict(operation="replace_unhealthy_pod", namespace=ns, name=pod_name, uid=pod["metadata"]["uid"],
                                       controller=ref["name"], controller_uid=ref["uid"], generation=deployment["metadata"]["generation"])
                         targets[self.target_id(target)] = target
-            job_name = labels.get("job_name")
-            if job_name and NAME.fullmatch(job_name) and ns in self.policy.get("backup_cronjobs", {}):
-                job = self.client.request("GET", path("/apis/batch/v1", ns, "jobs", job_name))
-                ref = owner(job, "CronJob") if job and failed(job) else None
-                if ref and ref["name"] in self.policy["backup_cronjobs"][ns] and not ephemeral(job["spec"]["template"]["spec"]):
-                    cron = self.client.request("GET", path("/apis/batch/v1", ns, "cronjobs", ref["name"]))
-                    job_spec = cron["spec"]["jobTemplate"]["spec"] if cron else {}
-                    if cron and cron["metadata"]["uid"] == ref["uid"] and not cron["spec"].get("suspend") and cron["spec"].get("concurrencyPolicy") == "Forbid" and not job_spec.get("suspend") and not job_spec.get("manualSelector") and not job_spec.get("selector") and not ephemeral(job_spec["template"]["spec"]):
-                        key = (ns, ref["uid"])
-                        target = cron_groups.setdefault(key, dict(operation="recover_backup_cronjob", namespace=ns, name=ref["name"],
-                                                                   controller_uid=ref["uid"], generation=cron["metadata"]["generation"], jobs=[]))
-                        target["jobs"].append(dict(name=job_name, uid=job["metadata"]["uid"]))
+            for job in self.alert_jobs(grant['snapshot'], labels):
+                ref = owner(job, 'CronJob') if failed(job) else None
+                if not ref or ephemeral(job['spec']['template']['spec']):
+                    continue
+                cron = self.client.request('GET', path('/apis/batch/v1', ns, 'cronjobs', ref['name']))
+                room = self.backup_owner(ns, cron) if cron else None
+                job_spec = cron['spec']['jobTemplate']['spec'] if cron else {}
+                if (cron and room is not None and cron['metadata']['uid'] == ref['uid']
+                        and not cron['spec'].get('suspend') and cron['spec'].get('concurrencyPolicy') == 'Forbid'
+                        and not job_spec.get('suspend') and not job_spec.get('manualSelector')
+                        and not job_spec.get('selector') and not ephemeral(job_spec['template']['spec'])):
+                    key = (ns, ref['uid'])
+                    target = cron_groups.setdefault(key, dict(operation='recover_backup_cronjob', namespace=ns, name=ref['name'],
+                        controller_uid=ref['uid'], generation=cron['metadata']['generation'], jobs=[]))
+                    if room:
+                        target['gameroom'] = room
+                    target['jobs'].append(dict(name=job['metadata']['name'], uid=job['metadata']['uid']))
         for target in cron_groups.values():
             target["jobs"] = sorted({j["uid"]:j for j in target["jobs"]}.values(), key=lambda j:j["uid"])
             targets[self.target_id(target)] = target
@@ -276,6 +349,8 @@ class Remediator:
         cron = self.client.request("GET", path("/apis/batch/v1", ns, "cronjobs", target["name"]))
         if not cron or cron["metadata"]["uid"] != target["controller_uid"] or cron["metadata"]["generation"] != target["generation"] or cron["spec"].get("suspend"):
             return "superseded", dict(detail="CronJob identity, generation or suspension changed")
+        if target.get('gameroom') and self.backup_owner(ns, cron) != target['gameroom']:
+            return 'superseded', dict(detail='GameRoom identity, intent or backup ownership changed')
         jobs = self.client.request("GET", path("/apis/batch/v1", ns, "jobs"))["items"]
         siblings = [j for j in jobs if (owner(j, "CronJob") or {}).get("uid") == target["controller_uid"]]
         if state == "prepared":

@@ -452,3 +452,19 @@ a production rebuild. Recover test state through its own runbook only.
 Reapply the reviewed [homelab CPU stability role](host-stability.md) on this
 Ryzen 5950X host before starting guests. It is a reversible boost limitation
 for the ongoing Machine Check investigation, not a confirmed hardware repair.
+
+### Retraits et corrections Hermes du 30 décembre 2026
+
+La reconstruction de Hermes suit [son README](../apps/workloads/hermes/README.md)
+et [PRODUCTION.md](../apps/workloads/hermes/PRODUCTION.md). Daily briefing ne doit
+recréer que trends et tech-discovery. Les tombstones des cinq salons retirés et
+les workers désactivés sont dans briefings.yaml ; ne pas réactiver les anciens
+crons à partir d'une sauvegarde. Les anciens Secrets/consentements Spotify ne
+sont pas des prérequis du bot actif. La route de callback et son Service/Ingress
+sont retirés. Les archives SQLite restent couvertes par le backup Hermes.
+
+Les reprises des sauvegardes GameRoom utilisent les mêmes leases R2 du broker,
+y compris AWS_SESSION_TOKEN ; aucune nouvelle clé parent n'est distribuée.
+Les permissions sont générées depuis la politique Hermes et les actions restent
+liées au clic propriétaire, aux UID et aux générations. Déployer l'image GaaS
+corrigée puis le bot et vérifier les reçus de sauvegarde et l'état Alertmanager.

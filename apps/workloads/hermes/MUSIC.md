@@ -1,3 +1,6 @@
+> Désactivé le 30 décembre 2026 à la demande du propriétaire. Les salons et
+> tâches associés sont retirés ; voir README.md pour la configuration active.
+
 # Cinq découvertes musicales quotidiennes
 
 `music_briefing` dans `clusters/labprod/briefings.yaml` possède le nom du salon,

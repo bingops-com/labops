@@ -262,12 +262,17 @@ class ProductionRuntime:
         await source.edit(name=archive['name'],overwrites=readonly,reason='Preserve production history in archives')
 
     def ping(self, incident):
-        if (self.config['production'].get('notifications',{}).get('mention_owner_critical',False)
-                and incident['payload']['route']=='critical' and incident['payload']['labels'].get('severity')=='critical'
-                and incident['payload']['status']=='firing'):
-            owner=int(self.config['discord']['owner_id'])
-            return f'<@{owner}>',discord.AllowedMentions(everyone=False,roles=False,users=[discord.Object(id=owner)],replied_user=False)
-        return None,NONE
+        policy = self.config['production'].get('notifications', {})
+        active = incident['payload']['status'] == 'firing'
+        critical = (policy.get('mention_owner_critical', False) and incident['payload']['route'] == 'critical'
+                    and incident['payload']['labels'].get('severity') == 'critical')
+        threshold = policy.get('mention_owner_backup_after_seconds')
+        prolonged_backup = (threshold is not None and incident['payload']['labels'].get('alertname', '').startswith('LabOpsBackup')
+                            and time.time() - incident['created'] >= threshold)
+        if active and (critical or prolonged_backup):
+            owner = int(self.config['discord']['owner_id'])
+            return f'<@{owner}>', discord.AllowedMentions(everyone=False, roles=False, users=[discord.Object(id=owner)], replied_user=False)
+        return None, NONE
 
     async def incident_thread(self, incident, message=None, *, activate=False):
         parent=int(incident['channel_id']) if incident.get('channel_id') else message.channel.id
@@ -330,7 +335,8 @@ class ProductionRuntime:
         if checkpoint.get("cycle") != incident["cycle"]:
             # Adopt old cards without sending a burst of historical notifications.
             self.store.put(key, dict(cycle=incident["cycle"], snapshot=incident_snapshot(incident), last_sent=time.time(),
-                                     notice_id=checkpoint.get("notice_id"), notice_marker=checkpoint.get("notice_marker")))
+                                     notice_id=checkpoint.get("notice_id"), notice_marker=checkpoint.get("notice_marker"),
+                                     notice_channel_id=str(channel.id) if self.config['production'].get('notifications', {}).get('summary_in_parent') else incident.get('thread_id')))
 
     async def notify(self, incident, now=None):
         policy = self.config["production"].get("notifications", {})
@@ -342,10 +348,15 @@ class ProductionRuntime:
         if checkpoint.get("cycle") != incident["cycle"]:
             return
         kind = notice_kind(incident, checkpoint, policy, now)
+        # Once per existing active episode, make the new destination visible.
+        if (policy.get('summary_in_parent') and checkpoint.get('notice_channel_id') != str(incident['channel_id'])
+                and incident['payload']['status'] == 'firing'
+                and now - incident.get('last_received', 0) <= policy.get('source_stale_seconds', 46800)):
+            kind = kind or 'reminder'
         if not checkpoint.get('pending') and not kind and not checkpoint.get('cleanup_id'):
             return
         channel = self.bot.get_channel(int(incident["channel_id"]))
-        if policy.get('threaded'):
+        if policy.get('threaded') and not policy.get('summary_in_parent'):
             channel=await self.incident_thread(incident)
         await self.cleanup_notice(channel, key)
         checkpoint = self.store.get(key, {})
@@ -364,7 +375,7 @@ class ProductionRuntime:
             checkpoint["pending"] = pending
             self.store.put(key, checkpoint)  # Durable intent precedes Discord send.
         kind = pending["kind"]
-        if policy.get('threaded') and channel.archived:
+        if isinstance(channel, discord.Thread) and channel.archived:
             await channel.edit(archived=False)
         message = await self.recover(channel, None, pending["marker"])
         if message is None:
@@ -376,10 +387,14 @@ class ProductionRuntime:
             embed.set_footer(text=pending["marker"])
             view = discord.ui.View(timeout=None)
             view.add_item(discord.ui.Button(label="Voir l’incident", url=url))
+            if incident.get('thread_id'):
+                view.add_item(discord.ui.Button(label='Ouvrir le fil', url=f"https://discord.com/channels/{self.config['discord']['guild_id']}/{incident['thread_id']}"))
             content,mentions=self.ping(incident)
             message = await channel.send(content=content,embed=embed, view=view, allowed_mentions=mentions)
         previous_id, previous_marker = checkpoint.get("notice_id"), checkpoint.get("notice_marker")
+        previous_channel = checkpoint.get('notice_channel_id') or (incident.get('thread_id') if policy.get('threaded') else incident['channel_id'])
         self.store.put(key, dict(cycle=incident["cycle"], snapshot=snapshot, last_sent=now, notice_id=str(message.id), notice_marker=pending["marker"],
+                                 notice_channel_id=str(channel.id), cleanup_channel_id=previous_channel,
                                  cleanup_id=previous_id, cleanup_marker=previous_marker))
         await self.cleanup_notice(channel, key)
 
@@ -388,6 +403,9 @@ class ProductionRuntime:
         if not checkpoint.get("cleanup_id") or checkpoint["cleanup_id"] == checkpoint.get("notice_id"):
             return
         try:
+            previous_channel = checkpoint.get('cleanup_channel_id')
+            if previous_channel and str(channel.id) != str(previous_channel):
+                channel = self.bot.get_channel(int(previous_channel)) or await self.bot.fetch_channel(int(previous_channel))
             message = await channel.fetch_message(int(checkpoint["cleanup_id"]))
             if self.owned(message, checkpoint["cleanup_marker"]):
                 await message.delete()

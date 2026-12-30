@@ -87,6 +87,12 @@ def load_config(path):
     if not isinstance(retired, dict) or set(retired) & set(config["channels"]) or any(
             not KEY.fullmatch(key) or not re.fullmatch(r"[0-9]{15,22}", str(ident)) for key, ident in retired.items()):
         raise ValueError("retired channels require explicit IDs and must not remain active")
+    for feature, retired_feature in config['discord'].get('retired_features', {}).items():
+        expected = {'music_briefing': 'labops-music:daily ', 'personal_inbox': 'labops-personal-inbox '}
+        if (feature not in expected or config.get(feature, {}).get('enabled', False)
+                or retired_feature.get('topic_prefix') != expected[feature]
+                or any(not re.fullmatch(r'[0-9]{15,22}', str(retired_feature.get(k, ''))) for k in ['channel_id', 'category_id'])):
+            raise ValueError('retiring a feature requires disabling it and declaring its exact channel, category and marker')
     production = config.get("production", {})
     if production.get("enabled", False):
         if set(production.get("channels", {})) != {"critical", "infrastructure", "applications"}:
@@ -111,13 +117,14 @@ def load_config(path):
             raise ValueError("invalid production category/channel IDs")
         notification = production.get("notifications", {})
         for field, low, high, default in [("change_cooldown_seconds", 60, 3600, 300), ("critical_reminder_seconds", 1800, 86400, 7200),
-                                           ("reminder_hour", 0, 23, 8), ("source_stale_seconds", 43200, 86400, 46800)]:
+                                           ("reminder_hour", 0, 23, 8), ("source_stale_seconds", 43200, 86400, 46800),
+                                           ("mention_owner_backup_after_seconds", 3600, 1209600, 86400)]:
             if not isinstance(notification.get(field, default), int) or not low <= notification.get(field, default) <= high:
                 raise ValueError("invalid bounded production notification policy")
         policy = production.get("remediation", {})
         if policy.get("enabled"):
             from .remediation import DENIED_NAMESPACES
-            namespaces = set(policy.get("pod_namespaces", [])) | set(policy.get("backup_cronjobs", {}))
+            namespaces = set(policy.get("pod_namespaces", [])) | set(policy.get("backup_cronjobs", {})) | set(policy.get("dynamic_backup_namespaces", []))
             if namespaces & DENIED_NAMESPACES or any(not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", n) for n in namespaces):
                 raise ValueError("invalid or protected remediation namespace")
             if not 60 <= policy.get("grant_seconds", 900) <= 900 or not 1 <= policy.get("max_actions", 3) <= 3:

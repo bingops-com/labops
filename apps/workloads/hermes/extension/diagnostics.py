@@ -42,21 +42,17 @@ def filtered_logs(raw):
 def collect(remediator,params):
     grant=remediator.check(params)
     policy=remediator.policy;client=remediator.client
-    namespaces=set(policy.get('pod_namespaces',[]))|set(policy.get('backup_cronjobs',{}))
+    namespaces=set(policy.get('pod_namespaces',[]))|remediator.backup_namespaces()
     selected={};job_cache={};pod_cache={}
     for alert in grant['snapshot']['alerts']:
         labels={**grant['snapshot']['labels'],**alert['labels']};ns=labels.get('namespace','')
         if ns not in namespaces or ns in DENIED_NAMESPACES or ns!=grant['snapshot']['labels'].get('namespace') or not NAME.fullmatch(ns):continue
-        job_name=labels.get('job_name')
-        if job_name and NAME.fullmatch(job_name) and ns in policy.get('backup_cronjobs',{}):
-            key=(ns,job_name)
-            if key not in job_cache:job_cache[key]=client.request('GET',path('/apis/batch/v1',ns,'jobs',job_name))
-            job=job_cache[key]
-            if job:
-                if ns not in pod_cache:pod_cache[ns]=client.request('GET',path('/api/v1',ns,'pods'))['items']
-                for pod in pod_cache[ns]:
-                    if (owner(pod,'Job') or {}).get('uid')==job['metadata']['uid']:selected[(ns,pod['metadata']['uid'])]=pod
-        elif ns in policy.get('pod_namespaces',[]) and NAME.fullmatch(labels.get('pod','')):
+        jobs=remediator.alert_jobs(grant['snapshot'],labels)
+        for job in jobs:
+            if ns not in pod_cache:pod_cache[ns]=client.request('GET',path('/api/v1',ns,'pods'))['items']
+            for pod in pod_cache[ns]:
+                if (owner(pod,'Job') or {}).get('uid')==job['metadata']['uid']:selected[(ns,pod['metadata']['uid'])]=pod
+        if not jobs and ns in policy.get('pod_namespaces',[]) and NAME.fullmatch(labels.get('pod','')):
             pod=client.request('GET',path('/api/v1',ns,'pods',labels['pod']))
             if pod:selected[(ns,pod['metadata']['uid'])]=pod
     # Include executor-created retry Jobs using their persisted immutable identity.
