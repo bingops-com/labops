@@ -1,0 +1,101 @@
+{
+  "verified_at_utc": "2026-12-30T17:29:00Z",
+  "implementation_commits": {
+    "labops": "483d7dd2eb4a7bffd6bbd3c7856727ebe5a784a5",
+    "existing_world_migration": "ee398890223d41043de86ebc0bd9437defa3f586",
+    "pz_server": "53ffa38dd2f75c43b3edfe5c2d1fe87efa6c4480"
+  },
+  "builds": {
+    "pz_server": "https://github.com/bingops-com/pz-server/actions/runs/52800641322",
+    "labops": "https://github.com/bingops-com/labops/actions/runs/52801888640"
+  },
+  "discord": {
+    "retained_daily_channels": [
+      "tech-discovery",
+      "trends"
+    ],
+    "deleted_daily_channels": [
+      "weather",
+      "singapore-jobs",
+      "music-discovery",
+      "vide-tete",
+      "app-ideas"
+    ],
+    "retired_jobs_paused": true,
+    "public_spotify_callback_removed": true,
+    "resolved_incident_messages_verified": 2
+  },
+  "deployment": {
+    "hermes-labprod": "Synced/Healthy",
+    "gaas-system": "Synced/Healthy",
+    "cloudflare-tunnel-labprod": "Synced/Healthy",
+    "hub_http_status": 200
+  },
+  "backup": {
+    "operator_recovery_job": "gaming/world-backup-recovery-20261230",
+    "complete": true,
+    "duration_seconds": 52,
+    "game_ready_after_restart": true,
+    "restore": {
+      "snapshot": "42bdd118fdb8da2290176be4ad02c80276b4a278d5b6ad6bef96953b5fc2fd22",
+      "snapshot_created": "2026-12-30T17:25:16.410574173Z",
+      "restored_files": 63,
+      "sqlite_databases_verified": 3,
+      "restic_content_verified": true,
+      "live_world_modified": false,
+      "temporary_restore_removed": true
+    }
+  },
+  "dynamic_remediation": {
+    "live_dynamic_remediator_succeeded": true,
+    "successful_backup_reused": true,
+    "new_backup_started": false,
+    "retired_failed_job_records": 3,
+    "orphaned_pods_and_logs_preserved": true,
+    "source_resolution_not_fabricated": true,
+    "real_discord_owner_click": false,
+    "persistent_bot_grants_changed": false
+  },
+  "monitoring": {
+    "active_real_alerts": 0,
+    "internal_watchdog_firing": true,
+    "hermes_active_incidents": 0,
+    "pending_cards": 0,
+    "pending_notices": 0,
+    "current_delivery_errors": 0
+  },
+  "validation": {
+    "hermes_unit_tests": 153,
+    "hermes_unit_tests_skipped": 1,
+    "pz_server_unit_tests": 138,
+    "pz_server_unit_tests_skipped": 1,
+    "native_hermes_scheduler_owner_callback": "passed with mocked Discord transport and temporary state",
+    "hermes_and_gaas_kustomize_renders": "passed",
+    "helm_chart_lint": "passed",
+    "local_cloudflare_chart_render": "not run: chart cache absent; Argo CD render, active tunnel config and Hub HTTP checked",
+    "scoped_identity_reads_dynamic_objects": true,
+    "scoped_identity_cannot_read_secrets_patch_cronjobs_or_delete_pvcs": true
+  },
+  "rebuild": {
+    "procedure": "PRODUCTION.md and ../gaas/production/README.md",
+    "new_external_credentials": false,
+    "credential_recovery": "existing Bitwarden labprod mappings documented in SETUP.md and the GaaS runbook",
+    "fresh_worlds_use_corrected_chart": true,
+    "existing_world_migration_idempotence_verified": true,
+    "lifecycle_owners": "Argo CD owns deployment/configuration; GameRoom controller owns generated CronJobs; Lobby broker owns world leases",
+    "safe_verification": "statuses, aggregate metrics, bounded log signals and restore integrity checks; no credentials printed"
+  },
+  "transient_operator_actions": [
+    "Argo CD refresh annotations",
+    "UID/resourceVersion checked migration of one generated CronJob session-token reference",
+    "one operator backup Job; normal game save/stop/restart on an empty server",
+    "temporary isolated restore removed after verification",
+    "real scoped remediator validation with temporary operator-acceptance state; three failed Job records retired with Orphan, nine diagnostic Pods retained"
+  ],
+  "persistent_configuration_is_in_git": true,
+  "limits": [
+    "A real Discord owner click was not replayed; its callback was tested against the native scheduler. The live dynamic executor was verified separately as operator-acceptance.",
+    "Historical failed attempts remain recorded as failures; current source resolutions are separate events.",
+    "Retired feature archives, saved items and old Spotify credentials are retained; no external account grant or Secret was deleted."
+  ]
+}

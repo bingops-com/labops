@@ -391,3 +391,31 @@ La reprise planifiée suivante `gaas-state-backup-29937390` a également réussi
 Après ces validations, les trois anciens enregistrements Failed du même CronJob
 ont été retirés avec propagation Orphan ; leurs Pods, logs et volumes sont
 conservés. Les autres Jobs de sauvegarde de mondes n'ont pas été modifiés.
+
+
+## Validation opérationnelle du 30 décembre 2026
+
+Le [reçu de validation](acceptance-20261230.json) conserve les révisions, builds
+et limites de cette intervention. L'image GaaS corrigée et la migration idempotente
+d'un CronJob existant ont rétabli les credentials temporaires R2 sans distribuer
+une clé parent. Le Job opérateur `world-backup-recovery-20261230` a terminé en
+52 secondes ; sa restauration isolée a vérifié 63 fichiers et trois bases SQLite.
+Le jeu est redevenu Ready après son redémarrage normal de sauvegarde.
+
+Le vrai exécuteur Hermes, sous son identité Kubernetes limitée, a réutilisé cette
+sauvegarde réussie pour clôturer trois anciens Jobs en échec. Leurs neuf Pods et
+logs ont été conservés avec Orphan. L'essai portait explicitement l'acteur
+`operator-acceptance`, dans un état temporaire ; aucun clic propriétaire Discord
+ni grant du bot existant n'a été fabriqué. Le callback Discord a été testé
+séparément avec le moteur natif et un transport simulé.
+
+Prometheus et Alertmanager ne conservent que Watchdog. Les deux groupes réels ont
+reçu leur résolution dans Hermes et deux messages « Incident résolu » ont été
+vérifiés dans le salon principal. Aucun incident ou envoi n'est en attente et le
+compteur actuel d'erreurs de livraison est nul. Argo déclare les trois applications
+Synced/Healthy, et le Hub répond 200 après retrait du callback Spotify.
+
+Daily briefing conserve uniquement les IDs existants de tech-discovery et trends.
+Les cinq autres salons ont été supprimés ; leurs tâches natives sont en pause et
+leurs workers désactivés dans Git. Archives SQLite, favoris et anciens credentials
+restent distincts des salons supprimés et couverts par leur politique existante.
