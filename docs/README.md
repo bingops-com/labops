@@ -14,8 +14,8 @@
   roll back and remove workloads through the current GitOps model.
 - [Operator helpers](../hacks/README.md): client configuration and lifecycle
   scripts.
-- [Credential observability](credgraph.md): metadata-only workflow audit,
-  optional Discord alerts and reviewed remediation proposals.
+- [Credential observability](credgraph.md): private workflow audit,
+  aggregate reports and explicit publication/Discord opt-ins.
 - [Coder development environment](../apps/workloads/coder/README.md): private
   workspaces, iSH SSH, PostgreSQL and R2 recovery.
 

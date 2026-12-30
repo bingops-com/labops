@@ -54,14 +54,15 @@ configs are sensitive generated state, not documentation.
 
 ## Credential observability (GitHub CI)
 
-The CredGraph workflow is owned by GitHub Actions and is independent of cluster
-bootstrap. Restore its Git-reviewed configuration and pinned public source, then
-the owner's Actions PR-creation setting and optional metadata-reader/Discord
-credentials if those features are wanted. Their purpose, owner, minimum access,
-secure storage, creation/rotation and recovery are recorded in the
-[credential-observability runbook](credgraph.md). No credential value or runtime
-inventory belongs in Git. Rebuilding or merging a review proposal does not
-authorize real rotation or change `labprod`/`labmgmt`.
+CredGraph reporting is owned by GitHub Actions and independent of cluster
+bootstrap. All events, including `master`, default to report-only. Restore the
+Git-reviewed configuration and pinned source; optional reader/webhook credentials
+and the owner-managed PR setting have their minimum access and recovery in the
+[credential-observability runbook](credgraph.md). PR publication and Discord each
+require a separate explicit manual opt-in. Only aggregate counts may be public;
+real inventory, grants and detailed findings stay private and are never uploaded
+as public artifacts. UNKNOWN is coverage, not a confirmed issue or an all-clear.
+Nothing here authorizes merge or real credential rotation.
 
 ## Dependency order
 
