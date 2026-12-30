@@ -228,6 +228,21 @@ while the scoped lease itself remained valid. Never distribute parent credential
 to work around the error. The broker owns lease rotation; static credentials
 remain compatible when the optional token key is absent.
 
+Existing generated CronJobs are deliberately create-only in the controller.
+After this image upgrade, migrate each existing world's backup once with the
+idempotent, UID-bound helper (default mode inspects only):
+
+```sh
+python3 apps/workloads/gaas/migrate_world_backup_session_token.py --cronjob EXACT_CRONJOB --gameroom-uid EXACT_ROOM_UID
+# After authorizing this exact target:
+python3 apps/workloads/gaas/migrate_world_backup_session_token.py --cronjob EXACT_CRONJOB --gameroom-uid EXACT_ROOM_UID --apply
+```
+
+It checks GameRoom ownership, repository and credential references, then atomically
+adds only the optional session-token reference with UID/resourceVersion tests.
+It reads no Secret values and starts no backup. Repeating it is a no-op; rebuilding
+fresh worlds needs no migration because the corrected chart already declares it.
+
 To verify the scheduled game backup script, identify the room's generated
 CronJob and instantiate one manual Job while no players or offline operations
 are active. Wait for the Job's successful completion and the game Pod to become
