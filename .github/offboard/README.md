@@ -148,7 +148,6 @@ commands produced reports for all three consumers. The shared Cluster, ObjectSto
 and ScheduledBackup stayed `KEEP`; unsupported or unresolved relationships stayed
 `REVIEW`/`BLOCKED`. YAML linting passed. No deployment manifest was changed.
 
-The preconfigured local actionlint 1.7.7 executable is zero bytes, so it could not
-provide a real local workflow-lint result. The repository's existing CI downloads
-and verifies a working pinned actionlint after an authorized push. Hosted execution
-of this new manual workflow has not yet been claimed or performed.
+Workflow linting passed with the official actionlint 1.7.7 release after verifying
+its archive against the SHA-256 declared in the existing repository-validation CI.
+Hosted execution of this new manual workflow has not yet been performed.
