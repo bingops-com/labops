@@ -1,0 +1,162 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: images-data
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: images
+spec:
+  replicas: 1
+  revisionHistoryLimit: 2
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: images
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: images
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: images
+          image: docker.io/library/python:3.13.7-alpine3.22@sha256:9ba6d8cbebf0fb6546ae71f2a1c14f6ffd2fdab83af7fa5669734ef30ad48844
+          command: [python3, -B, /app/server.py]
+          env:
+            - name: PUBLIC_ORIGIN
+              value: https://images.lab.bingo
+            - name: DATA_DIR
+              value: /data
+            - name: PYTHONUNBUFFERED
+              value: "1"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: "1"
+              memory: 512Mi
+          volumeMounts:
+            - name: source
+              mountPath: /app
+              readOnly: true
+            - name: data
+              mountPath: /data
+        - name: gateway
+          image: caddy:2.11.7-alpine@sha256:e70b164da81ef698b3ad19af799ea6086ce6d9e48ed4079eb9fe26f6fbf14ee5
+          command: [/bin/sh, -ec]
+          args:
+            - |
+              cp /usr/bin/caddy /gateway-tmp/caddy
+              exec /gateway-tmp/caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
+          ports:
+            - name: http
+              containerPort: 8080
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              cpu: 200m
+              memory: 96Mi
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 3
+            failureThreshold: 20
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 20
+          volumeMounts:
+            - name: gateway
+              mountPath: /etc/caddy
+              readOnly: true
+            - name: gateway-tmp
+              mountPath: /gateway-tmp
+      volumes:
+        - name: source
+          configMap:
+            name: images-source
+        - name: gateway
+          configMap:
+            name: images-gateway
+        - name: gateway-tmp
+          emptyDir:
+            sizeLimit: 128Mi
+        - name: data
+          persistentVolumeClaim:
+            claimName: images-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: images
+spec:
+  selector:
+    app.kubernetes.io/name: images
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: images
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-cloudflare
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+    traefik.ingress.kubernetes.io/router.observability.accesslogs: "false"
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: images.lab.bingo
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: images
+                port:
+                  name: http
+  tls:
+    - hosts: [images.lab.bingo]
+      secretName: images-tls

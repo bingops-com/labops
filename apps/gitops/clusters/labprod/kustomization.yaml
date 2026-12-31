@@ -27,6 +27,7 @@ resources:
   - portal.yaml
   - hub.yaml
   - converter.yaml
+  - images.yaml
   - status.yaml
   - slots.yaml
   - arcade.yaml

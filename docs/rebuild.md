@@ -480,3 +480,13 @@ y compris AWS_SESSION_TOKEN ; aucune nouvelle clé parent n'est distribuée.
 Les permissions sont générées depuis la politique Hermes et les actions restent
 liées au clic propriétaire, aux UID et aux générations. Déployer l'image GaaS
 corrigée puis le bot et vérifier les reçus de sauvegarde et l'état Alertmanager.
+
+## Temporary image handoff
+
+Reconcile `images-labprod` only after Authentik's owner/outpost, DNS/Tunnel and
+cert-manager. Source and hashed runtime ConfigMaps live in Git. Its retained
+local-path PVC contains disposable originals and a co-located SQLite lease
+index, not an account database; there is no new credential or R2 archive.
+A lost volume invalidates links and requires re-upload. Never restore only the
+index. See [Images](../apps/workloads/images/README.md) for reconstruction order,
+canonical DNS-state use, expiry, scoped rollback and credential-free acceptance.

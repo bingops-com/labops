@@ -1146,6 +1146,55 @@ data:
           policy: !KeyOf convertx-owner-policy
           order: 0
           enabled: true
+      - model: authentik_core.group
+        id: images-admins
+        identifiers:
+          name: images-admins
+        attrs:
+          is_superuser: false
+          users:
+            - !Find [authentik_core.user, [username, bingops]]
+      - model: authentik_policies_expression.expressionpolicy
+        id: images-owner-policy
+        identifiers:
+          name: Images owner only
+        attrs:
+          expression: |
+            return (
+                request.user.is_authenticated
+                and request.user.is_active
+                and request.user.username == "bingops"
+                and request.user.email == "therealbingops@gmail.com"
+                and request.user.all_groups().filter(name="images-admins").exists()
+            )
+      - model: authentik_providers_proxy.proxyprovider
+        id: images-proxy-provider
+        identifiers:
+          name: Images proxy
+        attrs:
+          mode: forward_single
+          external_host: https://images.lab.bingo
+          authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+          invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+      - model: authentik_core.application
+        id: images-application
+        identifiers:
+          slug: images
+        attrs:
+          name: LabOps Images
+          provider: !KeyOf images-proxy-provider
+          meta_launch_url: https://images.lab.bingo
+          policy_engine_mode: all
+      - model: authentik_policies.policybinding
+        identifiers:
+          target: !KeyOf images-application
+          policy: !KeyOf images-owner-policy
+          order: 0
+        attrs:
+          target: !KeyOf images-application
+          policy: !KeyOf images-owner-policy
+          order: 0
+          enabled: true
       # These entries are inserted into the existing shared-outpost blueprint.
       # Retire the additive hostname-acceptance provider after the final cutover.
       - model: authentik_core.application
@@ -1204,6 +1253,7 @@ data:
             - !KeyOf dev-proxy-provider
             - !KeyOf notes-proxy-provider
             - !KeyOf convertx-proxy-provider
+            - !KeyOf images-proxy-provider
       # Keep cleanup entries for the former full-access ROMarr proxy.
       - model: authentik_core.application
         state: absent
