@@ -1,0 +1,20 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: images-labprod
+  namespace: argocd-system
+spec:
+  project: labops-labprod
+  source:
+    repoURL: https://github.com/bingops-com/labops.git
+    targetRevision: master
+    path: apps/workloads/images/clusters/labprod
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: images
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

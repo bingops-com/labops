@@ -1,0 +1,29 @@
+'use strict';
+const $=selector=>document.querySelector(selector),form=$('#upload-form'),files=$('#files'),status=$('#status'),error=$('#error');
+const date=value=>new Intl.DateTimeFormat('fr-FR',{dateStyle:'short',timeStyle:'short'}).format(new Date(value*1000));
+const size=bytes=>new Intl.NumberFormat('fr-FR',{maximumFractionDigits:1}).format(bytes/1024/1024)+' Mio';
+let busy=false,deleteId=null,deleteOpener=null;
+function text(tag,value,className){const element=document.createElement(tag);element.textContent=value;if(className)element.className=className;return element;}
+function fail(message){error.textContent=message;error.hidden=false;error.tabIndex=-1;error.focus();}
+async function api(path,options={}){const response=await fetch(path,{credentials:'same-origin',...options});if(response.redirected||response.status===401||response.status===403)throw new Error('Session expirée. Actualiser la page.');const result=await response.json();if(!response.ok)throw new Error(result.error||'Service indisponible.');return result;}
+function setBusy(value){busy=value;form.setAttribute('aria-busy',String(value));form.querySelectorAll('input,button,select').forEach(element=>element.disabled=value);document.querySelectorAll('.row-actions button').forEach(element=>element.disabled=value);}
+function addLink(name,entry){
+ $('#new-links').hidden=false;const row=text('div','','new-link');row.append(text('strong',name),text('p','Expiration : '+date(entry.expires)));
+ const field=text('div','','link-field'),input=document.createElement('input');input.type='url';input.readOnly=true;input.value=entry.url;input.setAttribute('aria-label','Lien de '+name);
+ const copy=text('button','Copier le lien');copy.type='button';copy.onclick=async()=>{try{await navigator.clipboard.writeText(entry.url);copy.textContent='Copié';setTimeout(()=>{if(copy.isConnected)copy.textContent='Copier le lien';},2000);}catch{input.focus();input.select();status.textContent='Copie manuelle requise.';}};field.append(input,copy);row.append(field);$('#links').prepend(row);
+}
+async function refresh(){
+ const result=await api('/api/uploads'),root=$('#uploads');root.replaceChildren();let total=0;
+ for(const item of result.uploads){total+=item.size;const row=text('article','','image-row'),detail=text('div','');detail.append(text('strong',item.name),text('small',`${item.width} × ${item.height} · ${size(item.size)} · Expire le ${date(item.expires)}`));const actions=text('div','','row-actions'),renew=text('button','Remplacer le lien','secondary'),remove=text('button','Supprimer','secondary');renew.type=remove.type='button';renew.setAttribute('aria-label','Remplacer le lien pour '+item.name);remove.setAttribute('aria-label','Supprimer '+item.name);
+  renew.onclick=async()=>{if(busy)return;setBusy(true);error.hidden=true;try{const entry=await api('/api/uploads/'+item.id+'/link',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ttl:Number($('#ttl').value)})});$('#links').querySelectorAll('[data-image-id="'+item.id+'"]').forEach(node=>node.remove());addLink(item.name,entry);$('#links').firstElementChild.dataset.imageId=item.id;status.textContent='Nouveau lien créé. Le précédent est révoqué.';await refresh();}catch(e){fail(e.message);}finally{setBusy(false);}};
+  remove.onclick=()=>{deleteId=item.id;deleteOpener=remove;$('#delete-name').textContent=item.name;$('#delete-dialog').showModal();$('#cancel-delete').focus();};actions.append(renew,remove);row.append(detail,actions);root.append(row);
+ }
+ if(!result.uploads.length)root.append(text('p','Aucune image.','empty'));root.removeAttribute('aria-busy');$('#usage').textContent=`${result.uploads.length} image(s) · ${size(total)} / 1 Gio`;
+}
+$('#cancel-delete').onclick=()=>$('#delete-dialog').close();$('#delete-dialog').addEventListener('close',()=>{if(deleteOpener?.isConnected)deleteOpener.focus();else $('#upload').focus();});
+$('#confirm-delete').onclick=async()=>{const identifier=deleteId,button=$('#confirm-delete');button.disabled=true;try{await api('/api/uploads/'+identifier,{method:'DELETE'});$('#links').querySelectorAll('[data-image-id="'+identifier+'"]').forEach(node=>node.remove());if(!$('#links').children.length)$('#new-links').hidden=true;$('#delete-dialog').close();status.textContent='Image supprimée.';await refresh();$('#upload').focus();}catch(e){$('#delete-dialog').close();fail(e.message);}finally{button.disabled=false;}};
+form.onsubmit=async event=>{event.preventDefault();if(busy||!files.files.length)return;const selected=Array.from(files.files),ttl=$('#ttl').value;setBusy(true);error.hidden=true;let done=0;
+ try{for(const file of selected){if(file.size>25*1024*1024)throw new Error('Fichier limité à 25 Mio : '+file.name);status.textContent='Envoi : '+file.name;const entry=await api('/api/uploads',{method:'POST',headers:{'Content-Type':file.type||'application/octet-stream','X-File-Name':encodeURIComponent(file.name),'X-Link-TTL':ttl},body:file});addLink(file.name,entry);$('#links').firstElementChild.dataset.imageId=entry.id;done++;}files.value='';status.textContent=done===1?'Image envoyée.':`${done} images envoyées.`;}catch(e){status.textContent=done?`${done} image(s) envoyée(s).`:'';fail(e.message);}finally{setBusy(false);try{await refresh();}catch(e){fail(e.message);}}
+};
+const zone=$('#drop-zone');for(const name of ['dragenter','dragover'])zone.addEventListener(name,event=>{event.preventDefault();if(!busy)zone.classList.add('dragging');});for(const name of ['dragleave','drop'])zone.addEventListener(name,event=>{event.preventDefault();zone.classList.remove('dragging');});zone.addEventListener('drop',event=>{if(!busy&&event.dataTransfer.files.length){files.files=event.dataTransfer.files;status.textContent=files.files.length+' fichier(s) sélectionné(s).';}});
+void refresh().catch(e=>{fail(e.message);$('#uploads').removeAttribute('aria-busy');});

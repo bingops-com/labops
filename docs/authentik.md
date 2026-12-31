@@ -24,7 +24,7 @@ mapped by tracked BitwardenSecret resources.
 The native Dev VM uses the owner-only proxy provider at
 `https://dev.lab.bingo`, including `PORT.dev.lab.bingo` previews. Its `dev-admins`
 group contains only `bingops`. The shared embedded outpost declares exactly the
-Dev, ROM requests, Notes and ConvertX providers. The former Coder OIDC application and
+Dev, ROM requests, Notes, ConvertX and Images providers. The former Coder OIDC application and
 temporary domain-migration provider are removed by blueprint tombstones; do
 not recreate them during a rebuild. Native SSH is independent of Authentik.
 See the [VM runbook](../terraform/dev-vm/README.md).
@@ -196,3 +196,8 @@ only `bingops`, and the policy also requires the exact active owner identity
 and email. There is no separate application password or bootstrap account.
 The [converter runbook](../apps/workloads/converter/README.md) owns temporary
 uploads, native-account decisions, verification and reconstruction order.
+
+LabOps Images uses the owner-only `images-admins` group and forward-single proxy
+at `images.lab.bingo`. Only its expiring bearer-file route bypasses SSO; upload,
+listing, renewal and deletion remain protected. The [Images runbook](../apps/workloads/images/README.md)
+owns the gateway, retention and acceptance boundaries.

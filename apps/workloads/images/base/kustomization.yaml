@@ -1,0 +1,14 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - server.yaml
+configMapGenerator:
+  - name: images-source
+    files:
+      - server.py
+      - index.html
+      - app.js
+      - style.css
+  - name: images-gateway
+    files:
+      - Caddyfile

@@ -24,7 +24,7 @@ file archive and Barman backup remain the recovery sources.
 
 Production names under `lab.bingo` are explicit. Cloudflare Tunnel publishes
 `lab.bingo`, `auth.lab.bingo`, `convert.lab.bingo`, `notes.lab.bingo`, `portfolio.lab.bingo`, `rom-requests.lab.bingo`,
-`rom.lab.bingo`, `slots.lab.bingo`, `games.lab.bingo`
+`rom.lab.bingo`, `slots.lab.bingo`, `games.lab.bingo`, `images.lab.bingo`
 and `status.lab.bingo`; `bingops.com` and
 `www.bingops.com` reach the portfolio. `www.corentinguyon.com` serves the same
 portfolio over HTTPS; `corentinguyon.com` redirects permanently to that address.
@@ -83,3 +83,7 @@ briefings between 07:30 and 07:58 Europe/Paris. Commissioning declares one
 replica and daily encrypted R2 backups; first boot awaits owner OAuth approval. See the
 [Hermes runbook](workloads/hermes/README.md) and its configuration procedure;
 there is no public HTTP route or account credential in Git.
+
+Images provides owner-authenticated uploads and expiring direct raster links.
+It retains temporary files across Pod restarts but is not archival storage.
+See [the Images runbook](workloads/images/README.md).

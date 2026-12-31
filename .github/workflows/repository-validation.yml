@@ -108,3 +108,13 @@ jobs:
         with:
           node-version: 24
       - run: npx --yes --package renovate@43.272.8 renovate-config-validator renovate.json .github/renovate-runner.json
+
+  images:
+    name: Image handoff functional checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test upload, expiry, revocation and access boundary
+        run: |
+          python3 -m unittest discover -s apps/workloads/images/tests -v
+          node --check apps/workloads/images/base/app.js
