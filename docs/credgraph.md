@@ -180,7 +180,9 @@ to validate a consumer.
 The recorded [aggregate validation results](credgraph-validation.md) distinguish
 confirmed findings, review candidates and incomplete UNKNOWN coverage.
 
-**Real rotation is blocked.** No issue, revoke, scope change, merge-to-rotate,
+**Unattended real rotation is blocked.** The separate [private staging pilot](credgraph-lifecycle-pilot.md)
+allows an explicitly approved local operator to stage a new secret reference in an isolated
+private repository; it is not invoked by this workflow. No issue, revoke, scope change, merge-to-rotate,
 workflow dispatch or generic shell remediation exists here. Future lifecycle
 execution requires a separately reviewed typed adapter, exact-plan approval,
 allowlists, secure distribution and all-consumer verification before revocation.

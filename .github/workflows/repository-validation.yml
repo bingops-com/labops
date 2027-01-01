@@ -16,6 +16,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Test credential staging policy with synthetic providers
+        run: python3 -m unittest discover -s hacks/tests -p test_credgraph_stage.py -v
       - name: Run ShellCheck
         run: find .github/scripts hacks -type f -name '*.sh' -print0 | sort -z | xargs -0 shellcheck
       - name: Download actionlint
